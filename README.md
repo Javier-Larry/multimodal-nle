@@ -1,0 +1,79 @@
+# Multimodal NLE
+
+A macOS-native, agent-operable multimodal video editor. This repository is
+currently a **scaffold**: the package graph, Xcode project, Python sidecars, and
+specs exist, but the timeline core is intentionally not implemented yet.
+
+## Quick start
+
+```bash
+source tools/env.sh
+
+# L1 package + tests
+swift test --package-path packages/TimelineCore
+
+# Generate the Xcode project, then build/test the app
+xcodegen generate
+xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
+  -destination 'platform=macOS' \
+  -derivedDataPath tools/.cache/DerivedData build
+xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
+  -destination 'platform=macOS' \
+  -derivedDataPath tools/.cache/DerivedData test
+
+# Lint
+swiftlint --strict
+(cd services/semantic && uv run ruff check . && uv run mypy --strict . && uv run pytest)
+(cd services/agent && uv run ruff check . && uv run mypy --strict . && uv run pytest)
+```
+
+## What works
+
+- `packages/TimelineCore`: Swift 6 package, one smoke test.
+- `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
+- `packages/AppUI`: SwiftUI library with a placeholder root view.
+- `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
+- `services/semantic` and `services/agent`: Python 3.12 projects with smoke
+  tests, ruff, and mypy strict.
+- `project.yml` -> XcodeGen project; app builds and tests on macOS.
+
+## Not implemented yet
+
+- `RationalTime`, Project/Sequence/Track/Clip, edit operations, undo, JSON
+  migration.
+- AVFoundation playback/export, `Compositor`, AssetResolver, Golden tests.
+- Whisper/MLX, LanceDB, CLIP/SAM.
+- MCP server, LLM tool loop, `trim_clip`.
+
+The next implementation step is L1, following `docs/spec/timeline-core.md`
+test-first. Do not start L4 before the L1 tool surface is stable.
+
+## Toolchain
+
+All downloaded tools, Python installs, package caches, build output, and the
+Python 3.11 backup live inside this repository:
+
+- `tools/.toolchain/` — XcodeGen, SwiftLint, uv, Python 3.12.16.
+- `tools/.cache/` — uv, pip, SwiftPM, DerivedData, lint/typecheck caches.
+- `tools/.backup/` — Python 3.11 framework/app backup before the system upgrade.
+
+`source tools/env.sh` puts the repo-local tools first on `PATH`. The only
+intentional exception to the "everything in the repo" rule is the system
+Python 3.12.10 installed by ADR 0003.
+
+## Layout
+
+```text
+apps/MultimodalNLE/          SwiftUI app entrypoint
+packages/TimelineCore/       L1, pure Swift, no UI/AV dependencies
+packages/RenderPipeline/     L2, AVFoundation/Metal later
+packages/AppUI/              SwiftUI views
+services/semantic/           L3 Python sidecar (ML later)
+services/agent/              L4 Python/MCP sidecar (LLM later)
+docs/spec/                   layer specs; timeline-core is the first one
+docs/adr/                    architecture decisions
+tests/                       app tests and future golden/integration tests
+tools/                       repo-local toolchain, wrappers, coverage
+```
+
+See `AGENTS.md` for the non-negotiable rules and `docs/spec/` for the v0 specs.

@@ -1,0 +1,11 @@
+#!/bin/sh
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export UV_NO_MODIFY_PATH=1
+export UV_CACHE_DIR="$ROOT/tools/.cache/uv"
+export UV_PYTHON_INSTALL_DIR="$ROOT/tools/.toolchain/python"
+export UV_PYTHON_BIN_DIR="$ROOT/tools/bin"
+export UV_PYTHON_PREFERENCE=only-managed
+export UV_PYTHON_DOWNLOADS=automatic
+export UV_PYTHON_INSTALL_MIRROR="${UV_PYTHON_INSTALL_MIRROR:-https://mirrors.ustc.edu.cn/github-release/astral-sh/python-build-standalone}"
+export UV_DEFAULT_INDEX="${UV_DEFAULT_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+exec "$ROOT/tools/.toolchain/uv/uv" "$@"

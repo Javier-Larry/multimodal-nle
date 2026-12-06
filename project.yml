@@ -1,0 +1,63 @@
+name: MultimodalNLE
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+packages:
+  TimelineCore:
+    path: packages/TimelineCore
+  RenderPipeline:
+    path: packages/RenderPipeline
+  AppUI:
+    path: packages/AppUI
+targets:
+  MultimodalNLE:
+    type: application
+    platform: macOS
+    sources:
+      - path: apps/MultimodalNLE
+    dependencies:
+      - package: AppUI
+      - package: TimelineCore
+      - package: RenderPipeline
+    info:
+      path: apps/MultimodalNLE/Info.plist
+      properties:
+        CFBundleDisplayName: Multimodal NLE
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "14.0"
+        NSHighResolutionCapable: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.MultimodalNLE
+  MultimodalNLETests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: tests/MultimodalNLETests
+    dependencies:
+      - target: MultimodalNLE
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.MultimodalNLETests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MultimodalNLE:
+    build:
+      targets:
+        MultimodalNLE: all
+        MultimodalNLETests: [test]
+    test:
+      targets:
+        - MultimodalNLETests
+    run:
+      config: Debug

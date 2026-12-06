@@ -1,0 +1,22 @@
+#!/bin/sh
+# Swift wrapper: keeps SwiftPM caches/config inside the repo.
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+CACHE="$ROOT/tools/.cache/swiftpm"
+CONFIG="$ROOT/tools/.config/swiftpm"
+SECURITY="$CONFIG/security"
+mkdir -p "$CACHE" "$CONFIG" "$SECURITY"
+
+case "${1:-}" in
+  build|test|run|package)
+    sub="$1"
+    shift
+    exec xcrun swift "$sub" \
+      --cache-path "$CACHE" \
+      --config-path "$CONFIG" \
+      --security-path "$SECURITY" \
+      "$@"
+    ;;
+  *)
+    exec xcrun swift "$@"
+    ;;
+esac

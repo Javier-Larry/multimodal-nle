@@ -1,0 +1,9 @@
+excluded:
+  - .build
+  - tools/.toolchain
+  - tools/.cache
+  - packages/*/.build
+  - MultimodalNLE.xcodeproj
+line_length:
+  warning: 140
+  error: 160

@@ -1,0 +1,105 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "https://multimodal-nle.local/spec/agent-tools.schema.json"
+title: "Multimodal NLE Agent Tools"
+description: "Machine-readable v0 tool contract. Markdown docs are generated from this file."
+version: 1
+
+$defs:
+  rational:
+    type: object
+    additionalProperties: false
+    required: [num, den]
+    properties:
+      num:
+        type: integer
+        description: "Numerator. May be negative."
+      den:
+        type: integer
+        minimum: 1
+        description: "Positive denominator; normalized with gcd."
+
+  error:
+    type: object
+    additionalProperties: false
+    required: [code, message]
+    properties:
+      code:
+        type: string
+        enum:
+          - invalid_argument
+          - not_found
+          - version_conflict
+          - invariant_violation
+          - internal_error
+      message:
+        type: string
+
+  tool_result:
+    type: object
+    additionalProperties: false
+    required: [ok, timeline_version, error]
+    properties:
+      ok:
+        type: boolean
+      timeline_version:
+        type: integer
+        minimum: 0
+      error:
+        oneOf:
+          - $ref: "#/$defs/error"
+          - type: "null"
+
+tools:
+  trim_clip:
+    description: "Trim a clip's source and destination ranges. Atomic; no implicit ripple."
+    input:
+      type: object
+      additionalProperties: false
+      required:
+        - plan_id
+        - clip_id
+        - new_in
+        - new_out
+        - expected_timeline_version
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+          description: "Groups multiple tool calls into one undo transaction."
+        clip_id:
+          type: string
+        new_in:
+          $ref: "#/$defs/rational"
+        new_out:
+          $ref: "#/$defs/rational"
+        expected_timeline_version:
+          type: integer
+          minimum: 0
+    output:
+      $ref: "#/$defs/tool_result"
+
+  get_timeline:
+    description: "Read the current timeline snapshot for planning. Read-only."
+    input:
+      type: object
+      additionalProperties: false
+      properties:
+        sequence_id:
+          type: string
+    output:
+      type: object
+      additionalProperties: false
+      required: [ok, timeline_version, sequence, error]
+      properties:
+        ok:
+          type: boolean
+        timeline_version:
+          type: integer
+          minimum: 0
+        sequence:
+          type: object
+          description: "Serialized Sequence DTO; shape follows docs/spec/timeline-core.md."
+        error:
+          oneOf:
+            - $ref: "#/$defs/error"
+            - type: "null"

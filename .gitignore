@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+
+# Xcode / SwiftPM build output
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+
+# Generated Xcode project (project.yml is the source of truth)
+MultimodalNLE.xcodeproj/
+apps/MultimodalNLE/Info.plist
+
+# Local toolchain: downloaded binaries, caches, Python, backup
+tools/.toolchain/
+tools/.cache/
+tools/.backup/
+tools/.share/
+tools/.config/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
