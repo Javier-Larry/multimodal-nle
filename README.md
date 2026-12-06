@@ -31,7 +31,8 @@ swiftlint --strict
 
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
   `TimeRange`, UUID IDs, the v0 Project/Sequence/Track/Clip model with validated
-  JSON, and `trimmingClip`; 85 tests and 100% line coverage.
+  JSON, and trim/insert/overwrite/ripple edits; 115 tests and 100% line
+  coverage.
 - `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
 - `packages/AppUI`: SwiftUI library with a placeholder root view.
 - `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
@@ -41,15 +42,15 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- L1 insert/overwrite/ripple semantics, undo transactions, project JSON
-  migration.
+- L1 undo transactions, project JSON migration.
+- Agent tool endpoints; `trim_clip` still needs its destination range.
 - AVFoundation playback/export, `Compositor`, AssetResolver, Golden tests.
 - Whisper/MLX, LanceDB, CLIP/SAM.
-- MCP server, LLM tool loop, `trim_clip` endpoint.
+- MCP server and the LLM tool loop.
 
-The next implementation step is the remaining L1 edit semantics, following
-`docs/spec/timeline-core.md` test-first. Do not start L4 before the L1 tool
-surface is stable.
+The next implementation step is L1 undo, then the agent tool surface, following
+`docs/spec/timeline-core.md` and `docs/spec/agent-tools.yaml` test-first. Do not
+start L4 before the L1 tool surface is stable.
 
 ## Toolchain
 

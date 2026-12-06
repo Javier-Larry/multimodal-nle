@@ -1,8 +1,8 @@
 # Timeline Core (L1) — v0 spec
 
 Status: v0 in progress. `RationalTime`, `TimeRange`, the
-`Project`/`Sequence`/`Track`/`Clip` model, and `trimmingClip` are implemented;
-insert, overwrite, and ripple are not.
+`Project`/`Sequence`/`Track`/`Clip` model, and the trim, insert, overwrite, and
+ripple edits are implemented. Undo and the agent tool layer are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -99,16 +99,25 @@ Every edit returns a new immutable `Project` (value semantics, CoW). Never
 mutate a project in place.
 
 - **insert**: place a clip at a destination time; shift later clips on that
-  track to the right by the inserted duration.
+  track to the right by the inserted duration. A clip spanning the insertion
+  point is split; the left part keeps its ID and the right part gets a new ID.
 - **overwrite**: replace the destination range; split or trim overlapping
-  clips as needed. No silent fix-ups.
+  clips as needed. Later clips do not move. A split's left part keeps its ID
+  and its right part gets a new ID; a clip trimmed only at its start keeps its
+  ID.
 - **ripple**: remove a destination range and close the gap on that track.
-  Linked-track ripple is out of scope for v0.
-- **trim**: the caller supplies the new `sourceRange` and `destinationRange`;
-  both durations must match. The clip keeps its ID, asset, sequence, and track.
-  If the new destination overlaps a neighbor, reject instead of trimming the
+  Clips after the range shift left. A clip split by the range leaves two
+  adjacent parts: left keeps its ID, right gets a new ID. Linked-track ripple
+  is out of scope for v0.
+- **trim**: the caller supplies the new `sourceRange` and `destRange`; both
+  durations must match. The clip keeps its ID, asset, sequence, and track. If
+  the new destination overlaps a neighbor, reject instead of trimming the
   neighbor implicitly. v0 does not choose a trim anchor; the caller decides
-  where the clip sits on the timeline.
+  where the clip sits on the timeline. Trim does not split a clip.
+
+Insert, overwrite, and ripple target one track, addressed by `SequenceID` plus
+`TrackID`; track IDs are only unique within a sequence. Trim addresses a clip
+by `ClipID` because clip IDs are globally unique.
 
 ### Swift surface (implemented)
 
@@ -118,15 +127,38 @@ try project.trimmingClip(
     sourceRange: newSourceRange,
     destRange: newDestRange
 )
+try project.insertingClip(
+    assetID: assetID,
+    sourceRange: sourceRange,
+    at: destination,
+    in: sequenceID,
+    track: trackID
+)
+try project.overwritingClip(
+    assetID: assetID,
+    sourceRange: sourceRange,
+    destRange: destRange,
+    in: sequenceID,
+    track: trackID
+)
+try project.rippleDeletingRange(
+    range,
+    in: sequenceID,
+    track: trackID
+)
 ```
 
-- Clip lookup is global because clip IDs are unique across the whole project.
-- The operation returns a new immutable `Project`.
-- `TimelineEditError` reports `clipNotFound(ClipID)` or
-  `invalidClip(TimelineModelError)`; the wrapped model error keeps the exact
-  invariant that failed (`emptySourceRange`, `clipDurationMismatch`,
-  `overlappingClips`, ...).
-- The clip does not move between tracks or sequences in v0.
+- Clip lookup for trim is global because clip IDs are unique across the whole
+  project.
+- Every operation returns a new immutable `Project`.
+- `insertingClip` and `overwritingClip` accept an optional `id`; otherwise a new
+  `ClipID` is generated. Split right-hand parts always get a new UUID.
+- `TimelineEditError` reports `clipNotFound(ClipID)`,
+  `sequenceNotFound(SequenceID)`, `trackNotFound(TrackID)`, `emptyRange`,
+  `invalidClip(TimelineModelError)`, or `arithmeticOverflow`. The wrapped model
+  error keeps the exact invariant that failed (`emptySourceRange`,
+  `clipDurationMismatch`, `overlappingClips`, ...).
+- Clips do not move between tracks or sequences in v0.
 
 Transitions are deferred to v1. When they arrive they consume handles from both
 clips; if the handles are too short, reject or negotiate an explicit shorter
@@ -149,11 +181,18 @@ duration. A transition must never make clips overlap.
 6. `schemaVersion` is present and equal to `1` in every serialized project.
 7. JSON is the only persistence format for v0; breaking changes require a
    migration script and an ADR.
+8. Splitting a clip always gives the right-hand part a fresh `ClipID`; an
+   original ID is never reused for a new part.
 
 ## Tool-facing rules
 
 - `trim_clip` takes `expected_timeline_version`; a mismatch returns
   `version_conflict` and does not change the timeline.
+- The current `trim_clip` schema has only `new_in`/`new_out`. Before it is
+  exposed, it must add the destination range required by the Swift surface (or
+  define an anchor rule) and update the generated DTOs and agent prompt.
+- Insert, overwrite, and ripple are implemented in L1 but are not agent tools
+  yet.
 - The tool layer validates schema and invariants before applying an edit.
 - A multi-tool plan carries a `plan_id`; the whole plan is one undo transaction.
 - An invalid command returns a structured error; it is never silently corrected.
