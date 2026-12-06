@@ -1,0 +1,48 @@
+import AVFoundation
+import TimelineCore
+
+/// Owns the AVPlayer used for timeline preview.
+///
+/// Timeline edits rebuild the player item; a generation counter drops stale
+/// builds when the user edits again before AVFoundation finishes loading.
+@MainActor
+public final class PlaybackController {
+    public let player = AVPlayer()
+
+    private let builder = AVCompositionBuilder()
+    private var generation = 0
+
+    public init() {}
+
+    public func load(
+        plan: CompositionPlan,
+        assets: [AssetID: URL],
+        seekTo time: RationalTime,
+        autoplay: Bool
+    ) async throws {
+        generation += 1
+        let current = generation
+        let item = try await builder.makePlayerItem(plan: plan, assets: assets)
+        guard current == generation else { return }
+
+        player.replaceCurrentItem(with: item)
+        seek(to: time)
+        if autoplay {
+            player.play()
+        }
+    }
+
+    public func seek(to time: RationalTime) {
+        player.seek(
+            to: MediaTime.cmTime(time),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        )
+    }
+
+    public func stop() {
+        generation += 1
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+    }
+}

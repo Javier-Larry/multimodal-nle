@@ -167,6 +167,63 @@ struct TimelineDemoModelTests {
         #expect(model.editTime == 2)
         #expect(model.operation == .insert)
         #expect(model.statusIsError == false)
+        #expect(model.canUndo == false)
+        #expect(model.canRedo == false)
+    }
+
+    @Test("undo and redo walk the edit history")
+    func undoRedoWalkHistory() throws {
+        let model = TimelineDemoModel()
+        let originalFirstID = try #require(model.videoClips.first?.id)
+        model.setEditTime(2)
+        model.operation = .insert
+
+        model.apply()
+        #expect(model.videoClips.count == 5)
+        #expect(model.canUndo)
+        #expect(!model.canRedo)
+
+        model.undo()
+        #expect(model.videoClips.count == 3)
+        #expect(model.videoClips.first?.id == originalFirstID)
+        #expect(!model.canUndo)
+        #expect(model.canRedo)
+
+        model.redo()
+        #expect(model.videoClips.count == 5)
+        #expect(model.canUndo)
+        #expect(!model.canRedo)
+    }
+
+    @Test("a failed edit does not create an undo entry")
+    func failedEditSkipsHistory() {
+        let model = TimelineDemoModel()
+        model.operation = .trim
+        for _ in 0..<3 {
+            model.apply()
+        }
+        #expect(model.canUndo)
+
+        model.apply()
+        #expect(model.statusIsError)
+        #expect(model.canUndo)
+
+        model.undo()
+        #expect(model.videoClips[0].destRange == range(0, 2))
+    }
+
+    @Test("a new edit clears the redo stack")
+    func newEditClearsRedo() {
+        let model = TimelineDemoModel()
+        model.setEditTime(2)
+        model.operation = .insert
+        model.apply()
+        model.undo()
+        #expect(model.canRedo)
+
+        model.operation = .ripple
+        model.apply()
+        #expect(!model.canRedo)
     }
 
     private func range(_ start: Int64, _ end: Int64, den: Int64 = 1) -> TimeRange {

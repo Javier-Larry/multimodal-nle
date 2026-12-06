@@ -1,9 +1,9 @@
 # Multimodal NLE
 
 A macOS-native, agent-operable multimodal video editor. This repository is in
-early implementation: the L1 timeline model and its four edits exist, and the
-app shows a live timeline demo that runs those edits; playback, export, and
-agent tooling do not.
+early implementation: the L1 timeline model and its four edits exist, the app
+imports local video, plays an AVFoundation preview of the edited timeline, and
+supports undo/redo; export and agent tooling do not.
 
 ## Quick start
 
@@ -12,6 +12,9 @@ source tools/env.sh
 
 # L1 package + tests
 swift test --package-path packages/TimelineCore
+
+# L2 composition/playback tests
+swift test --package-path packages/RenderPipeline
 
 # AppUI model tests
 swift test --package-path packages/AppUI
@@ -37,27 +40,31 @@ swiftlint --strict
   `TimeRange`, UUID IDs, the v0 Project/Sequence/Track/Clip model with validated
   JSON, and trim/insert/overwrite/ripple edits; 115 tests and 100% line
   coverage.
-- `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
-- `packages/AppUI`: dark timeline demo. The canvas is an NSView drawing a ruler,
-  two tracks, clips, and a draggable edit line; buttons run insert, overwrite,
-  ripple delete, and trim through `TimelineCore` and redraw the result. The
-  model is covered by 11 tests.
-- `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
+- `packages/RenderPipeline`: pure `CompositionPlan` mapping clips to
+  composition time, exact `CMTime` conversion, an AVFoundation builder that
+  inserts video/audio and preserves gaps, and a `PlaybackController`; 5 tests.
+- `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
+  an NSView drawing a ruler, two tracks, clips, and a draggable edit line;
+  buttons run insert, overwrite, ripple delete, and trim through `TimelineCore`
+  and the preview rebuilds from the result. Undo/redo, video import, and
+  drag-to-seek are included; 14 tests.
+- `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
 - `project.yml` -> XcodeGen project; app builds and tests on macOS.
 
 ## Not implemented yet
 
-- L1 undo transactions, project JSON migration.
+- Project JSON persistence/migration and multi-track/transition editing.
+- Export, the `Compositor` protocol backend, bookmarks, and Golden tests.
 - Agent tool endpoints; `trim_clip` still needs its destination range.
-- AVFoundation playback/export, `Compositor`, AssetResolver, Golden tests.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - MCP server and the LLM tool loop.
 
-The next implementation step is L1 undo, then the agent tool surface, following
-`docs/spec/timeline-core.md` and `docs/spec/agent-tools.yaml` test-first. Do not
-start L4 before the L1 tool surface is stable.
+The next implementation step is the agent tool surface on top of the stable L1
+undo/edit API, following `docs/spec/timeline-core.md` and
+`docs/spec/agent-tools.yaml` test-first. Do not start L4 before the L1 tool
+surface is stable.
 
 ## Toolchain
 

@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Visible demo shell: controls on top, custom-drawn timeline in the middle,
 /// status line at the bottom.
@@ -16,6 +18,7 @@ public struct TimelineDemoView: View {
             header
             separator
             controls
+            preview
             TimelineCanvasRepresentable(model: model)
                 .frame(height: 208)
                 .padding(.top, 10)
@@ -38,6 +41,22 @@ public struct TimelineDemoView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button("导入视频") {
+                chooseVideo()
+            }
+
+            Button("撤销") {
+                model.undo()
+            }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(!model.canUndo)
+
+            Button("重做") {
+                model.redo()
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!model.canRedo)
+
             Button("重置") {
                 model.reset()
             }
@@ -83,6 +102,46 @@ public struct TimelineDemoView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
+    }
+
+    private var preview: some View {
+        PlayerSurface(player: model.playback.player)
+            .overlay {
+                if let message = model.previewMessage {
+                    VStack(spacing: 8) {
+                        Image(systemName: "film.stack")
+                            .font(.system(size: 22))
+                        Text(message)
+                            .multilineTextAlignment(.center)
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(16)
+                    .background(
+                        Color.black.opacity(0.55),
+                        in: RoundedRectangle(cornerRadius: 8)
+                    )
+                }
+            }
+            .frame(height: 230)
+            .background(Color.black)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.white.opacity(0.08))
+            )
+            .padding(.horizontal, 18)
+            .padding(.bottom, 8)
+    }
+
+    private func chooseVideo() {
+        let panel = NSOpenPanel()
+        panel.title = "导入视频"
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.importVideo(from: url) }
     }
 
     private var statusBar: some View {

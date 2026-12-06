@@ -1,5 +1,7 @@
+import AVFoundation
 import Combine
 import Foundation
+import RenderPipeline
 import TimelineCore
 
 /// Drives the visible timeline demo with a small in-memory sample project.
@@ -11,16 +13,26 @@ public final class TimelineDemoModel: ObservableObject {
     public let sequenceID: SequenceID
     public let videoTrackID: TrackID
     public let audioTrackID: TrackID
-    public let timelineDuration: Double = 24
+    public let playback = PlaybackController()
 
-    @Published public private(set) var project: Project
+    @Published public internal(set) var timelineDuration: Double = 24
+    @Published public internal(set) var project: Project
     @Published public var operation: Operation = .insert
     @Published public var editTime: Double = 2
-    @Published public private(set) var selectedClipID: ClipID?
+    @Published public internal(set) var selectedClipID: ClipID?
     @Published public private(set) var statusMessage: String
     @Published public private(set) var statusIsError = false
+    @Published public private(set) var canUndo = false
+    @Published public private(set) var canRedo = false
+    @Published public internal(set) var previewMessage: String? = "导入视频后在这里预览"
 
-    private let insertionAssetID = AssetID()
+    let insertionAssetID = AssetID()
+    var assetURLs: [AssetID: URL] = [:]
+    var assetDurations: [AssetID: RationalTime] = [:]
+    var isImportedTimeline = false
+
+    private var undoStack: [Snapshot] = []
+    private var redoStack: [Snapshot] = []
 
     public init() {
         let sequenceID = SequenceID()
@@ -41,7 +53,7 @@ public final class TimelineDemoModel: ObservableObject {
     }
 
     public var maxEditTime: Double {
-        timelineDuration - 2
+        max(timelineDuration - 2, 0)
     }
 
     public var videoClips: [Clip] {
@@ -58,7 +70,13 @@ public final class TimelineDemoModel: ObservableObject {
     }
 
     public var projectSummary: String {
-        "\(videoClips.count) 视频 · \(audioClips.count) 音频 · 30 fps"
+        let fps = Double(project.frameRate.num) / Double(project.frameRate.den)
+        return String(
+            format: "%d 视频 · %d 音频 · %.0f fps",
+            videoClips.count,
+            audioClips.count,
+            fps
+        )
     }
 
     public var selectedClipDescription: String {
@@ -78,6 +96,9 @@ public final class TimelineDemoModel: ObservableObject {
     /// timeline so a stray drag cannot leave the demo timeline.
     public func setEditTime(_ seconds: Double) {
         editTime = min(max(seconds, 0), maxEditTime)
+        if isImportedTimeline {
+            seekPreview()
+        }
     }
 
     public func reset() {
@@ -89,13 +110,28 @@ public final class TimelineDemoModel: ObservableObject {
         selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         operation = .insert
         editTime = 2
+        timelineDuration = 24
         statusMessage = "已重置示例项目。"
         statusIsError = false
+        undoStack.removeAll()
+        redoStack.removeAll()
+        syncHistoryAvailability()
+        assetURLs.removeAll()
+        assetDurations.removeAll()
+        isImportedTimeline = false
+        previewMessage = "导入视频后在这里预览"
+        playback.stop()
     }
 
     public func apply() {
+        let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
         do {
-            try perform()
+            guard try perform() else { return }
+            undoStack.append(snapshot)
+            redoStack.removeAll()
+            syncHistoryAvailability()
+            syncTimelineDuration()
+            rebuildPreview()
         } catch let error as TimelineEditError {
             fail(message(for: error))
         } catch {
@@ -103,102 +139,43 @@ public final class TimelineDemoModel: ObservableObject {
         }
     }
 
-    // MARK: - Operations
-
-    private func perform() throws {
-        // The canvas snaps to half seconds; keep that exactness instead of
-        // rounding again, so what the user sees is what L1 executes.
-        let halfSeconds = Int64((editTime * 2).rounded())
-        let start = try RationalTime(num: halfSeconds, den: 2)
-        let twoSeconds = try RationalTime(num: 2, den: 1)
-        let sourceRange = try TimeRange(start: .zero, end: twoSeconds)
-
-        switch operation {
-        case .insert:
-            try performInsert(at: start, sourceRange: sourceRange)
-        case .overwrite:
-            try performOverwrite(at: start, sourceRange: sourceRange)
-        case .ripple:
-            try performRipple(at: start)
-        case .trim:
-            try performTrim()
-        }
+    public func undo() {
+        guard let snapshot = undoStack.popLast() else { return }
+        redoStack.append(Snapshot(project: project, selectedClipID: selectedClipID))
+        restore(snapshot, message: "已撤销上一步操作。")
     }
 
-    private func performInsert(at start: RationalTime, sourceRange: TimeRange) throws {
-        let newID = ClipID()
-        project = try project.insertingClip(
-            assetID: insertionAssetID,
-            sourceRange: sourceRange,
-            at: start,
-            in: sequenceID,
-            track: videoTrackID,
-            id: newID
-        )
-        selectedClipID = newID
-        succeed("已插入 2 秒片段；后面的片段右移。")
+    public func redo() {
+        guard let snapshot = redoStack.popLast() else { return }
+        undoStack.append(Snapshot(project: project, selectedClipID: selectedClipID))
+        restore(snapshot, message: "已重做上一步操作。")
     }
 
-    private func performOverwrite(at start: RationalTime, sourceRange: TimeRange) throws {
-        let twoSeconds = try RationalTime(num: 2, den: 1)
-        let destRange = try TimeRange(start: start, end: start + twoSeconds)
-        let newID = ClipID()
-        project = try project.overwritingClip(
-            assetID: insertionAssetID,
-            sourceRange: sourceRange,
-            destRange: destRange,
-            in: sequenceID,
-            track: videoTrackID,
-            id: newID
-        )
-        selectedClipID = newID
-        succeed("已覆盖 2 秒；被切到的片段已修剪或切开。")
+    private func restore(_ snapshot: Snapshot, message: String) {
+        project = snapshot.project
+        selectedClipID = snapshot.selectedClipID
+        statusMessage = "\(message) 当前视频轨 \(videoClips.count) 个片段。"
+        statusIsError = false
+        syncHistoryAvailability()
+        syncTimelineDuration()
+        rebuildPreview()
     }
 
-    private func performRipple(at start: RationalTime) throws {
-        let twoSeconds = try RationalTime(num: 2, den: 1)
-        let range = try TimeRange(start: start, end: start + twoSeconds)
-        project = try project.rippleDeletingRange(
-            range,
-            in: sequenceID,
-            track: videoTrackID
-        )
-        if let selectedClipID, !containsClip(selectedClipID) {
-            self.selectedClipID = videoClips.first?.id
-        }
-        succeed("已删除 2 秒并合拢空隙。")
+    private func syncHistoryAvailability() {
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
     }
 
-    private func performTrim() throws {
-        guard let clipID = selectedClipID, let clip = selectedClip else {
-            fail("先在时间轴上点一个片段，再修剪。")
-            return
-        }
-        let oneSecond = try RationalTime(num: 1, den: 1)
-        let newDuration = try clip.destRange.duration - oneSecond
-        guard newDuration > .zero else {
-            fail("这个片段已经不能再缩短了。")
-            return
-        }
-        let newSource = try TimeRange(
-            start: clip.sourceRange.start,
-            end: clip.sourceRange.start + newDuration
-        )
-        let newDest = try TimeRange(
-            start: clip.destRange.start,
-            end: clip.destRange.start + newDuration
-        )
-        project = try project.trimmingClip(
-            clipID,
-            sourceRange: newSource,
-            destRange: newDest
-        )
-        succeed("已把选中片段缩短 1 秒。")
+    /// Importing media is not an L1 edit, so it resets the undo history.
+    func clearHistory() {
+        undoStack.removeAll()
+        redoStack.removeAll()
+        syncHistoryAvailability()
     }
 
     // MARK: - Helpers
 
-    private func clips(in trackID: TrackID) -> [Clip] {
+    func clips(in trackID: TrackID) -> [Clip] {
         project.sequences
             .first { $0.id == sequenceID }?
             .tracks
@@ -206,21 +183,21 @@ public final class TimelineDemoModel: ObservableObject {
             .clips ?? []
     }
 
-    private func containsClip(_ id: ClipID) -> Bool {
+    func containsClip(_ id: ClipID) -> Bool {
         (videoClips + audioClips).contains { $0.id == id }
     }
 
-    private func succeed(_ message: String) {
+    func succeed(_ message: String) {
         statusMessage = "\(message) 当前视频轨 \(videoClips.count) 个片段。"
         statusIsError = false
     }
 
-    private func fail(_ message: String) {
+    func fail(_ message: String) {
         statusMessage = message
         statusIsError = true
     }
 
-    private func message(for error: TimelineEditError) -> String {
+    func message(for error: TimelineEditError) -> String {
         switch error {
         case .clipNotFound:
             "找不到选中的片段，请重新选择。"
@@ -237,7 +214,7 @@ public final class TimelineDemoModel: ObservableObject {
         }
     }
 
-    private func secondsText(_ time: RationalTime) -> String {
+    func secondsText(_ time: RationalTime) -> String {
         String(format: "%.1fs", Double(time.num) / Double(time.den))
     }
 
@@ -250,4 +227,9 @@ public final class TimelineDemoModel: ObservableObject {
             .first?
             .id
     }
+}
+
+private struct Snapshot {
+    let project: Project
+    let selectedClipID: ClipID?
 }

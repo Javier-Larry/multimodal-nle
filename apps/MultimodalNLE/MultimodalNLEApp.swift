@@ -7,5 +7,6 @@ struct MultimodalNLEApp: App {
         WindowGroup {
             RootView()
         }
+        .defaultSize(width: 1080, height: 820)
     }
 }
