@@ -5,10 +5,10 @@
 
 ## 0. 当前状态与初始化顺序
 
-- 截至 2026-12-06：脚手架、L1 时间基元、v0 数据模型和 trim/insert/overwrite/ripple 已完成，undo 与 tool 层未实现。
-  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、标准切开语义，115 个测试、行覆盖 100%）、`packages/RenderPipeline`（空壳）、`packages/AppUI`（占位 SwiftUI 视图）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份 v0 草案、ADR 0001–0006、`tools/` 仓库内工具链。
+- 截至 2026-12-06：脚手架、L1 时间基元、v0 数据模型、trim/insert/overwrite/ripple 和可见时间轴演示已完成，undo 与 tool 层未实现。
+  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、标准切开语义，115 个测试、行覆盖 100%）、`packages/RenderPipeline`（空壳）、`packages/AppUI`（深色时间轴演示：NSView 自绘轨道与片段、拖动编辑点、按钮执行四种编辑、11 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份 v0 草案、ADR 0001–0006、`tools/` 仓库内工具链。
   - 未做：L1 undo transaction、agent tool 层、播放/导出、Compositor/AssetResolver、Whisper/LanceDB、MCP server、CI。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、v0 模型和四种编辑操作已完成；下一步是 undo 与 tool 层，每一步都必须先写不变量测试。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、v0 模型、四种编辑操作和演示界面已完成；下一步是 undo 与 tool 层，每一步都必须先写不变量测试。
 - v0 范围（暂定）：单序列、单视频轨/单音频轨、insert/overwrite/ripple/trim、播放、导出、一个 `trim_clip` tool；多轨、transition、CLIP/SAM、任意 effect DAG 后置。
 - 未决事项（先问，不要自行发明）：L3/L4 IPC 选型（HTTP vs Unix socket）、Python sidecar 分发/签名/沙盒、是否引入 FFmpeg。
 - 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。
@@ -80,6 +80,9 @@ swift test --package-path packages/TimelineCore
 
 # L1 单个测试
 swift test --package-path packages/TimelineCore --filter RationalTimeTests
+
+# AppUI 演示模型测试
+swift test --package-path packages/AppUI
 
 # 覆盖率：L1 行覆盖 ≥90%
 tools/coverage.sh

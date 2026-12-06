@@ -1,8 +1,9 @@
 # Multimodal NLE
 
 A macOS-native, agent-operable multimodal video editor. This repository is in
-early implementation: the L1 timeline model and trim operation exist; playback,
-export, and agent tooling do not.
+early implementation: the L1 timeline model and its four edits exist, and the
+app shows a live timeline demo that runs those edits; playback, export, and
+agent tooling do not.
 
 ## Quick start
 
@@ -11,6 +12,9 @@ source tools/env.sh
 
 # L1 package + tests
 swift test --package-path packages/TimelineCore
+
+# AppUI model tests
+swift test --package-path packages/AppUI
 
 # Generate the Xcode project, then build/test the app
 xcodegen generate
@@ -34,7 +38,10 @@ swiftlint --strict
   JSON, and trim/insert/overwrite/ripple edits; 115 tests and 100% line
   coverage.
 - `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
-- `packages/AppUI`: SwiftUI library with a placeholder root view.
+- `packages/AppUI`: dark timeline demo. The canvas is an NSView drawing a ruler,
+  two tracks, clips, and a draggable edit line; buttons run insert, overwrite,
+  ripple delete, and trim through `TimelineCore` and redraw the result. The
+  model is covered by 11 tests.
 - `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.

@@ -18,6 +18,13 @@ let package = Package(
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "RenderPipeline", package: "RenderPipeline")
             ]
+        ),
+        .testTarget(
+            name: "AppUITests",
+            dependencies: [
+                "AppUI",
+                .product(name: "TimelineCore", package: "TimelineCore")
+            ]
         )
     ],
     swiftLanguageModes: [.v6]

@@ -1,0 +1,123 @@
+import SwiftUI
+
+/// Visible demo shell: controls on top, custom-drawn timeline in the middle,
+/// status line at the bottom.
+///
+/// SwiftUI is the shell only. The timeline itself is an NSView because it is
+/// the interactive hot path and will need scrolling, zooming, and frame-level
+/// drawing later.
+public struct TimelineDemoView: View {
+    @StateObject private var model = TimelineDemoModel()
+
+    public init() {}
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            header
+            separator
+            controls
+            TimelineCanvasRepresentable(model: model)
+                .frame(height: 208)
+                .padding(.top, 10)
+            Spacer(minLength: 0)
+            separator
+            statusBar
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DemoPalette.background)
+        .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Multimodal NLE")
+                    .font(.system(size: 15, weight: .semibold))
+                Text("时间轴演示 · 由 L1 引擎真实执行")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("重置") {
+                model.reset()
+            }
+            .keyboardShortcut("r", modifiers: .command)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                Picker("操作", selection: $model.operation) {
+                    ForEach(TimelineDemoModel.Operation.allCases) { operation in
+                        Text(operation.title).tag(operation)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 320)
+
+                Text(editTimeText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 92, alignment: .leading)
+
+                Spacer()
+
+                Button("执行") {
+                    model.apply()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+                .keyboardShortcut(.return, modifiers: [])
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "cursorarrow.click")
+                Text(model.operation.hint)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
+
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(model.statusIsError ? Color.red : Color.green)
+                .frame(width: 6, height: 6)
+            Text(model.statusMessage)
+                .font(.system(size: 11))
+                .foregroundStyle(model.statusIsError ? Color.red : Color.white.opacity(0.75))
+            Spacer()
+            Text(model.selectedClipDescription)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary)
+            Text("·")
+                .foregroundStyle(.tertiary)
+            Text(model.projectSummary)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 9)
+    }
+
+    private var separator: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.07))
+            .frame(height: 1)
+    }
+
+    private var editTimeText: String {
+        String(format: "编辑点 %.1fs", model.editTime)
+    }
+}
+
+private enum DemoPalette {
+    static let background = Color(red: 0.067, green: 0.071, blue: 0.086)
+}
