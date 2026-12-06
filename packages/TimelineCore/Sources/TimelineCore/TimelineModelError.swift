@@ -1,0 +1,11 @@
+/// Errors raised when constructing or decoding the L1 model.
+public enum TimelineModelError: Error, Equatable, Sendable {
+    case unsupportedSchemaVersion(Int)
+    case nonPositiveFrameRate
+    case duplicateSequenceID(SequenceID)
+    case duplicateTrackID(TrackID)
+    case duplicateClipID(ClipID)
+    case emptySourceRange
+    case clipDurationMismatch
+    case overlappingClips
+}

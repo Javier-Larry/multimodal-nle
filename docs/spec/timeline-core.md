@@ -1,7 +1,8 @@
 # Timeline Core (L1) — v0 spec
 
-Status: v0 in progress. `RationalTime` and `TimeRange` are implemented; the
-project model and edit semantics are not.
+Status: v0 in progress. `RationalTime`, `TimeRange`, and the
+`Project`/`Sequence`/`Track`/`Clip` model are implemented; edit semantics are
+not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -38,47 +39,59 @@ deliberate for v0: it is deterministic and never silently loses precision.
 
 ## Identity
 
-`AssetID`, `SequenceID`, `TrackID`, `ClipID`, `TransitionID`, and `EffectID` are
-stable opaque types. Never use an array index as identity. IDs survive edits,
-undo, serialization, and agent calls.
+`AssetID`, `SequenceID`, `TrackID`, and `ClipID` are UUID-backed opaque types.
+Never use an array index as identity. IDs survive edits, undo, serialization, and
+agent calls.
+
+- Each ID is a distinct Swift type; a `ClipID` cannot be passed where a
+  `TrackID` is expected.
+- IDs are generated on creation and never reused.
+- JSON encodes an ID as a lowercase UUID string; decoding accepts any valid UUID
+  spelling.
+
+`TransitionID` and `EffectID` are deferred together with those objects.
 
 ## Model (v0)
 
 ```text
 Project
-  schemaVersion: Int (starts at 1)
+  schemaVersion: Int (must be 1)
+  frameRate: RationalTime       // default for every sequence
   sequences: [Sequence]
-  bins: [Bin]
 
 Sequence
-  id, name
-  frameRate: RationalTime
-  tracks: [Track]            // video and audio are separate tracks
-  transitions: [Transition]
+  id: SequenceID
+  name: String
+  frameRate: RationalTime?      // nil inherits Project.frameRate
+  tracks: [Track]               // video and audio are separate tracks
 
 Track
-  id, kind (video | audio)
-  clips: [Clip]              // ordered by destRange.start
+  id: TrackID
+  kind: video | audio
+  clips: [Clip]                 // ordered by destRange.start
 
 Clip
-  id, assetID
-  sourceRange: TimeRange     // range inside the asset
-  destRange: TimeRange       // range on the sequence timeline
-  effects: [Effect]
-  keyframes: [Keyframe]
-
-Transition
-  id, fromClipID, toClipID
-  range: TimeRange
-  effect: Effect
-
-Effect
-  id, type, parameters
-  // v0: ordered linear chain only; arbitrary DAG is out of scope.
-
-Keyframe
-  time: RationalTime, value
+  id: ClipID
+  assetID: AssetID
+  sourceRange: TimeRange        // range inside the asset
+  destRange: TimeRange          // range on the sequence timeline
 ```
+
+Deferred until the first feature that needs them: `Bin`/asset registry,
+`Effect`, `Keyframe`, and `Transition`. L1 stores only `AssetID`; the App/L2
+asset resolver owns file URLs, bookmarks, and media metadata.
+
+Public initializers and JSON decoders both validate the invariants below. There
+is no public path that constructs an invalid model value.
+
+### Frame rate
+
+- `Project.frameRate` is required and is the default for new sequences.
+- `Sequence.frameRate` is an optional override; `nil` means inherit.
+- Both must be strictly positive.
+- v0 reuses `RationalTime` as the exact rational value (for example
+  `{ "num": 30000, "den": 1001 }`). A dedicated `FrameRate` type can replace it
+  later with a migration.
 
 ## Edit semantics
 
@@ -95,20 +108,25 @@ mutate a project in place.
   not overlap its neighbor; reject with an invariant error instead of trimming
   the neighbor implicitly.
 
-Transitions are separate objects. They consume handles from both clips; if the
-handles are too short, reject or negotiate an explicit shorter duration. A
-transition must never make clips overlap.
+Transitions are deferred to v1. When they arrive they consume handles from both
+clips; if the handles are too short, reject or negotiate an explicit shorter
+duration. A transition must never make clips overlap.
 
 ## Invariants
 
 1. Clips on a track are sorted by `destRange.start`, never overlap, and never
-   have a negative gap. Positive gaps (black/silence) are allowed.
-2. `destRange.duration == sourceRange.duration` in v0. Speed effects are out of
-   scope.
-3. All ranges are inside the asset bounds; `sourceRange.duration > 0`.
-4. Every transition references two adjacent clips and has enough handles.
-5. `schemaVersion` is present in every serialized project.
-6. JSON is the only persistence format for v0; breaking changes require a
+   have a negative gap. Positive gaps (black/silence) are allowed; a zero gap is
+   also allowed.
+2. `destRange.duration == sourceRange.duration` in v0, and
+   `sourceRange.duration > 0`. Speed effects are out of scope.
+3. Asset bounds are checked by L2 when the asset is resolved/imported. L1 has
+   only `AssetID`, so it cannot and does not validate asset bounds.
+4. IDs are unique: sequence IDs within a project, track IDs within a sequence,
+   and clip IDs within a track.
+5. Project and sequence frame rates are strictly positive. A sequence with a
+   `nil` frame rate inherits `Project.frameRate`.
+6. `schemaVersion` is present and equal to `1` in every serialized project.
+7. JSON is the only persistence format for v0; breaking changes require a
    migration script and an ADR.
 
 ## Tool-facing rules
@@ -121,26 +139,46 @@ transition must never make clips overlap.
 
 ## JSON sketch (v1)
 
+`Sequence.frameRate` is omitted when the sequence inherits the project default.
+
 ```json
 {
   "schemaVersion": 1,
+  "frameRate": { "num": 30000, "den": 1001 },
   "sequences": [
     {
-      "id": "seq-1",
+      "id": "6f1c2d3e-4a5b-4c6d-8e7f-901234567890",
       "name": "Sequence 1",
-      "frameRate": { "num": 30000, "den": 1001 },
-      "tracks": [],
-      "transitions": []
+      "tracks": [
+        {
+          "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          "kind": "video",
+          "clips": [
+            {
+              "id": "9f8e7d6c-5b4a-4938-8271-60514f3e2d1c",
+              "assetID": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+              "sourceRange": {
+                "start": { "num": 0, "den": 1 },
+                "end": { "num": 5, "den": 1 }
+              },
+              "destRange": {
+                "start": { "num": 0, "den": 1 },
+                "end": { "num": 5, "den": 1 }
+              }
+            }
+          ]
+        }
+      ]
     }
-  ],
-  "bins": []
+  ]
 }
 ```
 
 ## Out of scope for v0
 
 - Multiple video/audio tracks.
-- Transitions and arbitrary effect graphs.
+- Bins and the asset registry.
+- Transitions, effects, and keyframes.
 - Speed ramps, reverse, freeze frames.
 - Nested sequences and multicam.
 - Linked-track ripple semantics.
@@ -148,6 +186,7 @@ transition must never make clips overlap.
 
 ## Open questions
 
-- Transition handle negotiation: reject vs. shorten automatically.
+- Transition handle negotiation (v1): reject vs. shorten automatically.
 - Whether audio and video clips share a link ID in v1.
-- Whether `frameRate` belongs to `Sequence` or `Project`.
+- Whether `FrameRate` should become a distinct type instead of `RationalTime`.
+- Where the persistent asset registry lives; v0 keeps it outside L1.

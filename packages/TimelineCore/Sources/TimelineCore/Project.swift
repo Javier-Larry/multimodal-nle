@@ -1,0 +1,65 @@
+/// The root document of an L1 project.
+///
+/// `frameRate` is the default for sequences that do not override it.
+public struct Project: Hashable, Sendable, Codable {
+    public static let currentSchemaVersion = 1
+
+    public let schemaVersion: Int
+    public let frameRate: RationalTime
+    public let sequences: [Sequence]
+
+    public init(
+        schemaVersion: Int = Project.currentSchemaVersion,
+        frameRate: RationalTime,
+        sequences: [Sequence] = []
+    ) throws(TimelineModelError) {
+        guard schemaVersion == Self.currentSchemaVersion else {
+            throw .unsupportedSchemaVersion(schemaVersion)
+        }
+        guard frameRate > .zero else {
+            throw .nonPositiveFrameRate
+        }
+
+        var seenIDs = Set<SequenceID>()
+        for sequence in sequences {
+            guard seenIDs.insert(sequence.id).inserted else {
+                throw .duplicateSequenceID(sequence.id)
+            }
+        }
+
+        self.schemaVersion = schemaVersion
+        self.frameRate = frameRate
+        self.sequences = sequences
+    }
+
+    public func effectiveFrameRate(for sequence: Sequence) -> RationalTime {
+        sequence.frameRate ?? frameRate
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case frameRate
+        case sequences
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
+        let frameRate = try container.decode(RationalTime.self, forKey: .frameRate)
+        let sequences = try container.decode([Sequence].self, forKey: .sequences)
+
+        do {
+            try self.init(
+                schemaVersion: schemaVersion,
+                frameRate: frameRate,
+                sequences: sequences
+            )
+        } catch {
+            throw DecodingError.dataCorruptedError(
+                forKey: .schemaVersion,
+                in: container,
+                debugDescription: "Invalid project: \(error)"
+            )
+        }
+    }
+}

@@ -29,8 +29,9 @@ swiftlint --strict
 
 ## What works
 
-- `packages/TimelineCore`: Swift 6 package with exact `RationalTime` and
-  half-open `TimeRange`; 36 tests and 100% line coverage.
+- `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
+  `TimeRange`, UUID IDs, and the v0 Project/Sequence/Track/Clip model with
+  validated JSON; 72 tests and 100% line coverage.
 - `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
 - `packages/AppUI`: SwiftUI library with a placeholder root view.
 - `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
