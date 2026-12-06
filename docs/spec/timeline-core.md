@@ -1,8 +1,8 @@
 # Timeline Core (L1) — v0 spec
 
-Status: v0 in progress. `RationalTime`, `TimeRange`, and the
-`Project`/`Sequence`/`Track`/`Clip` model are implemented; edit semantics are
-not.
+Status: v0 in progress. `RationalTime`, `TimeRange`, the
+`Project`/`Sequence`/`Track`/`Clip` model, and `trimmingClip` are implemented;
+insert, overwrite, and ripple are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -104,9 +104,29 @@ mutate a project in place.
   clips as needed. No silent fix-ups.
 - **ripple**: remove a destination range and close the gap on that track.
   Linked-track ripple is out of scope for v0.
-- **trim**: adjust `sourceRange` and `destRange` together. Extending a clip must
-  not overlap its neighbor; reject with an invariant error instead of trimming
-  the neighbor implicitly.
+- **trim**: the caller supplies the new `sourceRange` and `destinationRange`;
+  both durations must match. The clip keeps its ID, asset, sequence, and track.
+  If the new destination overlaps a neighbor, reject instead of trimming the
+  neighbor implicitly. v0 does not choose a trim anchor; the caller decides
+  where the clip sits on the timeline.
+
+### Swift surface (implemented)
+
+```swift
+try project.trimmingClip(
+    clipID,
+    sourceRange: newSourceRange,
+    destRange: newDestRange
+)
+```
+
+- Clip lookup is global because clip IDs are unique across the whole project.
+- The operation returns a new immutable `Project`.
+- `TimelineEditError` reports `clipNotFound(ClipID)` or
+  `invalidClip(TimelineModelError)`; the wrapped model error keeps the exact
+  invariant that failed (`emptySourceRange`, `clipDurationMismatch`,
+  `overlappingClips`, ...).
+- The clip does not move between tracks or sequences in v0.
 
 Transitions are deferred to v1. When they arrive they consume handles from both
 clips; if the handles are too short, reject or negotiate an explicit shorter
@@ -121,8 +141,9 @@ duration. A transition must never make clips overlap.
    `sourceRange.duration > 0`. Speed effects are out of scope.
 3. Asset bounds are checked by L2 when the asset is resolved/imported. L1 has
    only `AssetID`, so it cannot and does not validate asset bounds.
-4. IDs are unique: sequence IDs within a project, track IDs within a sequence,
-   and clip IDs within a track.
+4. Sequence IDs are unique within a project, track IDs within a sequence, and
+   clip IDs across the entire project. Global clip identity lets an agent
+   address any clip with `clip_id` alone.
 5. Project and sequence frame rates are strictly positive. A sequence with a
    `nil` frame rate inherits `Project.frameRate`.
 6. `schemaVersion` is present and equal to `1` in every serialized project.

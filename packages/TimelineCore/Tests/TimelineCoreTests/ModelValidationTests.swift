@@ -199,6 +199,38 @@ struct ProjectModelTests {
         }
     }
 
+    @Test("rejects clip IDs duplicated across tracks")
+    func rejectsClipIDsDuplicatedAcrossTracks() throws {
+        let uuid = try #require(UUID(uuidString: "44444444-4444-4444-8444-444444444444"))
+        let id = ClipID(rawValue: uuid)
+        let videoClip = try makeClip(source: makeRange(0, 5), dest: makeRange(0, 5), id: id)
+        let audioClip = try makeClip(source: makeRange(0, 5), dest: makeRange(0, 5), id: id)
+        let videoTrack = try Track(kind: .video, clips: [videoClip])
+        let audioTrack = try Track(kind: .audio, clips: [audioClip])
+        let sequence = try Sequence(name: "Sequence", tracks: [videoTrack, audioTrack])
+
+        #expect(throws: TimelineModelError.duplicateClipID(id)) {
+            _ = try Project(frameRate: RationalTime(num: 24, den: 1), sequences: [sequence])
+        }
+    }
+
+    @Test("rejects clip IDs duplicated across sequences")
+    func rejectsClipIDsDuplicatedAcrossSequences() throws {
+        let uuid = try #require(UUID(uuidString: "55555555-5555-4555-8555-555555555555"))
+        let id = ClipID(rawValue: uuid)
+        let firstClip = try makeClip(source: makeRange(0, 5), dest: makeRange(0, 5), id: id)
+        let secondClip = try makeClip(source: makeRange(0, 5), dest: makeRange(0, 5), id: id)
+        let firstSequence = try Sequence(name: "First", tracks: [try Track(kind: .video, clips: [firstClip])])
+        let secondSequence = try Sequence(name: "Second", tracks: [try Track(kind: .video, clips: [secondClip])])
+
+        #expect(throws: TimelineModelError.duplicateClipID(id)) {
+            _ = try Project(
+                frameRate: RationalTime(num: 24, den: 1),
+                sequences: [firstSequence, secondSequence]
+            )
+        }
+    }
+
     @Test("inherits the project frame rate")
     func inheritsProjectFrameRate() throws {
         let sequence = try Sequence(name: "Sequence")

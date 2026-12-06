@@ -1,6 +1,8 @@
 /// The root document of an L1 project.
 ///
-/// `frameRate` is the default for sequences that do not override it.
+/// `frameRate` is the default for sequences that do not override it. Clip IDs
+/// are unique across the whole project so an agent can address any clip with
+/// its ID alone.
 public struct Project: Hashable, Sendable, Codable {
     public static let currentSchemaVersion = 1
 
@@ -20,10 +22,18 @@ public struct Project: Hashable, Sendable, Codable {
             throw .nonPositiveFrameRate
         }
 
-        var seenIDs = Set<SequenceID>()
+        var seenSequenceIDs = Set<SequenceID>()
+        var seenClipIDs = Set<ClipID>()
         for sequence in sequences {
-            guard seenIDs.insert(sequence.id).inserted else {
+            guard seenSequenceIDs.insert(sequence.id).inserted else {
                 throw .duplicateSequenceID(sequence.id)
+            }
+            for track in sequence.tracks {
+                for clip in track.clips {
+                    guard seenClipIDs.insert(clip.id).inserted else {
+                        throw .duplicateClipID(clip.id)
+                    }
+                }
             }
         }
 
