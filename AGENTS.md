@@ -5,10 +5,10 @@
 
 ## 0. 当前状态与初始化顺序
 
-- 截至 2026-12-06：脚手架已落地，功能未实现。
-  - 已有：`packages/TimelineCore`（仅 smoke test，无 RationalTime/数据模型）、`packages/RenderPipeline`（空壳）、`packages/AppUI`（占位 SwiftUI 视图）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份 v0 草案、ADR 0001–0003、`tools/` 仓库内工具链。
-  - 未做：L1 模型与编辑语义、播放/导出、Compositor/AssetResolver、Whisper/LanceDB、MCP server、CI。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前 spec、工具链、XcodeGen 工程与 sidecar 空壳已完成；下一步是 RationalTime 与 L1 数据模型。
+- 截至 2026-12-06：脚手架和 L1 时间基元已完成，功能未实现。
+  - 已有：`packages/TimelineCore`（`RationalTime` + `TimeRange`，36 个测试、行覆盖 100%）、`packages/RenderPipeline`（空壳）、`packages/AppUI`（占位 SwiftUI 视图）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份 v0 草案、ADR 0001–0003、`tools/` 仓库内工具链。
+  - 未做：L1 Project/Sequence/Track/Clip 模型与编辑语义、播放/导出、Compositor/AssetResolver、Whisper/LanceDB、MCP server、CI。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元已完成；下一步是 Project/Sequence/Track/Clip 数据模型，编辑语义必须等模型稳定后再做。
 - v0 范围（暂定）：单序列、单视频轨/单音频轨、cut/trim/ripple、播放、导出、一个 `trim_clip` tool；多轨、transition、CLIP/SAM、任意 effect DAG 后置。
 - 未决事项（先问，不要自行发明）：L3/L4 IPC 选型（HTTP vs Unix socket）、Python sidecar 分发/签名/沙盒、是否引入 FFmpeg。
 - 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。

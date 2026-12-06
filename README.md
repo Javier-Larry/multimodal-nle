@@ -29,7 +29,8 @@ swiftlint --strict
 
 ## What works
 
-- `packages/TimelineCore`: Swift 6 package, one smoke test.
+- `packages/TimelineCore`: Swift 6 package with exact `RationalTime` and
+  half-open `TimeRange`; 36 tests and 100% line coverage.
 - `packages/RenderPipeline`: depends on TimelineCore, one smoke test.
 - `packages/AppUI`: SwiftUI library with a placeholder root view.
 - `apps/MultimodalNLE`: minimal SwiftUI app using AppUI.
@@ -39,8 +40,7 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- `RationalTime`, Project/Sequence/Track/Clip, edit operations, undo, JSON
-  migration.
+- Project/Sequence/Track/Clip, edit operations, undo, project JSON migration.
 - AVFoundation playback/export, `Compositor`, AssetResolver, Golden tests.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - MCP server, LLM tool loop, `trim_clip`.

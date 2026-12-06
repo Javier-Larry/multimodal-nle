@@ -1,6 +1,7 @@
 # Timeline Core (L1) — v0 spec
 
-Status: draft for scaffold. No L1 model code is implemented yet.
+Status: v0 in progress. `RationalTime` and `TimeRange` are implemented; the
+project model and edit semantics are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -9,11 +10,31 @@ mutate through the tool protocol.
 ## Time
 
 - All timeline times use `RationalTime`: `{ num: Int64, den: Int64 }`.
-- `den > 0`; normalize with gcd after every operation.
+- `den > 0`; normalize with gcd after every operation. Zero is canonical `0/1`.
 - Arithmetic checks overflow and throws a typed error instead of trapping.
 - Never store timestamps as `Double`, `Float`, or seconds.
 - All ranges are half-open: `[start, end)`. `duration == end - start`.
 - L2 converts `RationalTime` to/from `CMTime` at the AVFoundation boundary.
+
+### Swift surface (implemented)
+
+- `RationalTime(num:den:) throws(RationalTimeError)` rejects `den <= 0` with
+  `.nonPositiveDenominator`.
+- `+`, `-`, and unary `-` throw `.overflow` when an intermediate product or the
+  result cannot fit in `Int64`. Inputs are reduced to the lcm denominator
+  before cross-multiplication.
+- Comparison uses exact 128-bit cross products, so it never overflows or
+  throws; this is required by `Comparable` and range checks.
+- `Codable` encodes exactly `{ "num": ..., "den": ... }` and revalidates on
+  decode.
+- `TimeRange(start:end:) throws(TimeRangeError)` requires `start <= end`, allows
+  the empty range, and precomputes `duration`. It throws `.overflow` if
+  `end - start` does not fit.
+- `TimeRange.contains(_:)` treats `start` as included and `end` as excluded.
+
+Arithmetic throws on intermediate overflow rather than performing a wider
+reduction; a result that only fits after such a reduction is rejected. This is
+deliberate for v0: it is deterministic and never silently loses precision.
 
 ## Identity
 
