@@ -38,7 +38,9 @@ final class TimelineCanvasNSView: NSView {
     private var isDraggingEdit = false
 
     override var isFlipped: Bool { true }
-    override var isOpaque: Bool { true }
+    /// The canvas must stay non-opaque. As an opaque platform view its backing
+    /// store painted over SwiftUI content above the canvas.
+    override var isOpaque: Bool { false }
 
     func sync(with model: TimelineDemoModel) {
         videoClips = model.videoClips
@@ -51,8 +53,10 @@ final class TimelineCanvasNSView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: bounds).addClip()
         Palette.background.setFill()
-        dirtyRect.fill()
+        bounds.fill()
 
         TimelineCanvasRenderer(
             bounds: bounds,
@@ -62,6 +66,7 @@ final class TimelineCanvasNSView: NSView {
             selectedClipID: selectedClipID,
             editTime: editTime
         ).draw()
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     // MARK: - Interaction
