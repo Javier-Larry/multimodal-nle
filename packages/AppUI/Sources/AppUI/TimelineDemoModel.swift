@@ -20,8 +20,8 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public var operation: Operation = .insert
     @Published public var tool: CanvasTool = .select
     @Published public var editTime: Double = 2
-    @Published public internal(set) var videoTrackHeight: CGFloat = 72
-    @Published public internal(set) var audioTrackHeight: CGFloat = 72
+    @Published public internal(set) var selectedTrackID: TrackID
+    @Published public internal(set) var trackHeights: [TrackID: CGFloat]
     @Published public internal(set) var selectedClipID: ClipID?
     @Published public private(set) var statusMessage: String
     @Published public private(set) var statusIsError = false
@@ -51,6 +51,8 @@ public final class TimelineDemoModel: ObservableObject {
             audioTrackID: audioTrackID
         )
         self.project = project
+        self.selectedTrackID = videoTrackID
+        self.trackHeights = [videoTrackID: 72, audioTrackID: 72]
         self.selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         self.statusMessage = "示例项目已载入。点击片段可选中，拖动画布上的编辑点。"
     }
@@ -67,27 +69,51 @@ public final class TimelineDemoModel: ObservableObject {
         clips(in: audioTrackID)
     }
 
+    public var tracks: [Track] {
+        project.sequences
+            .first { $0.id == sequenceID }?
+            .tracks ?? []
+    }
+
+    public var videoTracks: [Track] {
+        tracks.filter { $0.kind == .video }
+    }
+
+    public var audioTracks: [Track] {
+        tracks.filter { $0.kind == .audio }
+    }
+
+    public var allClips: [Clip] {
+        tracks.flatMap(\.clips)
+    }
+
+    public var selectedTrack: Track? {
+        tracks.first { $0.id == selectedTrackID } ?? tracks.first
+    }
+
     public var selectedClip: Clip? {
         guard let selectedClipID else { return nil }
-        return (videoClips + audioClips).first { $0.id == selectedClipID }
+        return allClips.first { $0.id == selectedClipID }
     }
 
     public var projectSummary: String {
         let fps = Double(project.frameRate.num) / Double(project.frameRate.den)
         return String(
-            format: "%d 视频 · %d 音频 · %.0f fps",
-            videoClips.count,
-            audioClips.count,
+            format: "%d 视频轨 · %d 音频轨 · %d 片段 · %.0f fps",
+            videoTracks.count,
+            audioTracks.count,
+            allClips.count,
             fps
         )
     }
 
     public var selectedClipDescription: String {
         guard let clip = selectedClip else { return "未选中片段" }
-        let track = videoClips.contains { $0.id == clip.id } ? "V1" : "A1"
+        let track = tracks.first { $0.clips.contains { $0.id == clip.id } }
+        let label = track.map { TrackLabeling.label(for: $0, in: tracks) } ?? "?"
         let start = secondsText(clip.destRange.start)
         let end = secondsText(clip.destRange.end)
-        return "\(track) · 时间轴 \(start)–\(end)"
+        return "\(label) · 时间轴 \(start)–\(end)"
     }
 
     public func selectClip(_ id: ClipID) {
@@ -111,12 +137,12 @@ public final class TimelineDemoModel: ObservableObject {
             audioTrackID: audioTrackID
         )
         selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
+        selectedTrackID = videoTrackID
         operation = .insert
         tool = .select
         editTime = 2
         timelineDuration = 24
-        videoTrackHeight = 72
-        audioTrackHeight = 72
+        trackHeights = [videoTrackID: 72, audioTrackID: 72]
         statusMessage = "已重置示例项目。"
         statusIsError = false
         undoStack.removeAll()
@@ -181,7 +207,7 @@ public final class TimelineDemoModel: ObservableObject {
 
     // MARK: - Helpers
 
-    func clips(in trackID: TrackID) -> [Clip] {
+    public func clips(in trackID: TrackID) -> [Clip] {
         project.sequences
             .first { $0.id == sequenceID }?
             .tracks
@@ -190,7 +216,7 @@ public final class TimelineDemoModel: ObservableObject {
     }
 
     func containsClip(_ id: ClipID) -> Bool {
-        (videoClips + audioClips).contains { $0.id == id }
+        allClips.contains { $0.id == id }
     }
 
     func succeed(_ message: String) {
@@ -205,6 +231,23 @@ public final class TimelineDemoModel: ObservableObject {
 
     func message(for error: TimelineEditError) -> String {
         switch error {
+        case .invalidSplitPoint:
+            "剃刀点必须落在片段内部（不能是边界）。"
+        case .sourceRangeOutsideAsset:
+            "滑移会超出素材范围，操作已取消。"
+        case .markerNotFound:
+            "找不到这个标记。"
+        case .trackLocked:
+            "这条轨道已锁定，先解锁再编辑。"
+        case .trackNotEmpty:
+            "轨道里还有片段，先清空再删除轨道。"
+        default:
+            generalMessage(for: error)
+        }
+    }
+
+    private func generalMessage(for error: TimelineEditError) -> String {
+        switch error {
         case .clipNotFound:
             "找不到选中的片段，请重新选择。"
         case .sequenceNotFound:
@@ -213,16 +256,12 @@ public final class TimelineDemoModel: ObservableObject {
             "找不到演示轨道。"
         case .emptyRange:
             "删除范围不能为空。"
-        case .invalidSplitPoint:
-            "剃刀点必须落在片段内部（不能是边界）。"
-        case .sourceRangeOutsideAsset:
-            "滑移会超出素材范围，操作已取消。"
-        case .markerNotFound:
-            "找不到这个标记。"
         case let .invalidClip(modelError):
             "不变量阻止了操作：\(modelError)"
         case .arithmeticOverflow:
             "时间计算溢出，操作已取消。"
+        default:
+            "操作失败。"
         }
     }
 

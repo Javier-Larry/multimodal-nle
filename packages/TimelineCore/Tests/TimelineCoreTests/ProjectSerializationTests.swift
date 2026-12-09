@@ -194,7 +194,7 @@ struct ProjectSerializationTests {
         #expect(throws: DecodingError.self) {
             _ = try JSONDecoder().decode(
                 Project.self,
-                from: Data(projectJSONString(schemaVersion: 2, clips: validClipJSON).utf8)
+                from: Data(projectJSONString(schemaVersion: 3, clips: validClipJSON).utf8)
             )
         }
     }

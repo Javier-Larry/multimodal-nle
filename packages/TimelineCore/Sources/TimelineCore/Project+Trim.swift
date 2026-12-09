@@ -13,6 +13,10 @@ extension Project {
         guard let location = clipLocation(for: clipID) else {
             throw .clipNotFound(clipID)
         }
+        let lockedTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
+        guard !lockedTrack.isLocked else {
+            throw .trackLocked(lockedTrack.id)
+        }
 
         do {
             var sequences = sequences

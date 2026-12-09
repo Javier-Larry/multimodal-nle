@@ -11,6 +11,7 @@ extension Project {
         guard let location = clipLocation(for: clipID) else {
             throw .clipNotFound(clipID)
         }
+        try ensureUnlocked(at: location)
         let clip = self.clip(at: location)
         guard clip.destRange.start < time, time < clip.destRange.end else {
             throw .invalidSplitPoint(clipID)
@@ -40,6 +41,7 @@ extension Project {
         guard let location = clipLocation(for: clipID) else {
             throw .clipNotFound(clipID)
         }
+        try ensureUnlocked(at: location)
         let clip = self.clip(at: location)
 
         do {
@@ -66,6 +68,7 @@ extension Project {
         guard let location = clipLocation(for: clipID) else {
             throw .clipNotFound(clipID)
         }
+        try ensureUnlocked(at: location)
         let clip = self.clip(at: location)
 
         do {
@@ -150,6 +153,15 @@ extension Project {
 }
 
 extension Project {
+    private func ensureUnlocked(
+        at location: ClipLocation
+    ) throws(TimelineEditError) {
+        let track = sequences[location.sequenceIndex].tracks[location.trackIndex]
+        guard !track.isLocked else {
+            throw .trackLocked(track.id)
+        }
+    }
+
     private func clip(at location: ClipLocation) -> Clip {
         sequences[location.sequenceIndex]
             .tracks[location.trackIndex]

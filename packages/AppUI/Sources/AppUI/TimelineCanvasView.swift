@@ -32,31 +32,31 @@ final class TimelineCanvasNSView: NSView {
     enum DragSession {
         case none
         case editLine
-        case trackResize(index: Int, startY: CGFloat, startHeight: CGFloat)
+        case trackResize(trackID: TrackID, startY: CGFloat, startHeight: CGFloat)
         case slide(clipID: ClipID, startX: CGFloat)
         case slip(clipID: ClipID, startX: CGFloat)
     }
 
     struct ClipHit {
         let clip: Clip
-        let rowIndex: Int
+        let trackID: TrackID
     }
 
-    var videoClips: [Clip] = []
-    var audioClips: [Clip] = []
+    var tracks: [Track] = []
+    var selectedTrackID: TrackID?
     var selectedClipID: ClipID?
     var editTime: Double = 0
     var duration: Double = 24
-    var videoTrackHeight: CGFloat = 72
-    var audioTrackHeight: CGFloat = 72
+    var trackHeightsByID: [TrackID: CGFloat] = [:]
     var tool: TimelineDemoModel.CanvasTool = .select
     var markers: [Marker] = []
     var onSelect: ((ClipID) -> Void)?
+    var onSelectTrack: ((TrackID) -> Void)?
     var onEditTimeChange: ((Double) -> Void)?
     var onSplit: ((ClipID, Double) -> Void)?
     var onSlide: ((Double) -> Void)?
     var onSlip: ((Double) -> Void)?
-    var onTrackHeightChange: ((Int, CGFloat) -> Void)?
+    var onTrackHeightChange: ((TrackID, CGFloat) -> Void)?
     var onAddMarker: ((Double) -> Void)?
 
     var dragSession: DragSession = .none
@@ -68,13 +68,12 @@ final class TimelineCanvasNSView: NSView {
     override var isOpaque: Bool { false }
 
     func sync(with model: TimelineDemoModel) {
-        videoClips = model.videoClips
-        audioClips = model.audioClips
+        tracks = model.tracks
+        selectedTrackID = model.selectedTrackID
         selectedClipID = model.selectedClipID
         editTime = model.editTime
         duration = model.timelineDuration
-        videoTrackHeight = model.videoTrackHeight
-        audioTrackHeight = model.audioTrackHeight
+        trackHeightsByID = model.trackHeights
         markers = model.markers
 
         let toolChanged = tool != model.tool
@@ -84,12 +83,13 @@ final class TimelineCanvasNSView: NSView {
         }
 
         onSelect = { [weak model] id in model?.selectClip(id) }
+        onSelectTrack = { [weak model] id in model?.selectTrack(id) }
         onEditTimeChange = { [weak model] time in model?.setEditTime(time) }
         onSplit = { [weak model] id, seconds in model?.splitClip(id, at: seconds) }
         onSlide = { [weak model] seconds in model?.slideSelectedClip(by: seconds) }
         onSlip = { [weak model] seconds in model?.slipSelectedClip(by: seconds) }
-        onTrackHeightChange = { [weak model] index, height in
-            model?.setTrackHeight(height, forRow: index)
+        onTrackHeightChange = { [weak model] id, height in
+            model?.setTrackHeight(height, for: id)
         }
         onAddMarker = { [weak model] seconds in model?.addMarker(at: seconds) }
     }
@@ -103,8 +103,8 @@ final class TimelineCanvasNSView: NSView {
         TimelineCanvasRenderer(
             bounds: bounds,
             duration: duration,
-            videoClips: videoClips,
-            audioClips: audioClips,
+            tracks: tracks,
+            selectedTrackID: selectedTrackID,
             selectedClipID: selectedClipID,
             editTime: editTime,
             trackHeights: trackHeights,
@@ -121,6 +121,7 @@ final class TimelineCanvasNSView: NSView {
 
         if handleTrackResize(at: point, layout: layout) { return }
         if handleRulerClick(event: event, at: point, layout: layout) { return }
+        if handleTrackHeader(at: point, layout: layout) { return }
         if handleEditLine(at: point, layout: layout) { return }
         guard let hit = clipHit(at: point, layout: layout) else { return }
         handleClipClick(hit, event: event, at: point, layout: layout)
@@ -135,8 +136,8 @@ final class TimelineCanvasNSView: NSView {
             return
         case .editLine:
             updateEditTime(at: point, layout: layout)
-        case let .trackResize(index, startY, startHeight):
-            onTrackHeightChange?(index, startHeight + (point.y - startY))
+        case let .trackResize(trackID, startY, startHeight):
+            onTrackHeightChange?(trackID, startHeight + (point.y - startY))
         case let .slide(clipID, startX):
             dragPreview = preview(
                 for: .slide(clipID: clipID, startX: startX),
@@ -175,11 +176,15 @@ final class TimelineCanvasNSView: NSView {
             cursor: .crosshair
         )
 
-        for index in trackHeights.indices {
+        for index in tracks.indices {
             let row = makeLayout().rowRect(index)
             addCursorRect(
                 CGRect(x: 0, y: row.maxY - 4, width: bounds.width, height: 7),
                 cursor: .resizeUpDown
+            )
+            addCursorRect(
+                CGRect(x: 0, y: row.minY, width: CanvasLayout.headerWidth, height: row.height),
+                cursor: .pointingHand
             )
             addCursorRect(
                 CGRect(x: row.minX, y: row.minY, width: row.width, height: row.height - 7),
@@ -189,7 +194,7 @@ final class TimelineCanvasNSView: NSView {
     }
 
     var trackHeights: [CGFloat] {
-        [videoTrackHeight, audioTrackHeight]
+        tracks.map { trackHeightsByID[$0.id] ?? 72 }
     }
 
     func makeLayout() -> CanvasLayout {

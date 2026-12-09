@@ -14,6 +14,10 @@ public enum TimelineEditError: Error, Equatable, Sendable {
     case sourceRangeOutsideAsset
     /// No marker with this ID exists in the target sequence.
     case markerNotFound(MarkerID)
+    /// The target track is locked; every clip edit on it is rejected.
+    case trackLocked(TrackID)
+    /// A track with clips cannot be removed.
+    case trackNotEmpty(TrackID)
     /// The proposed edit violates a model invariant.
     case invalidClip(TimelineModelError)
     /// Splitting or shifting a range overflowed `RationalTime`.

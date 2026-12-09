@@ -18,6 +18,12 @@ extension TimelineDemoModel {
             assetURLs[assetID] = url
             assetDurations[assetID] = duration
             selectedClipID = clipID
+            if let track = tracks.first(where: { $0.clips.contains { $0.id == clipID } }) {
+                selectedTrackID = track.id
+                if trackHeights[track.id] == nil {
+                    trackHeights[track.id] = 72
+                }
+            }
             clearHistory()
             syncTimelineDuration()
             editTime = 0
@@ -52,13 +58,14 @@ extension TimelineDemoModel {
         let sourceRange = try TimeRange(start: .zero, end: duration)
 
         if isImportedTimeline {
-            let start = videoClips.last?.destRange.end ?? .zero
+            let trackID = try importTrackID()
+            let start = clips(in: trackID).last?.destRange.end ?? .zero
             project = try project.insertingClip(
                 assetID: assetID,
                 sourceRange: sourceRange,
                 at: start,
                 in: sequenceID,
-                track: videoTrackID,
+                track: trackID,
                 id: clipID
             )
             return
@@ -84,19 +91,39 @@ extension TimelineDemoModel {
         isImportedTimeline = true
     }
 
-    var videoTrack: Track? {
-        project.sequences
-            .first { $0.id == sequenceID }?
-            .tracks
-            .first { $0.id == videoTrackID }
+    /// Later imports append to the selected video track; when every track was
+    /// removed, a fresh video track is created first.
+    private func importTrackID() throws -> TrackID {
+        if let target = targetVideoTrackID {
+            return target
+        }
+        let before = Set(tracks.map(\.id))
+        project = try project.addingTrack(kind: .video, in: sequenceID)
+        guard let newTrack = tracks.first(where: { !before.contains($0.id) }) else {
+            throw ImportError.trackUnavailable
+        }
+        trackHeights[newTrack.id] = 72
+        selectedTrackID = newTrack.id
+        return newTrack.id
+    }
+
+    var currentSequence: Sequence? {
+        project.sequences.first { $0.id == sequenceID }
     }
 
     /// Rebuilds the preview after an edit. Older builds are dropped by the
     /// playback controller's generation counter.
     func rebuildPreview(autoplay: Bool = false) {
-        guard isImportedTimeline, let track = videoTrack else { return }
-        let plan = CompositionPlan.make(videoTrack: track)
-        guard !plan.segments.isEmpty else {
+        guard isImportedTimeline, let sequence = currentSequence else { return }
+        let plan: CompositionPlan
+        do {
+            plan = try CompositionPlan.make(sequence: sequence)
+        } catch {
+            previewMessage = previewDescription(error)
+            return
+        }
+        let hasAudio = plan.audioTracks.contains { !$0.isEmpty }
+        guard !plan.videoSegments.isEmpty || hasAudio else {
             playback.stop()
             return
         }
@@ -127,7 +154,7 @@ extension TimelineDemoModel {
 
     /// Keep the visible timeline long enough for the content plus its tail.
     func syncTimelineDuration() {
-        let end = videoClips.last?.destRange.end ?? .zero
+        let end = allClips.map(\.destRange.end).max() ?? .zero
         let seconds = Double(end.num) / Double(end.den)
         timelineDuration = max(24, seconds + 2)
         if editTime > maxEditTime {
@@ -154,4 +181,5 @@ extension TimelineDemoModel {
 
 private enum ImportError: Error {
     case unreadableDuration
+    case trackUnavailable
 }

@@ -25,29 +25,144 @@ public struct CompositionSegment: Hashable, Sendable {
     }
 }
 
-/// Ordered mapping of a video track onto composition time.
+/// Ordered mapping of a sequence onto composition time.
+///
+/// Video is flattened to one topmost-wins segment list so the AVFoundation
+/// path stays a single video track until the Metal compositor arrives. Audio
+/// keeps one segment list per audible track; AVFoundation mixes those tracks.
 public struct CompositionPlan: Hashable, Sendable {
-    public let segments: [CompositionSegment]
+    public let videoSegments: [CompositionSegment]
+    public let audioTracks: [[CompositionSegment]]
     public let duration: RationalTime
 
-    public init(segments: [CompositionSegment], duration: RationalTime) {
-        self.segments = segments
+    /// Single-track compatibility accessor.
+    public var segments: [CompositionSegment] { videoSegments }
+
+    public init(
+        videoSegments: [CompositionSegment],
+        audioTracks: [[CompositionSegment]] = [],
+        duration: RationalTime
+    ) {
+        self.videoSegments = videoSegments
+        self.audioTracks = audioTracks
         self.duration = duration
+    }
+
+    public init(segments: [CompositionSegment], duration: RationalTime) {
+        self.init(videoSegments: segments, audioTracks: [], duration: duration)
     }
 
     /// Clips are already ordered and non-overlapping in L1, so building the
     /// plan is a direct mapping. Gaps stay gaps.
     public static func make(videoTrack: Track) -> CompositionPlan {
-        let segments = videoTrack.clips.map { clip in
-            CompositionSegment(
-                assetID: clip.assetID,
-                sourceRange: clip.sourceRange,
-                destRange: clip.destRange
-            )
-        }
+        let segments = videoTrack.clips.map(segment)
         return CompositionPlan(
-            segments: segments,
+            videoSegments: segments,
             duration: segments.last?.destRange.end ?? .zero
+        )
+    }
+
+    /// Builds a multi-track plan from a sequence.
+    ///
+    /// Video uses topmost-wins semantics: the first visible video track that
+    /// covers an interval contributes it. Hidden tracks are skipped. Muted
+    /// audio tracks are skipped; every other audio track becomes its own
+    /// segment list so AVFoundation can mix them.
+    public static func make(sequence: Sequence) throws -> CompositionPlan {
+        let videoLayers = sequence.tracks
+            .filter { $0.kind == .video && !$0.isHidden }
+            .map(\.clips)
+        let videoSegments = try flattenVideo(layers: videoLayers)
+        let audioTracks = sequence.tracks
+            .filter { $0.kind == .audio && !$0.isMuted }
+            .map { $0.clips.map(segment) }
+
+        let duration = sequence.tracks
+            .flatMap(\.clips)
+            .map(\.destRange.end)
+            .max() ?? .zero
+
+        return CompositionPlan(
+            videoSegments: videoSegments,
+            audioTracks: audioTracks,
+            duration: duration
+        )
+    }
+
+    private static func flattenVideo(layers: [[Clip]]) throws -> [CompositionSegment] {
+        let boundaries = layers
+            .flatMap { $0 }
+            .flatMap { [$0.destRange.start, $0.destRange.end] }
+            .sorted()
+        let uniqueBoundaries = boundaries.reduce(into: [RationalTime]()) { result, time in
+            if result.last != time {
+                result.append(time)
+            }
+        }
+        guard uniqueBoundaries.count > 1 else { return [] }
+
+        var segments: [CompositionSegment] = []
+        for index in 0..<(uniqueBoundaries.count - 1) {
+            let start = uniqueBoundaries[index]
+            let end = uniqueBoundaries[index + 1]
+            guard start < end else { continue }
+
+            for clips in layers {
+                guard
+                    let clip = clips.first(where: {
+                        $0.destRange.start <= start && end <= $0.destRange.end
+                    })
+                else { continue }
+
+                let offset = try start - clip.destRange.start
+                let sourceStart = try clip.sourceRange.start + offset
+                let sourceEnd = try sourceStart + (end - start)
+                try append(
+                    CompositionSegment(
+                        assetID: clip.assetID,
+                        sourceRange: TimeRange(start: sourceStart, end: sourceEnd),
+                        destRange: TimeRange(start: start, end: end)
+                    ),
+                    to: &segments
+                )
+                break
+            }
+        }
+        return segments
+    }
+
+    /// Adjacent intervals from the same asset merge back into one segment so
+    /// split points from lower layers do not fragment the output.
+    private static func append(
+        _ segment: CompositionSegment,
+        to segments: inout [CompositionSegment]
+    ) throws {
+        guard let last = segments.last else {
+            segments.append(segment)
+            return
+        }
+        let isContiguous = last.assetID == segment.assetID
+            && last.destRange.end == segment.destRange.start
+            && last.sourceRange.end == segment.sourceRange.start
+        guard isContiguous else {
+            segments.append(segment)
+            return
+        }
+        segments[segments.count - 1] = try CompositionSegment(
+            assetID: last.assetID,
+            sourceRange: TimeRange(
+                start: last.sourceRange.start,
+                end: segment.sourceRange.end
+            ),
+            destRange: TimeRange(start: last.destRange.start, end: segment.destRange.end)
+        )
+    }
+
+    private static func segment(_ clip: Clip) -> CompositionSegment {
+        CompositionSegment(
+            assetID: clip.assetID,
+            sourceRange: clip.sourceRange,
+            destRange: clip.destRange
         )
     }
 }

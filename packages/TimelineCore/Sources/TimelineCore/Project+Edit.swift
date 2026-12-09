@@ -13,9 +13,14 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID()
     ) throws(TimelineEditError) -> Project {
+        let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
+        let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
+        guard !targetTrack.isLocked else {
+            throw .trackLocked(targetTrack.id)
+        }
+
         do {
-            let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
-            let track = sequences[location.sequenceIndex].tracks[location.trackIndex]
+            let track = targetTrack
             let duration = sourceRange.duration
             let newClip = try Clip(
                 id: id,
@@ -74,9 +79,14 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID()
     ) throws(TimelineEditError) -> Project {
+        let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
+        let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
+        guard !targetTrack.isLocked else {
+            throw .trackLocked(targetTrack.id)
+        }
+
         do {
-            let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
-            let track = sequences[location.sequenceIndex].tracks[location.trackIndex]
+            let track = targetTrack
             let newClip = try Clip(
                 id: id,
                 assetID: assetID,
@@ -135,9 +145,14 @@ extension Project {
             throw .emptyRange
         }
 
+        let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
+        let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
+        guard !targetTrack.isLocked else {
+            throw .trackLocked(targetTrack.id)
+        }
+
         do {
-            let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
-            let track = sequences[location.sequenceIndex].tracks[location.trackIndex]
+            let track = targetTrack
             let shift = try RationalTime.zero - range.duration
 
             var clips: [Clip] = []

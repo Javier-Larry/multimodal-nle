@@ -1,9 +1,9 @@
 # Timeline Core (L1) — v0 spec
 
-Status: v0 in progress. `RationalTime`, `TimeRange`, the
-`Project`/`Sequence`/`Track`/`Clip` model, trim/insert/overwrite/ripple, razor
-split, slide, slip, sequence markers, and undo are implemented. Multi-track,
-effects, and the agent tool layer are not.
+Status: v0 in progress, schema v2. `RationalTime`, `TimeRange`, the
+`Project`/`Sequence`/`Track`/`Clip`/`Marker` model, trim/insert/overwrite/ripple,
+razor split, slide, slip, markers, multi-track ordering, track flags, and undo
+are implemented. Effects, keyframes, and the agent tool layer are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -56,7 +56,7 @@ agent calls.
 
 ```text
 Project
-  schemaVersion: Int (must be 1)
+  schemaVersion: Int (must be 2; v1 input is migrated)
   frameRate: RationalTime       // default for every sequence
   sequences: [Sequence]
 
@@ -64,12 +64,16 @@ Sequence
   id: SequenceID
   name: String
   frameRate: RationalTime?      // nil inherits Project.frameRate
-  tracks: [Track]               // video and audio are separate tracks
+  tracks: [Track]               // display order; video earlier = on top
   markers: [Marker]             // optional, omitted when empty
 
 Track
   id: TrackID
   kind: video | audio
+  name: String                  // optional, omitted when empty
+  isMuted: Bool = false
+  isHidden: Bool = false
+  isLocked: Bool = false
   clips: [Clip]                 // ordered by destRange.start
 
 Clip
@@ -138,6 +142,18 @@ Insert, overwrite, and ripple target one track, addressed by `SequenceID` plus
 `TrackID`; track IDs are only unique within a sequence. Trim, split, slide, and
 slip address a clip by `ClipID` because clip IDs are globally unique.
 
+Every clip edit is rejected with `trackLocked(TrackID)` when the target track is
+locked. Markers are sequence metadata and are not affected by track locks.
+
+## Multi-track ordering
+
+`Sequence.tracks` is the display order. For video, earlier tracks render on top
+of later tracks; L2 currently flattens visible layers with topmost-wins
+semantics and preserves gaps. Hidden video tracks are skipped. Audio tracks all
+mix; muted tracks are skipped. Adding a video track inserts it at index 0;
+adding an audio track appends it. Removing a track with clips is rejected with
+`trackNotEmpty(TrackID)`.
+
 Markers are metadata on a sequence. Adding or removing one never changes clip
 layout; marker IDs are unique within a sequence and survive every clip edit.
 
@@ -183,7 +199,8 @@ try project.removingMarker(markerID, from: sequenceID)
 - `TimelineEditError` reports `clipNotFound(ClipID)`,
   `sequenceNotFound(SequenceID)`, `trackNotFound(TrackID)`, `emptyRange`,
   `invalidSplitPoint(ClipID)`, `sourceRangeOutsideAsset`,
-  `markerNotFound(MarkerID)`, `invalidClip(TimelineModelError)`, or
+  `markerNotFound(MarkerID)`, `trackLocked(TrackID)`,
+  `trackNotEmpty(TrackID)`, `invalidClip(TimelineModelError)`, or
   `arithmeticOverflow`. The wrapped model error keeps the exact invariant that
   failed (`emptySourceRange`, `clipDurationMismatch`, `overlappingClips`, ...).
 - Clips do not move between tracks or sequences in v0.
@@ -206,10 +223,11 @@ duration. A transition must never make clips overlap.
    address any clip with `clip_id` alone.
 5. Project and sequence frame rates are strictly positive. A sequence with a
    `nil` frame rate inherits `Project.frameRate`.
-6. `schemaVersion` is present and equal to `1` in every serialized project.
+6. `schemaVersion` is present and equal to `2` in every serialized project.
 7. JSON is the only persistence format for v0; breaking changes require a
-   migration script and an ADR. Adding optional fields (markers) is additive and
-   keeps `schemaVersion == 1`.
+   migration script and an ADR. The decoder accepts v1 and upgrades it to v2 in
+   memory; `ProjectJSON.migrateToCurrent` writes the upgraded bytes. A v2 build
+   does not provide a downgrade path.
 8. Splitting a clip always gives the right-hand part a fresh `ClipID`; an
    original ID is never reused for a new part.
 9. Marker IDs are unique within a sequence. Markers are metadata and must be
@@ -217,6 +235,11 @@ duration. A transition must never make clips overlap.
    them.
 10. Slide never changes `sourceRange`; slip never changes `destRange`. Both
     keep the clip's `ClipID`, asset, and duration.
+11. `Sequence.tracks` is the display order. Earlier video tracks render on top;
+    audio tracks mix. Adding a video track inserts at index 0, adding audio
+    appends. Removing a track with clips is rejected.
+12. A locked track rejects every clip edit with `trackLocked(TrackID)`.
+    Locking is per track and does not affect markers.
 
 ## Tool-facing rules
 
@@ -231,14 +254,15 @@ duration. A transition must never make clips overlap.
 - A multi-tool plan carries a `plan_id`; the whole plan is one undo transaction.
 - An invalid command returns a structured error; it is never silently corrected.
 
-## JSON sketch (v1)
+## JSON sketch (v2)
 
 `Sequence.frameRate` and `Sequence.markers` are omitted when the sequence
-inherits the project default / has no markers.
+inherits the project default / has no markers. Track fields are omitted at their
+defaults (`name == ""`, flags `false`).
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "frameRate": { "num": 30000, "den": 1001 },
   "sequences": [
     {
@@ -248,6 +272,8 @@ inherits the project default / has no markers.
         {
           "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
           "kind": "video",
+          "name": "B-roll",
+          "isLocked": true,
           "clips": [
             {
               "id": "9f8e7d6c-5b4a-4938-8271-60514f3e2d1c",
@@ -271,13 +297,13 @@ inherits the project default / has no markers.
 
 ## Out of scope for v0
 
-- Multiple video/audio tracks.
 - Bins and the asset registry.
 - Transitions, effects, and keyframes.
 - Speed ramps, reverse, freeze frames.
 - Nested sequences and multicam.
 - Linked-track ripple semantics.
 - Frame-rate conversion.
+- Track reordering UI and per-track blend modes.
 - Three/four-point edit state (the underlying insert/overwrite/trim tools
   exist; the source-monitor UI does not).
 

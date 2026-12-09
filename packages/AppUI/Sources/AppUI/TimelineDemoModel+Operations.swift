@@ -13,19 +13,30 @@ extension TimelineDemoModel {
         let twoSeconds = try RationalTime(num: 2, den: 1)
 
         switch operation {
-        case .insert:
-            try performInsert(at: start, maxDuration: twoSeconds)
-        case .overwrite:
-            try performOverwrite(at: start, maxDuration: twoSeconds)
-        case .ripple:
-            try performRipple(at: start, duration: twoSeconds)
+        case .insert, .overwrite, .ripple:
+            guard let trackID = targetVideoTrackID else {
+                fail("先添加一条视频轨，再执行这个操作。")
+                return false
+            }
+            switch operation {
+            case .insert:
+                try performInsert(at: start, maxDuration: twoSeconds, trackID: trackID)
+            case .overwrite:
+                try performOverwrite(at: start, maxDuration: twoSeconds, trackID: trackID)
+            default:
+                try performRipple(at: start, duration: twoSeconds, trackID: trackID)
+            }
         case .trim:
             return try performTrim()
         }
         return true
     }
 
-    private func performInsert(at start: RationalTime, maxDuration: RationalTime) throws {
+    private func performInsert(
+        at start: RationalTime,
+        maxDuration: RationalTime,
+        trackID: TrackID
+    ) throws {
         let (assetID, sourceRange) = try editingSource(maxDuration: maxDuration)
         let newID = ClipID()
         project = try project.insertingClip(
@@ -33,14 +44,18 @@ extension TimelineDemoModel {
             sourceRange: sourceRange,
             at: start,
             in: sequenceID,
-            track: videoTrackID,
+            track: trackID,
             id: newID
         )
         selectedClipID = newID
         succeed("已插入片段；后面的片段右移。")
     }
 
-    private func performOverwrite(at start: RationalTime, maxDuration: RationalTime) throws {
+    private func performOverwrite(
+        at start: RationalTime,
+        maxDuration: RationalTime,
+        trackID: TrackID
+    ) throws {
         let (assetID, sourceRange) = try editingSource(maxDuration: maxDuration)
         let destRange = try TimeRange(start: start, end: start + sourceRange.duration)
         let newID = ClipID()
@@ -49,22 +64,26 @@ extension TimelineDemoModel {
             sourceRange: sourceRange,
             destRange: destRange,
             in: sequenceID,
-            track: videoTrackID,
+            track: trackID,
             id: newID
         )
         selectedClipID = newID
         succeed("已覆盖；被切到的片段已修剪或切开。")
     }
 
-    private func performRipple(at start: RationalTime, duration: RationalTime) throws {
+    private func performRipple(
+        at start: RationalTime,
+        duration: RationalTime,
+        trackID: TrackID
+    ) throws {
         let range = try TimeRange(start: start, end: start + duration)
         project = try project.rippleDeletingRange(
             range,
             in: sequenceID,
-            track: videoTrackID
+            track: trackID
         )
         if let selectedClipID, !containsClip(selectedClipID) {
-            self.selectedClipID = videoClips.first?.id
+            self.selectedClipID = allClips.first?.id
         }
         succeed("已删除片段并合拢空隙。")
     }
@@ -104,7 +123,7 @@ extension TimelineDemoModel {
             if let selectedClip, isResolvable(selectedClip.assetID) {
                 return selectedClip
             }
-            return videoClips.first { isResolvable($0.assetID) }
+            return allClips.first { isResolvable($0.assetID) }
         }()
 
         guard let clipToCopy else {

@@ -7,7 +7,7 @@ extension TimelineCanvasNSView {
             return false
         }
         dragSession = .trackResize(
-            index: resize.index,
+            trackID: resize.trackID,
             startY: point.y,
             startHeight: resize.height
         )
@@ -36,6 +36,17 @@ extension TimelineCanvasNSView {
         return true
     }
 
+    func handleTrackHeader(at point: CGPoint, layout: CanvasLayout) -> Bool {
+        guard point.x < CanvasLayout.headerWidth else { return false }
+        for (index, track) in tracks.enumerated() {
+            let row = layout.rowRect(index)
+            guard row.minY <= point.y, point.y < row.maxY else { continue }
+            onSelectTrack?(track.id)
+            return true
+        }
+        return false
+    }
+
     func handleEditLine(at point: CGPoint, layout: CanvasLayout) -> Bool {
         let lineX = layout.x(for: editTime)
         guard abs(point.x - lineX) <= 6, point.y <= layout.lastRowMaxY else {
@@ -52,6 +63,7 @@ extension TimelineCanvasNSView {
         at point: CGPoint,
         layout: CanvasLayout
     ) {
+        onSelectTrack?(hit.trackID)
         onSelect?(hit.clip.id)
 
         if tool == .razor {
@@ -121,22 +133,21 @@ extension TimelineCanvasNSView {
     func trackResizeTarget(
         at point: CGPoint,
         layout: CanvasLayout
-    ) -> (index: Int, height: CGFloat)? {
-        for index in trackHeights.indices {
+    ) -> (trackID: TrackID, height: CGFloat)? {
+        for (index, track) in tracks.enumerated() {
             let row = layout.rowRect(index)
             if point.y >= row.maxY - 4, point.y <= row.maxY + 3 {
-                return (index, trackHeights[index])
+                return (track.id, trackHeights[index])
             }
         }
         return nil
     }
 
     func clipHit(at point: CGPoint, layout: CanvasLayout) -> ClipHit? {
-        let rows: [(clips: [Clip], index: Int)] = [(videoClips, 0), (audioClips, 1)]
-        for row in rows {
-            let rowRect = layout.rowRect(row.index)
+        for (index, track) in tracks.enumerated() {
+            let rowRect = layout.rowRect(index)
             guard rowRect.contains(point) else { continue }
-            for clip in row.clips {
+            for clip in track.clips {
                 let startX = layout.x(for: clip.destRange.start)
                 let endX = layout.x(for: clip.destRange.end)
                 let rect = CGRect(
@@ -146,7 +157,7 @@ extension TimelineCanvasNSView {
                     height: rowRect.height
                 )
                 if rect.contains(point) {
-                    return ClipHit(clip: clip, rowIndex: row.index)
+                    return ClipHit(clip: clip, trackID: track.id)
                 }
             }
         }

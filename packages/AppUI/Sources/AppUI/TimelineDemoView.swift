@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TimelineCore
 import UniformTypeIdentifiers
 
 /// Visible demo shell: controls on top, custom-drawn timeline in the middle,
@@ -52,6 +53,29 @@ public struct TimelineDemoView: View {
 
             Button("清除标记") {
                 model.removeMarkers(near: model.editTime)
+            }
+
+            Menu("轨道") {
+                Button("添加视频轨") {
+                    model.addTrack(.video)
+                }
+                Button("添加音频轨") {
+                    model.addTrack(.audio)
+                }
+                Divider()
+                Button(model.selectedTrack?.isMuted == true ? "取消静音" : "静音") {
+                    model.toggleTrackMuted()
+                }
+                Button(model.selectedTrack?.isHidden == true ? "显示轨道" : "隐藏轨道") {
+                    model.toggleTrackHidden()
+                }
+                Button(model.selectedTrack?.isLocked == true ? "解锁轨道" : "锁定轨道") {
+                    model.toggleTrackLocked()
+                }
+                Divider()
+                Button("删除当前轨道", role: .destructive) {
+                    model.removeSelectedTrack()
+                }
             }
 
             Button("撤销") {
@@ -114,6 +138,9 @@ public struct TimelineDemoView: View {
             HStack(spacing: 6) {
                 Image(systemName: "cursorarrow.click")
                 Text(model.tool == .razor ? model.tool.hint : model.operation.hint)
+                Spacer()
+                Text(currentTrackText)
+                    .foregroundStyle(.tertiary)
             }
             .font(.system(size: 11))
             .foregroundStyle(.secondary)
@@ -192,6 +219,12 @@ public struct TimelineDemoView: View {
 
     private var editTimeText: String {
         String(format: "编辑点 %.1fs", model.editTime)
+    }
+
+    private var currentTrackText: String {
+        guard let track = model.selectedTrack else { return "无轨道" }
+        let label = TrackLabeling.label(for: track, in: model.tracks)
+        return "当前：\(label) · \(TrackLabeling.subtitle(for: track))"
     }
 }
 

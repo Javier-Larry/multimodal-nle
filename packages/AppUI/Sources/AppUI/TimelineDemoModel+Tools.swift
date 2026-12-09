@@ -32,18 +32,18 @@ extension TimelineDemoModel {
     }
 
     public var canvasHeight: CGFloat {
-        CanvasLayout.rowTop
-            + videoTrackHeight
-            + CanvasLayout.rowGap
-            + audioTrackHeight
-            + 10
+        var height = CanvasLayout.rowTop
+        for track in tracks {
+            height += trackHeight(for: track.id) + CanvasLayout.rowGap
+        }
+        return height + 2
     }
 
     /// Splits a clip at a canvas time. The razor requires a point strictly
     /// inside the clip, matching the L1 split invariant.
     public func splitClip(_ clipID: ClipID, at seconds: Double) {
         let time = halfSecond(seconds)
-        guard let clip = (videoClips + audioClips).first(where: { $0.id == clipID }) else {
+        guard let clip = allClips.first(where: { $0.id == clipID }) else {
             fail("找不到要切开的片段。")
             return
         }
@@ -123,20 +123,6 @@ extension TimelineDemoModel {
             },
             success: "已清除 \(matching.count) 个标记。"
         )
-    }
-
-    /// Track height is a view preference, so it is deliberately excluded from
-    /// undo snapshots and project JSON.
-    public func setTrackHeight(_ height: CGFloat, forRow index: Int) {
-        let clamped = min(max(height, 44), 140)
-        switch index {
-        case 0:
-            videoTrackHeight = clamped
-        case 1:
-            audioTrackHeight = clamped
-        default:
-            break
-        }
     }
 
     /// Central path for canvas-driven edits: snapshot once, apply once, and

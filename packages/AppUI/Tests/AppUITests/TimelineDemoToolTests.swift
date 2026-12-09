@@ -109,14 +109,14 @@ struct TimelineDemoToolTests {
     func trackHeightsClamp() {
         let model = TimelineDemoModel()
 
-        model.setTrackHeight(10, forRow: 0)
-        #expect(model.videoTrackHeight == 44)
+        model.setTrackHeight(10, for: model.videoTrackID)
+        #expect(model.trackHeight(for: model.videoTrackID) == 44)
 
-        model.setTrackHeight(500, forRow: 1)
-        #expect(model.audioTrackHeight == 140)
+        model.setTrackHeight(500, for: model.audioTrackID)
+        #expect(model.trackHeight(for: model.audioTrackID) == 140)
 
-        model.setTrackHeight(90, forRow: 0)
-        #expect(model.videoTrackHeight == 90)
+        model.setTrackHeight(90, for: model.videoTrackID)
+        #expect(model.trackHeight(for: model.videoTrackID) == 90)
     }
 
     private func range(_ start: Int64, _ end: Int64) -> TimeRange {

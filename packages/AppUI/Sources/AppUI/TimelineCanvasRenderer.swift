@@ -8,15 +8,16 @@ struct CanvasDragPreview: Equatable {
     let isSlip: Bool
 }
 
-/// Draws the ruler, rows, markers, drag preview, and edit line for one frame.
+/// Draws the ruler, tracks, markers, drag preview, and edit line for one
+/// frame.
 ///
 /// Stateless by design: the view owns interaction and passes in a snapshot, so
 /// rendering cannot accidentally mutate the timeline.
 struct TimelineCanvasRenderer {
     let bounds: CGRect
     let duration: Double
-    let videoClips: [Clip]
-    let audioClips: [Clip]
+    let tracks: [Track]
+    let selectedTrackID: TrackID?
     let selectedClipID: ClipID?
     let editTime: Double
     var trackHeights: [CGFloat] = [72, 72]
@@ -76,25 +77,31 @@ struct TimelineCanvasRenderer {
     // MARK: - Tracks
 
     private func drawRows(_ layout: CanvasLayout) {
-        let rows: [Row] = [
-            Row(clips: videoClips, index: 0, label: "V1", kind: "视频"),
-            Row(clips: audioClips, index: 1, label: "A1", kind: "音频")
-        ]
         let clipRenderer = TimelineClipRenderer(
             bounds: bounds,
             duration: duration,
             selectedClipID: selectedClipID
         )
-        for row in rows {
-            let rowRect = layout.rowRect(row.index)
+        for (index, track) in tracks.enumerated() {
+            let rowRect = layout.rowRect(index)
             let path = NSBezierPath(roundedRect: rowRect, xRadius: 8, yRadius: 8)
             Palette.rowBackground.setFill()
             path.fill()
 
             drawGrid(in: rowRect, layout: layout, clipPath: path)
-            drawTrackHeader(row, rowRect: rowRect)
-            for clip in row.clips {
-                clipRenderer.draw(clip, in: rowRect, layout: layout, isAudio: row.index == 1)
+            drawTrackHeader(
+                track,
+                index: index,
+                rowRect: rowRect,
+                isSelected: track.id == selectedTrackID
+            )
+            for clip in track.clips {
+                clipRenderer.draw(
+                    clip,
+                    in: rowRect,
+                    layout: layout,
+                    isAudio: track.kind == .audio
+                )
             }
 
             // A faint bottom edge signals the resize handle.
@@ -119,16 +126,27 @@ struct TimelineCanvasRenderer {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    private func drawTrackHeader(_ row: Row, rowRect: CGRect) {
-        (row.label as NSString).draw(
+    private func drawTrackHeader(
+        _ track: Track,
+        index: Int,
+        rowRect: CGRect,
+        isSelected: Bool
+    ) {
+        if isSelected {
+            Palette.selection.withAlphaComponent(0.85).setFill()
+            CGRect(x: 4, y: rowRect.minY + 8, width: 3, height: rowRect.height - 16).fill()
+        }
+
+        let label = TrackLabeling.label(for: track, in: tracks)
+        (label as NSString).draw(
             at: CGPoint(x: 12, y: rowRect.minY + 14),
             withAttributes: CanvasText.attributes(
                 size: 11,
                 weight: .semibold,
-                color: Palette.primaryText
+                color: isSelected ? Palette.selection : Palette.primaryText
             )
         )
-        (row.kind as NSString).draw(
+        (TrackLabeling.subtitle(for: track) as NSString).draw(
             at: CGPoint(x: 12, y: rowRect.minY + 31),
             withAttributes: CanvasText.attributes(
                 size: 9,
@@ -168,18 +186,20 @@ struct TimelineCanvasRenderer {
 
     private func drawDragPreview(_ layout: CanvasLayout) {
         guard let dragPreview else { return }
-        let rows: [(clips: [Clip], index: Int)] = [(videoClips, 0), (audioClips, 1)]
         guard
-            let row = rows.first(where: { $0.clips.contains { $0.id == dragPreview.clipID } }),
-            let clip = row.clips.first(where: { $0.id == dragPreview.clipID })
+            let match = tracks.enumerated().first(where: { _, track in
+                track.clips.contains { $0.id == dragPreview.clipID }
+            }),
+            let clip = match.element.clips.first(where: { $0.id == dragPreview.clipID })
         else { return }
 
-        let rowRect = layout.rowRect(row.index)
+        let rowRect = layout.rowRect(match.offset)
         let startX = layout.x(for: clip.destRange.start)
         let endX = layout.x(for: clip.destRange.end)
         let offset = dragPreview.isSlip
             ? 0
-            : layout.x(for: layout.seconds(of: clip.destRange.start) + dragPreview.deltaSeconds) - startX
+            : layout.x(for: layout.seconds(of: clip.destRange.start) + dragPreview.deltaSeconds)
+                - startX
 
         let rect = CGRect(
             x: startX + offset + 1,
@@ -256,12 +276,5 @@ struct TimelineCanvasRenderer {
         let width: CGFloat = 46
         let clampedX = min(max(lineX - width / 2, 2), bounds.maxX - width - 2)
         return CGRect(x: clampedX, y: 1, width: width, height: 16)
-    }
-
-    private struct Row {
-        let clips: [Clip]
-        let index: Int
-        let label: String
-        let kind: String
     }
 }
