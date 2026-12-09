@@ -241,18 +241,26 @@ duration. A transition must never make clips overlap.
 12. A locked track rejects every clip edit with `trackLocked(TrackID)`.
     Locking is per track and does not affect markers.
 
-## Tool-facing rules
+## Tool-facing rules (implemented in `packages/EditTools`)
 
-- `trim_clip` takes `expected_timeline_version`; a mismatch returns
-  `version_conflict` and does not change the timeline.
-- The current `trim_clip` schema has only `new_in`/`new_out`. Before it is
-  exposed, it must add the destination range required by the Swift surface (or
-  define an anchor rule) and update the generated DTOs and agent prompt.
-- Insert, overwrite, and ripple are implemented in L1 but are not agent tools
-  yet.
-- The tool layer validates schema and invariants before applying an edit.
-- A multi-tool plan carries a `plan_id`; the whole plan is one undo transaction.
-- An invalid command returns a structured error; it is never silently corrected.
+- The authoritative schema is `docs/spec/agent-tools.yaml` (v2). One call is
+  `{ tool, arguments, expected_timeline_version }`; a multi-call transaction
+  uses a separate plan envelope with a `plan_id`.
+- A successful mutation increments `timeline_version` once. A version mismatch
+  returns `version_conflict` and changes nothing. `get_timeline` is read-only
+  and never increments.
+- A `plan` applies all calls to a working copy; any failure rolls back the whole
+  transaction and leaves the version unchanged. A successful plan increments the
+  version once.
+- The tool set covers insert, overwrite, ripple delete, trim, split, slide, slip,
+  marker add/remove, and track add/remove/update. `trim_clip` takes both
+  `source_range` and `dest_range`.
+- Generated IDs are returned in the result (`clip_ids`, `marker_id`,
+  `track_id`) so a plan can refer to them.
+- Errors use `invalid_argument`, `not_found`, `version_conflict`,
+  `invariant_violation`, or `internal_error`; input is never silently corrected.
+- `ToolEngine` is transport-agnostic. MCP/HTTP transport and per-launch auth are
+  still open; the engine accepts and returns JSON at the boundary.
 
 ## JSON sketch (v2)
 

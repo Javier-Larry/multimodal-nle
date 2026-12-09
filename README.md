@@ -14,6 +14,9 @@ source tools/env.sh
 # L1 package + tests
 swift test --package-path packages/TimelineCore
 
+# Headless AI tool engine
+swift test --package-path packages/EditTools
+
 # L2 composition/playback tests
 swift test --package-path packages/RenderPipeline
 
@@ -42,6 +45,10 @@ swiftlint --strict
   track flags, validated JSON and v1→v2 migration, and trim/insert/overwrite/
   ripple, razor split, slide, slip, marker, and track edits; 155 tests and 97%
   line coverage.
+- `packages/EditTools`: transport-agnostic AI tool engine. 13 typed tool
+  invocations, `expected_timeline_version`, atomic plans with rollback,
+  structured error codes, generated-ID results, and JSON in/out; 11 tests.
+  The contract is `docs/spec/agent-tools.yaml` (v2).
 - `packages/RenderPipeline`: pure multi-track `CompositionPlan` (topmost-wins
   video, per-track audio), exact `CMTime` conversion, an AVFoundation builder
   that layers video and mixes audio tracks, and a `PlaybackController`; 11 tests.
@@ -60,14 +67,14 @@ swiftlint --strict
 
 - Project persistence to disk (the model serializes; save/open is not wired).
 - Export, the `Compositor` protocol backend, bookmarks, and Golden tests.
-- Agent tool endpoints; `trim_clip` still needs its destination range.
+- MCP/HTTP transport for the tool engine; per-launch auth.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - MCP server and the LLM tool loop.
 
-The next implementation step is the Metal compositor plus export, then the agent
-tool surface on top of the stable L1 undo/edit API, following
-`docs/spec/timeline-core.md` and `docs/spec/agent-tools.yaml` test-first. Do not
-start L4 before the L1 tool surface is stable.
+The next implementation step is the Metal compositor plus export, then wiring the
+tool engine to a local transport, following `docs/spec/timeline-core.md` and
+`docs/spec/agent-tools.yaml` test-first. Do not start L4 before the L1 tool
+surface is stable.
 
 ## Toolchain
 
@@ -87,6 +94,7 @@ Python 3.12.10 installed by ADR 0003.
 ```text
 apps/MultimodalNLE/          SwiftUI app entrypoint
 packages/TimelineCore/       L1, pure Swift, no UI/AV dependencies
+packages/EditTools/          AI tool engine, depends only on L1
 packages/RenderPipeline/     L2, AVFoundation/Metal later
 packages/AppUI/              SwiftUI views
 services/semantic/           L3 Python sidecar (ML later)

@@ -1,8 +1,11 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "https://multimodal-nle.local/spec/agent-tools.schema.json"
 title: "Multimodal NLE Agent Tools"
-description: "Machine-readable v0 tool contract. Markdown docs are generated from this file."
-version: 1
+description: >-
+  Machine-readable tool contract. This file is authoritative; Markdown docs are
+  generated from it. Every mutation checks expected_timeline_version, is atomic,
+  and returns a structured error instead of silently correcting input.
+version: 2
 
 $defs:
   rational:
@@ -17,6 +20,16 @@ $defs:
         type: integer
         minimum: 1
         description: "Positive denominator; normalized with gcd."
+
+  range:
+    type: object
+    additionalProperties: false
+    required: [start, end]
+    properties:
+      start:
+        $ref: "#/$defs/rational"
+      end:
+        $ref: "#/$defs/rational"
 
   error:
     type: object
@@ -33,6 +46,7 @@ $defs:
           - internal_error
       message:
         type: string
+        description: "Human-readable detail for the model. Codes are stable."
 
   tool_result:
     type: object
@@ -48,58 +62,421 @@ $defs:
         oneOf:
           - $ref: "#/$defs/error"
           - type: "null"
+      result:
+        type: [object, "null"]
+        description: >-
+          Tool-specific payload, for example created clip_ids, marker_id,
+          track_id, or a project snapshot for get_timeline.
+
+  call_base:
+    type: object
+    required: [tool, arguments, expected_timeline_version]
+    properties:
+      tool:
+        type: string
+      arguments:
+        type: object
+      expected_timeline_version:
+        type: integer
+        minimum: 0
+
+  invocation:
+    type: object
+    additionalProperties: false
+    required: [tool, arguments]
+    properties:
+      tool:
+        type: string
+      arguments:
+        type: object
+
+  insert_clip_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id, asset_id, source_range, destination]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      asset_id:
+        type: string
+      source_range:
+        $ref: "#/$defs/range"
+      destination:
+        $ref: "#/$defs/rational"
+      clip_id:
+        type: string
+        description: "Optional caller-supplied ClipID; generated when omitted."
+
+  overwrite_clip_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id, asset_id, source_range, dest_range]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      asset_id:
+        type: string
+      source_range:
+        $ref: "#/$defs/range"
+      dest_range:
+        $ref: "#/$defs/range"
+      clip_id:
+        type: string
+
+  ripple_delete_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id, range]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      range:
+        $ref: "#/$defs/range"
+
+  trim_clip_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, source_range, dest_range]
+    properties:
+      clip_id:
+        type: string
+      source_range:
+        $ref: "#/$defs/range"
+      dest_range:
+        $ref: "#/$defs/range"
+        description: "Both durations must match; no implicit anchor."
+
+  split_clip_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, at]
+    properties:
+      clip_id:
+        type: string
+      at:
+        $ref: "#/$defs/rational"
+        description: "Must be strictly inside the clip's destination range."
+
+  slide_clip_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, to]
+    properties:
+      clip_id:
+        type: string
+      to:
+        $ref: "#/$defs/rational"
+        description: "New destination start; source range is unchanged."
+
+  slip_clip_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, by]
+    properties:
+      clip_id:
+        type: string
+      by:
+        $ref: "#/$defs/rational"
+        description: "Signed source-window delta; destination range is unchanged."
+      asset_range:
+        $ref: "#/$defs/range"
+        description: "Optional asset bounds supplied by the caller."
+
+  add_marker_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, time]
+    properties:
+      sequence_id:
+        type: string
+      time:
+        $ref: "#/$defs/rational"
+      name:
+        type: string
+      color:
+        type: string
+        enum: [blue, green, orange, red, purple]
+
+  remove_marker_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, marker_id]
+    properties:
+      sequence_id:
+        type: string
+      marker_id:
+        type: string
+
+  add_track_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, kind]
+    properties:
+      sequence_id:
+        type: string
+      kind:
+        type: string
+        enum: [video, audio]
+      name:
+        type: string
+
+  remove_track_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+        description: "Rejected with invariant_violation when the track has clips."
+
+  update_track_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      name:
+        type: string
+      is_muted:
+        type: boolean
+      is_hidden:
+        type: boolean
+      is_locked:
+        type: boolean
+        description: "A locked track rejects every clip edit."
+
+  get_timeline_args:
+    type: object
+    additionalProperties: false
+    properties:
+      sequence_id:
+        type: string
+        description: "Optional; when set, the sequence is also returned."
 
 tools:
-  trim_clip:
-    description: "Trim a clip's source and destination ranges. Atomic; no implicit ripple."
+  get_timeline:
+    description: >-
+      Read the current project snapshot. Read-only: expected_timeline_version is
+      ignored and no version increment happens, so a stale caller can resync.
     input:
-      type: object
-      additionalProperties: false
-      required:
-        - plan_id
-        - clip_id
-        - new_in
-        - new_out
-        - expected_timeline_version
-      properties:
-        plan_id:
-          type: string
-          format: uuid
-          description: "Groups multiple tool calls into one undo transaction."
-        clip_id:
-          type: string
-        new_in:
-          $ref: "#/$defs/rational"
-        new_out:
-          $ref: "#/$defs/rational"
-        expected_timeline_version:
-          type: integer
-          minimum: 0
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: get_timeline
+            arguments:
+              $ref: "#/$defs/get_timeline_args"
     output:
       $ref: "#/$defs/tool_result"
 
-  get_timeline:
-    description: "Read the current timeline snapshot for planning. Read-only."
+  insert_clip:
+    description: >-
+      Insert a clip at a destination time and ripple later clips on that track
+      right. Splits a clip under the insertion point; left keeps its ID, right
+      gets a new ID.
     input:
-      type: object
-      additionalProperties: false
-      properties:
-        sequence_id:
-          type: string
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: insert_clip
+            arguments:
+              $ref: "#/$defs/insert_clip_args"
     output:
-      type: object
-      additionalProperties: false
-      required: [ok, timeline_version, sequence, error]
-      properties:
-        ok:
-          type: boolean
-        timeline_version:
-          type: integer
-          minimum: 0
-        sequence:
-          type: object
-          description: "Serialized Sequence DTO; shape follows docs/spec/timeline-core.md."
-        error:
-          oneOf:
-            - $ref: "#/$defs/error"
-            - type: "null"
+      $ref: "#/$defs/tool_result"
+
+  overwrite_clip:
+    description: >-
+      Replace a destination range without moving later clips. Overlapping clips
+      are trimmed or split; split right-hand parts get new IDs.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: overwrite_clip
+            arguments:
+              $ref: "#/$defs/overwrite_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  ripple_delete:
+    description: >-
+      Remove a destination range and close the gap by shifting later clips left.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: ripple_delete
+            arguments:
+              $ref: "#/$defs/ripple_delete_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  trim_clip:
+    description: >-
+      Replace a clip's source and destination ranges. Both durations must match;
+      overlapping a neighbor is rejected, never trimmed implicitly.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: trim_clip
+            arguments:
+              $ref: "#/$defs/trim_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  split_clip:
+    description: >-
+      Razor one clip. Left keeps the original ID; the fresh right-hand ID is
+      returned in result.clip_ids.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: split_clip
+            arguments:
+              $ref: "#/$defs/split_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  slide_clip:
+    description: >-
+      Move a clip to a new destination start without changing its source
+      content. Overlap with a neighbor is rejected.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: slide_clip
+            arguments:
+              $ref: "#/$defs/slide_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  slip_clip:
+    description: >-
+      Shift a clip's source window without moving it on the timeline. Bounds are
+      checked against zero and the optional asset_range.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: slip_clip
+            arguments:
+              $ref: "#/$defs/slip_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  add_marker:
+    description: "Add a sequence marker. Markers never affect clip layout."
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: add_marker
+            arguments:
+              $ref: "#/$defs/add_marker_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  remove_marker:
+    description: "Remove a sequence marker by ID."
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: remove_marker
+            arguments:
+              $ref: "#/$defs/remove_marker_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  add_track:
+    description: >-
+      Add an empty track. Video tracks go on top; audio tracks appending below.
+      result.track_id identifies the new track.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: add_track
+            arguments:
+              $ref: "#/$defs/add_track_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  remove_track:
+    description: "Remove an empty track; non-empty tracks are rejected."
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: remove_track
+            arguments:
+              $ref: "#/$defs/remove_track_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  update_track:
+    description: >-
+      Update only the supplied track fields (name, muted, hidden, locked).
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: update_track
+            arguments:
+              $ref: "#/$defs/update_track_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+plan:
+  type: object
+  additionalProperties: false
+  required: [plan_id, expected_timeline_version, calls]
+  description: >-
+    One atomic transaction. Any failing call rolls back every earlier call and
+    leaves timeline_version unchanged. A successful plan increments the version
+    exactly once, regardless of call count.
+  properties:
+    plan_id:
+      type: string
+      format: uuid
+    expected_timeline_version:
+      type: integer
+      minimum: 0
+    calls:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/$defs/invocation"
+
+versioning:
+  description: >-
+    The document owns an integer timeline_version. Every successful mutation or
+    plan increments it by one. A mutation whose expected_timeline_version does
+    not match the current version returns version_conflict and changes nothing.
+    get_timeline never increments.
