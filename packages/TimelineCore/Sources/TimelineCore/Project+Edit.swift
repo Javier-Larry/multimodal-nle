@@ -178,7 +178,7 @@ private struct TrackLocation {
     let trackIndex: Int
 }
 
-private func mapEditError(_ error: any Error) -> TimelineEditError {
+func mapEditError(_ error: any Error) -> TimelineEditError {
     if let editError = error as? TimelineEditError {
         return editError
     }
@@ -216,7 +216,8 @@ extension Project {
             id: sequence.id,
             name: sequence.name,
             frameRate: sequence.frameRate,
-            tracks: tracks
+            tracks: tracks,
+            markers: sequence.markers
         )
         return try Project(
             schemaVersion: schemaVersion,
@@ -226,7 +227,7 @@ extension Project {
     }
 }
 
-private func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
+func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
     try Clip(
         id: clip.id,
         assetID: clip.assetID,
@@ -238,7 +239,7 @@ private func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
     )
 }
 
-private func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
+func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
     let offset = try end - clip.destRange.start
     let sourceEnd = try clip.sourceRange.start + offset
     return try Clip(
@@ -249,7 +250,7 @@ private func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> 
     )
 }
 
-private func rightRemainder(
+func rightRemainder(
     of clip: Clip,
     startingAt start: RationalTime,
     id: ClipID

@@ -21,21 +21,46 @@ struct TimelineCanvasRepresentable: NSViewRepresentable {
     }
 }
 
-/// Custom-drawn timeline: ruler, two tracks, clip rectangles, and the edit line.
+/// Custom-drawn timeline: ruler, tracks, clips, markers, and the edit line.
 ///
 /// NSView instead of SwiftUI shapes because the timeline is the hot path and
-/// will grow scrolling, zooming, and frame-level precision.
+/// will grow scrolling, zooming, and frame-level precision. Event overrides
+/// stay here because Swift cannot override in an extension; helpers live in
+/// `TimelineCanvasView+Interaction.swift`.
 @MainActor
 final class TimelineCanvasNSView: NSView {
+    enum DragSession {
+        case none
+        case editLine
+        case trackResize(index: Int, startY: CGFloat, startHeight: CGFloat)
+        case slide(clipID: ClipID, startX: CGFloat)
+        case slip(clipID: ClipID, startX: CGFloat)
+    }
+
+    struct ClipHit {
+        let clip: Clip
+        let rowIndex: Int
+    }
+
     var videoClips: [Clip] = []
     var audioClips: [Clip] = []
     var selectedClipID: ClipID?
     var editTime: Double = 0
     var duration: Double = 24
+    var videoTrackHeight: CGFloat = 72
+    var audioTrackHeight: CGFloat = 72
+    var tool: TimelineDemoModel.CanvasTool = .select
+    var markers: [Marker] = []
     var onSelect: ((ClipID) -> Void)?
     var onEditTimeChange: ((Double) -> Void)?
+    var onSplit: ((ClipID, Double) -> Void)?
+    var onSlide: ((Double) -> Void)?
+    var onSlip: ((Double) -> Void)?
+    var onTrackHeightChange: ((Int, CGFloat) -> Void)?
+    var onAddMarker: ((Double) -> Void)?
 
-    private var isDraggingEdit = false
+    var dragSession: DragSession = .none
+    var dragPreview: CanvasDragPreview?
 
     override var isFlipped: Bool { true }
     /// The canvas must stay non-opaque. As an opaque platform view its backing
@@ -48,8 +73,25 @@ final class TimelineCanvasNSView: NSView {
         selectedClipID = model.selectedClipID
         editTime = model.editTime
         duration = model.timelineDuration
+        videoTrackHeight = model.videoTrackHeight
+        audioTrackHeight = model.audioTrackHeight
+        markers = model.markers
+
+        let toolChanged = tool != model.tool
+        tool = model.tool
+        if toolChanged {
+            window?.invalidateCursorRects(for: self)
+        }
+
         onSelect = { [weak model] id in model?.selectClip(id) }
         onEditTimeChange = { [weak model] time in model?.setEditTime(time) }
+        onSplit = { [weak model] id, seconds in model?.splitClip(id, at: seconds) }
+        onSlide = { [weak model] seconds in model?.slideSelectedClip(by: seconds) }
+        onSlip = { [weak model] seconds in model?.slipSelectedClip(by: seconds) }
+        onTrackHeightChange = { [weak model] index, height in
+            model?.setTrackHeight(height, forRow: index)
+        }
+        onAddMarker = { [weak model] seconds in model?.addMarker(at: seconds) }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -64,36 +106,67 @@ final class TimelineCanvasNSView: NSView {
             videoClips: videoClips,
             audioClips: audioClips,
             selectedClipID: selectedClipID,
-            editTime: editTime
+            editTime: editTime,
+            trackHeights: trackHeights,
+            markers: markers,
+            tool: tool,
+            dragPreview: dragPreview
         ).draw()
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    // MARK: - Interaction
-
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        let layout = CanvasLayout(bounds: bounds, duration: duration)
-        let lineX = layout.x(for: editTime)
-        let lastRowBottom = layout.rowRect(1).maxY
-        let nearLine = abs(point.x - lineX) <= 6 && point.y <= lastRowBottom
+        let layout = makeLayout()
 
-        if point.y <= CanvasLayout.rulerHeight || nearLine {
-            isDraggingEdit = true
-            updateEditTime(at: point, layout: layout)
-        } else if let id = clipID(at: point, layout: layout) {
-            onSelect?(id)
-        }
+        if handleTrackResize(at: point, layout: layout) { return }
+        if handleRulerClick(event: event, at: point, layout: layout) { return }
+        if handleEditLine(at: point, layout: layout) { return }
+        guard let hit = clipHit(at: point, layout: layout) else { return }
+        handleClipClick(hit, event: event, at: point, layout: layout)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard isDraggingEdit else { return }
         let point = convert(event.locationInWindow, from: nil)
-        updateEditTime(at: point, layout: CanvasLayout(bounds: bounds, duration: duration))
+        let layout = makeLayout()
+
+        switch dragSession {
+        case .none:
+            return
+        case .editLine:
+            updateEditTime(at: point, layout: layout)
+        case let .trackResize(index, startY, startHeight):
+            onTrackHeightChange?(index, startHeight + (point.y - startY))
+        case let .slide(clipID, startX):
+            dragPreview = preview(
+                for: .slide(clipID: clipID, startX: startX),
+                at: point,
+                layout: layout
+            )
+            needsDisplay = true
+        case let .slip(clipID, startX):
+            dragPreview = preview(
+                for: .slip(clipID: clipID, startX: startX),
+                at: point,
+                layout: layout
+            )
+            needsDisplay = true
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
-        isDraggingEdit = false
+        let delta = dragPreview?.deltaSeconds ?? 0
+        let isSlip = dragPreview?.isSlip ?? false
+        dragPreview = nil
+        dragSession = .none
+        needsDisplay = true
+
+        guard delta != 0 else { return }
+        if isSlip {
+            onSlip?(delta)
+        } else {
+            onSlide?(delta)
+        }
     }
 
     override func resetCursorRects() {
@@ -101,37 +174,25 @@ final class TimelineCanvasNSView: NSView {
             CGRect(x: 0, y: 0, width: bounds.width, height: CanvasLayout.rulerHeight),
             cursor: .crosshair
         )
-    }
 
-    private func updateEditTime(at point: CGPoint, layout: CanvasLayout) {
-        let raw = layout.seconds(atX: point.x)
-        let snapped = (raw * 2).rounded() / 2
-        let upperBound = max(duration - 2, 0)
-        let clamped = min(max(snapped, 0), upperBound)
-        editTime = clamped
-        needsDisplay = true
-        onEditTimeChange?(clamped)
-    }
-
-    private func clipID(at point: CGPoint, layout: CanvasLayout) -> ClipID? {
-        let rows: [(clips: [Clip], index: Int)] = [(videoClips, 0), (audioClips, 1)]
-        for row in rows {
-            let rowRect = layout.rowRect(row.index)
-            guard rowRect.contains(point) else { continue }
-            for clip in row.clips {
-                let startX = layout.x(for: clip.destRange.start)
-                let endX = layout.x(for: clip.destRange.end)
-                let rect = CGRect(
-                    x: startX,
-                    y: rowRect.minY,
-                    width: max(endX - startX, 1),
-                    height: rowRect.height
-                )
-                if rect.contains(point) {
-                    return clip.id
-                }
-            }
+        for index in trackHeights.indices {
+            let row = makeLayout().rowRect(index)
+            addCursorRect(
+                CGRect(x: 0, y: row.maxY - 4, width: bounds.width, height: 7),
+                cursor: .resizeUpDown
+            )
+            addCursorRect(
+                CGRect(x: row.minX, y: row.minY, width: row.width, height: row.height - 7),
+                cursor: tool == .razor ? .crosshair : .arrow
+            )
         }
-        return nil
+    }
+
+    var trackHeights: [CGFloat] {
+        [videoTrackHeight, audioTrackHeight]
+    }
+
+    func makeLayout() -> CanvasLayout {
+        CanvasLayout(bounds: bounds, duration: duration, trackHeights: trackHeights)
     }
 }

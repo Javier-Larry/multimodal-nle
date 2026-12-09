@@ -8,4 +8,5 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case emptySourceRange
     case clipDurationMismatch
     case overlappingClips
+    case duplicateMarkerID(MarkerID)
 }

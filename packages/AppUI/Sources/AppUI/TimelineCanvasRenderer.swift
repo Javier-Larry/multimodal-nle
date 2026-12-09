@@ -1,7 +1,14 @@
 import AppKit
 import TimelineCore
 
-/// Draws the ruler, rows, and edit line for one frame.
+/// A transient drag preview owned by the canvas, never by the model.
+struct CanvasDragPreview: Equatable {
+    let clipID: ClipID
+    let deltaSeconds: Double
+    let isSlip: Bool
+}
+
+/// Draws the ruler, rows, markers, drag preview, and edit line for one frame.
 ///
 /// Stateless by design: the view owns interaction and passes in a snapshot, so
 /// rendering cannot accidentally mutate the timeline.
@@ -12,11 +19,21 @@ struct TimelineCanvasRenderer {
     let audioClips: [Clip]
     let selectedClipID: ClipID?
     let editTime: Double
+    var trackHeights: [CGFloat] = [72, 72]
+    var markers: [Marker] = []
+    var tool: TimelineDemoModel.CanvasTool = .select
+    var dragPreview: CanvasDragPreview?
 
     func draw() {
-        let layout = CanvasLayout(bounds: bounds, duration: duration)
+        let layout = CanvasLayout(
+            bounds: bounds,
+            duration: duration,
+            trackHeights: trackHeights
+        )
         drawRuler(layout)
         drawRows(layout)
+        drawMarkers(layout)
+        drawDragPreview(layout)
         drawEditLine(layout)
     }
 
@@ -79,6 +96,15 @@ struct TimelineCanvasRenderer {
             for clip in row.clips {
                 clipRenderer.draw(clip, in: rowRect, layout: layout, isAudio: row.index == 1)
             }
+
+            // A faint bottom edge signals the resize handle.
+            Palette.grid.setFill()
+            CGRect(
+                x: rowRect.minX,
+                y: rowRect.maxY - 0.5,
+                width: rowRect.width,
+                height: 1
+            ).fill()
         }
     }
 
@@ -112,12 +138,92 @@ struct TimelineCanvasRenderer {
         )
     }
 
+    // MARK: - Markers
+
+    private func drawMarkers(_ layout: CanvasLayout) {
+        for marker in markers {
+            let markerX = layout.x(for: marker.time)
+            let color = Palette.marker(marker.color)
+
+            let diamond = NSBezierPath()
+            diamond.move(to: CGPoint(x: markerX, y: CanvasLayout.rulerHeight - 15))
+            diamond.line(to: CGPoint(x: markerX + 5, y: CanvasLayout.rulerHeight - 10))
+            diamond.line(to: CGPoint(x: markerX, y: CanvasLayout.rulerHeight - 5))
+            diamond.line(to: CGPoint(x: markerX - 5, y: CanvasLayout.rulerHeight - 10))
+            diamond.close()
+            color.setFill()
+            diamond.fill()
+
+            let line = NSBezierPath()
+            line.move(to: CGPoint(x: markerX, y: CanvasLayout.rulerHeight))
+            line.line(to: CGPoint(x: markerX, y: layout.lastRowMaxY))
+            line.setLineDash([3, 4], count: 2, phase: 0)
+            color.withAlphaComponent(0.35).setStroke()
+            line.lineWidth = 1
+            line.stroke()
+        }
+    }
+
+    // MARK: - Drag preview
+
+    private func drawDragPreview(_ layout: CanvasLayout) {
+        guard let dragPreview else { return }
+        let rows: [(clips: [Clip], index: Int)] = [(videoClips, 0), (audioClips, 1)]
+        guard
+            let row = rows.first(where: { $0.clips.contains { $0.id == dragPreview.clipID } }),
+            let clip = row.clips.first(where: { $0.id == dragPreview.clipID })
+        else { return }
+
+        let rowRect = layout.rowRect(row.index)
+        let startX = layout.x(for: clip.destRange.start)
+        let endX = layout.x(for: clip.destRange.end)
+        let offset = dragPreview.isSlip
+            ? 0
+            : layout.x(for: layout.seconds(of: clip.destRange.start) + dragPreview.deltaSeconds) - startX
+
+        let rect = CGRect(
+            x: startX + offset + 1,
+            y: rowRect.minY + 6,
+            width: max(endX - startX - 2, 6),
+            height: rowRect.height - 12
+        ).intersection(rowRect)
+
+        let path = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
+        Palette.ghostFill.setFill()
+        path.fill()
+        Palette.ghostStroke.setStroke()
+        path.lineWidth = 1.5
+        path.setLineDash([4, 3], count: 2, phase: 0)
+        path.stroke()
+
+        let sign = dragPreview.deltaSeconds >= 0 ? "+" : ""
+        let verb = dragPreview.isSlip ? "滑移" : "移动"
+        let label = String(format: "%@ %@%.1fs", verb, sign, dragPreview.deltaSeconds)
+        let attributes = CanvasText.attributes(
+            size: 10,
+            weight: .semibold,
+            color: Palette.primaryText
+        )
+        let text = label as NSString
+        let size = text.size(withAttributes: attributes)
+        let badge = CGRect(
+            x: rect.midX - size.width / 2 - 6,
+            y: rect.midY - 9,
+            width: size.width + 12,
+            height: 18
+        )
+        let badgePath = NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4)
+        Palette.panel.withAlphaComponent(0.92).setFill()
+        badgePath.fill()
+        text.draw(at: CGPoint(x: badge.minX + 6, y: badge.minY + 3), withAttributes: attributes)
+    }
+
     // MARK: - Edit line
 
     private func drawEditLine(_ layout: CanvasLayout) {
         let lineX = layout.x(for: editTime)
         let top: CGFloat = 26
-        let bottom = layout.rowRect(1).maxY + 6
+        let bottom = layout.lastRowMaxY + 6
 
         Palette.editLine.setFill()
         CGRect(x: lineX - 0.75, y: top, width: 1.5, height: bottom - top).fill()

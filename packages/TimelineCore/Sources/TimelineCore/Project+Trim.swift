@@ -37,7 +37,8 @@ extension Project {
                 id: sequence.id,
                 name: sequence.name,
                 frameRate: sequence.frameRate,
-                tracks: tracks
+                tracks: tracks,
+                markers: sequence.markers
             )
 
             return try Project(
@@ -51,7 +52,7 @@ extension Project {
     }
 
     /// Global clip IDs make the lookup independent of sequence and track.
-    private func clipLocation(for clipID: ClipID) -> ClipLocation? {
+    func clipLocation(for clipID: ClipID) -> ClipLocation? {
         for (sequenceIndex, sequence) in sequences.enumerated() {
             for (trackIndex, track) in sequence.tracks.enumerated() {
                 if let clipIndex = track.clips.firstIndex(where: { $0.id == clipID }) {
@@ -67,7 +68,7 @@ extension Project {
     }
 }
 
-private struct ClipLocation {
+struct ClipLocation {
     let sequenceIndex: Int
     let trackIndex: Int
     let clipIndex: Int

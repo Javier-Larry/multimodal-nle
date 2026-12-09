@@ -8,6 +8,12 @@ public enum TimelineEditError: Error, Equatable, Sendable {
     case trackNotFound(TrackID)
     /// A ripple delete range was empty.
     case emptyRange
+    /// The razor point is not strictly inside the clip.
+    case invalidSplitPoint(ClipID)
+    /// A slip would move the source window outside the asset (or before zero).
+    case sourceRangeOutsideAsset
+    /// No marker with this ID exists in the target sequence.
+    case markerNotFound(MarkerID)
     /// The proposed edit violates a model invariant.
     case invalidClip(TimelineModelError)
     /// Splitting or shifting a range overflowed `RationalTime`.

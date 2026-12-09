@@ -6,11 +6,11 @@ import TimelineCore
 struct CanvasLayout {
     let bounds: CGRect
     let duration: Double
+    var trackHeights: [CGFloat] = [72, 72]
 
     static let headerWidth: CGFloat = 64
     static let rightPadding: CGFloat = 14
     static let rulerHeight: CGFloat = 30
-    static let rowHeight: CGFloat = 72
     static let rowGap: CGFloat = 8
     static let rowTop: CGFloat = 36
 
@@ -37,13 +37,28 @@ struct CanvasLayout {
         return min(max(Double(fraction), 0), 1) * duration
     }
 
+    /// Canvas clicks and drags use a half-second grid so the visible and the
+    /// executed time are identical.
+    func snappedSeconds(atX position: CGFloat) -> Double {
+        (seconds(atX: position) * 2).rounded() / 2
+    }
+
     func rowRect(_ index: Int) -> CGRect {
-        CGRect(
+        guard trackHeights.indices.contains(index) else { return .null }
+        var rowY = Self.rowTop
+        for previous in 0..<index {
+            rowY += trackHeights[previous] + Self.rowGap
+        }
+        return CGRect(
             x: timelineMinX,
-            y: Self.rowTop + CGFloat(index) * (Self.rowHeight + Self.rowGap),
+            y: rowY,
             width: timelineMaxX - timelineMinX,
-            height: Self.rowHeight
+            height: trackHeights[index]
         )
+    }
+
+    var lastRowMaxY: CGFloat {
+        rowRect(max(trackHeights.count - 1, 0)).maxY
     }
 
     func shortTime(_ time: RationalTime) -> String {
@@ -78,6 +93,18 @@ enum Palette {
     static let editLine = NSColor(srgbRed: 1.0, green: 0.58, blue: 0.16, alpha: 1)
     static let bubbleFill = NSColor(srgbRed: 0.157, green: 0.11, blue: 0.055, alpha: 0.96)
     static let waveform = NSColor.white.withAlphaComponent(0.28)
+    static let ghostFill = NSColor.white.withAlphaComponent(0.12)
+    static let ghostStroke = NSColor.white.withAlphaComponent(0.55)
+
+    static func marker(_ color: MarkerColor) -> NSColor {
+        switch color {
+        case .blue: NSColor(srgbRed: 0.30, green: 0.60, blue: 1.00, alpha: 1)
+        case .green: NSColor(srgbRed: 0.20, green: 0.83, blue: 0.60, alpha: 1)
+        case .orange: NSColor(srgbRed: 1.00, green: 0.62, blue: 0.26, alpha: 1)
+        case .red: NSColor(srgbRed: 1.00, green: 0.42, blue: 0.42, alpha: 1)
+        case .purple: NSColor(srgbRed: 0.70, green: 0.53, blue: 1.00, alpha: 1)
+        }
+    }
 
     static let videoFill: (NSColor, NSColor) = (
         NSColor(srgbRed: 0.36, green: 0.56, blue: 0.95, alpha: 1),

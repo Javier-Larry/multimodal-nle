@@ -1,8 +1,9 @@
 # Timeline Core (L1) — v0 spec
 
 Status: v0 in progress. `RationalTime`, `TimeRange`, the
-`Project`/`Sequence`/`Track`/`Clip` model, and the trim, insert, overwrite, and
-ripple edits are implemented. Undo and the agent tool layer are not.
+`Project`/`Sequence`/`Track`/`Clip` model, trim/insert/overwrite/ripple, razor
+split, slide, slip, sequence markers, and undo are implemented. Multi-track,
+effects, and the agent tool layer are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -64,6 +65,7 @@ Sequence
   name: String
   frameRate: RationalTime?      // nil inherits Project.frameRate
   tracks: [Track]               // video and audio are separate tracks
+  markers: [Marker]             // optional, omitted when empty
 
 Track
   id: TrackID
@@ -75,6 +77,12 @@ Clip
   assetID: AssetID
   sourceRange: TimeRange        // range inside the asset
   destRange: TimeRange          // range on the sequence timeline
+
+Marker
+  id: MarkerID
+  time: RationalTime
+  name: String
+  color: blue | green | orange | red | purple
 ```
 
 Deferred until the first feature that needs them: `Bin`/asset registry,
@@ -114,10 +122,24 @@ mutate a project in place.
   the new destination overlaps a neighbor, reject instead of trimming the
   neighbor implicitly. v0 does not choose a trim anchor; the caller decides
   where the clip sits on the timeline. Trim does not split a clip.
+- **razor/split**: split one clip at a point strictly inside its destination
+  range. The left part keeps the original `ClipID`; the right part always gets
+  a fresh ID. Source and destination ranges split at the same offset. Points on
+  a boundary or outside the clip are rejected.
+- **slide**: move a clip along the timeline by rewriting only `destRange`; the
+  source window and duration stay unchanged. A slide that would overlap a
+  neighbor is rejected; v0 never pushes neighbors.
+- **slip**: shift the source window inside a clip while `destRange` stays put.
+  The source window must stay at or after zero; when the caller supplies the
+  asset duration, it must also stay inside the asset. L1 stores no asset
+  metadata, so the caller passes that bound explicitly.
 
 Insert, overwrite, and ripple target one track, addressed by `SequenceID` plus
-`TrackID`; track IDs are only unique within a sequence. Trim addresses a clip
-by `ClipID` because clip IDs are globally unique.
+`TrackID`; track IDs are only unique within a sequence. Trim, split, slide, and
+slip address a clip by `ClipID` because clip IDs are globally unique.
+
+Markers are metadata on a sequence. Adding or removing one never changes clip
+layout; marker IDs are unique within a sequence and survive every clip edit.
 
 ### Swift surface (implemented)
 
@@ -146,18 +168,24 @@ try project.rippleDeletingRange(
     in: sequenceID,
     track: trackID
 )
+try project.splittingClip(clipID, at: razorTime)
+try project.slidingClip(clipID, to: newDestination)
+try project.slippingClip(clipID, by: delta, within: assetRange)
+try project.addingMarker(marker, to: sequenceID)
+try project.removingMarker(markerID, from: sequenceID)
 ```
 
-- Clip lookup for trim is global because clip IDs are unique across the whole
-  project.
+- Clip lookup for trim and the clip-level tools is global because clip IDs are
+  unique across the whole project.
 - Every operation returns a new immutable `Project`.
 - `insertingClip` and `overwritingClip` accept an optional `id`; otherwise a new
   `ClipID` is generated. Split right-hand parts always get a new UUID.
 - `TimelineEditError` reports `clipNotFound(ClipID)`,
   `sequenceNotFound(SequenceID)`, `trackNotFound(TrackID)`, `emptyRange`,
-  `invalidClip(TimelineModelError)`, or `arithmeticOverflow`. The wrapped model
-  error keeps the exact invariant that failed (`emptySourceRange`,
-  `clipDurationMismatch`, `overlappingClips`, ...).
+  `invalidSplitPoint(ClipID)`, `sourceRangeOutsideAsset`,
+  `markerNotFound(MarkerID)`, `invalidClip(TimelineModelError)`, or
+  `arithmeticOverflow`. The wrapped model error keeps the exact invariant that
+  failed (`emptySourceRange`, `clipDurationMismatch`, `overlappingClips`, ...).
 - Clips do not move between tracks or sequences in v0.
 
 Transitions are deferred to v1. When they arrive they consume handles from both
@@ -180,9 +208,15 @@ duration. A transition must never make clips overlap.
    `nil` frame rate inherits `Project.frameRate`.
 6. `schemaVersion` is present and equal to `1` in every serialized project.
 7. JSON is the only persistence format for v0; breaking changes require a
-   migration script and an ADR.
+   migration script and an ADR. Adding optional fields (markers) is additive and
+   keeps `schemaVersion == 1`.
 8. Splitting a clip always gives the right-hand part a fresh `ClipID`; an
    original ID is never reused for a new part.
+9. Marker IDs are unique within a sequence. Markers are metadata and must be
+   preserved by every clip edit; only explicit add/remove operations change
+   them.
+10. Slide never changes `sourceRange`; slip never changes `destRange`. Both
+    keep the clip's `ClipID`, asset, and duration.
 
 ## Tool-facing rules
 
@@ -199,7 +233,8 @@ duration. A transition must never make clips overlap.
 
 ## JSON sketch (v1)
 
-`Sequence.frameRate` is omitted when the sequence inherits the project default.
+`Sequence.frameRate` and `Sequence.markers` are omitted when the sequence
+inherits the project default / has no markers.
 
 ```json
 {
@@ -243,6 +278,8 @@ duration. A transition must never make clips overlap.
 - Nested sequences and multicam.
 - Linked-track ripple semantics.
 - Frame-rate conversion.
+- Three/four-point edit state (the underlying insert/overwrite/trim tools
+  exist; the source-monitor UI does not).
 
 ## Open questions
 

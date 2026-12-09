@@ -18,7 +18,10 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var timelineDuration: Double = 24
     @Published public internal(set) var project: Project
     @Published public var operation: Operation = .insert
+    @Published public var tool: CanvasTool = .select
     @Published public var editTime: Double = 2
+    @Published public internal(set) var videoTrackHeight: CGFloat = 72
+    @Published public internal(set) var audioTrackHeight: CGFloat = 72
     @Published public internal(set) var selectedClipID: ClipID?
     @Published public private(set) var statusMessage: String
     @Published public private(set) var statusIsError = false
@@ -31,8 +34,8 @@ public final class TimelineDemoModel: ObservableObject {
     var assetDurations: [AssetID: RationalTime] = [:]
     var isImportedTimeline = false
 
-    private var undoStack: [Snapshot] = []
-    private var redoStack: [Snapshot] = []
+    var undoStack: [Snapshot] = []
+    var redoStack: [Snapshot] = []
 
     public init() {
         let sequenceID = SequenceID()
@@ -109,8 +112,11 @@ public final class TimelineDemoModel: ObservableObject {
         )
         selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         operation = .insert
+        tool = .select
         editTime = 2
         timelineDuration = 24
+        videoTrackHeight = 72
+        audioTrackHeight = 72
         statusMessage = "已重置示例项目。"
         statusIsError = false
         undoStack.removeAll()
@@ -161,7 +167,7 @@ public final class TimelineDemoModel: ObservableObject {
         rebuildPreview()
     }
 
-    private func syncHistoryAvailability() {
+    func syncHistoryAvailability() {
         canUndo = !undoStack.isEmpty
         canRedo = !redoStack.isEmpty
     }
@@ -207,6 +213,12 @@ public final class TimelineDemoModel: ObservableObject {
             "找不到演示轨道。"
         case .emptyRange:
             "删除范围不能为空。"
+        case .invalidSplitPoint:
+            "剃刀点必须落在片段内部（不能是边界）。"
+        case .sourceRangeOutsideAsset:
+            "滑移会超出素材范围，操作已取消。"
+        case .markerNotFound:
+            "找不到这个标记。"
         case let .invalidClip(modelError):
             "不变量阻止了操作：\(modelError)"
         case .arithmeticOverflow:
@@ -229,7 +241,7 @@ public final class TimelineDemoModel: ObservableObject {
     }
 }
 
-private struct Snapshot {
+struct Snapshot {
     let project: Project
     let selectedClipID: ClipID?
 }

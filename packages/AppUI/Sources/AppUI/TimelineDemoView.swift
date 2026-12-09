@@ -20,7 +20,7 @@ public struct TimelineDemoView: View {
             controls
             preview
             TimelineCanvasRepresentable(model: model)
-                .frame(height: 208)
+                .frame(height: max(198, model.canvasHeight))
                 .padding(.top, 10)
             Spacer(minLength: 0)
             separator
@@ -43,6 +43,15 @@ public struct TimelineDemoView: View {
             Spacer()
             Button("导入视频") {
                 chooseVideo()
+            }
+
+            Button("标记") {
+                model.addMarker(at: model.editTime)
+            }
+            .keyboardShortcut("m", modifiers: [])
+
+            Button("清除标记") {
+                model.removeMarkers(near: model.editTime)
             }
 
             Button("撤销") {
@@ -69,6 +78,15 @@ public struct TimelineDemoView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 14) {
+                Picker("工具", selection: $model.tool) {
+                    ForEach(TimelineDemoModel.CanvasTool.allCases) { tool in
+                        Text(tool.title).tag(tool)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 110)
+
                 Picker("操作", selection: $model.operation) {
                     ForEach(TimelineDemoModel.Operation.allCases) { operation in
                         Text(operation.title).tag(operation)
@@ -95,7 +113,7 @@ public struct TimelineDemoView: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "cursorarrow.click")
-                Text(model.operation.hint)
+                Text(model.tool == .razor ? model.tool.hint : model.operation.hint)
             }
             .font(.system(size: 11))
             .foregroundStyle(.secondary)

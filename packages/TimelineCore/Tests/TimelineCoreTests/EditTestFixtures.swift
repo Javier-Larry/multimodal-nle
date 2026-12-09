@@ -13,10 +13,18 @@ let editAudioClipUUID = "33333333-3333-4333-8333-333333333333"
 let editNewClipUUID = "44444444-4444-4444-8444-444444444444"
 
 func editRange(_ start: Int64, _ end: Int64) throws -> TimeRange {
+    try editRangeDen(start, end, den: 1)
+}
+
+func editRangeDen(_ start: Int64, _ end: Int64, den: Int64) throws -> TimeRange {
     try TimeRange(
-        start: RationalTime(num: start, den: 1),
-        end: RationalTime(num: end, den: 1)
+        start: RationalTime(num: start, den: den),
+        end: RationalTime(num: end, den: den)
     )
+}
+
+func editTime(_ seconds: Int64) throws -> RationalTime {
+    try RationalTime(num: seconds, den: 1)
 }
 
 func editAssetID() throws -> AssetID {

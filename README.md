@@ -1,9 +1,10 @@
 # Multimodal NLE
 
 A macOS-native, agent-operable multimodal video editor. This repository is in
-early implementation: the L1 timeline model and its four edits exist, the app
-imports local video, plays an AVFoundation preview of the edited timeline, and
-supports undo/redo; export and agent tooling do not.
+early implementation: the L1 timeline model, its four main edits, razor split,
+slide/slip, and sequence markers exist; the app imports local video, plays an
+AVFoundation preview of the edited timeline, and supports undo/redo; export and
+agent tooling do not.
 
 ## Quick start
 
@@ -37,17 +38,17 @@ swiftlint --strict
 ## What works
 
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
-  `TimeRange`, UUID IDs, the v0 Project/Sequence/Track/Clip model with validated
-  JSON, and trim/insert/overwrite/ripple edits; 115 tests and 100% line
-  coverage.
+  `TimeRange`, UUID IDs, the v0 Project/Sequence/Track/Clip model plus sequence
+  markers with validated JSON, and trim/insert/overwrite/ripple, razor split,
+  slide, slip, and add/remove marker edits; 144 tests and 99% line coverage.
 - `packages/RenderPipeline`: pure `CompositionPlan` mapping clips to
   composition time, exact `CMTime` conversion, an AVFoundation builder that
   inserts video/audio and preserves gaps, and a `PlaybackController`; 5 tests.
 - `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
-  an NSView drawing a ruler, two tracks, clips, and a draggable edit line;
-  buttons run insert, overwrite, ripple delete, and trim through `TimelineCore`
-  and the preview rebuilds from the result. Undo/redo, video import, and
-  drag-to-seek are included; 14 tests.
+  an NSView drawing a ruler, two resizable tracks, clips, markers, and a
+  draggable edit line; buttons run insert, overwrite, ripple delete, and trim,
+  while the razor tool splits clips and Option-drag slides (Option+Shift
+  slips) them. Undo/redo, video import, and drag-to-seek are included; 22 tests.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -55,16 +56,16 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- Project JSON persistence/migration and multi-track/transition editing.
+- Multi-track editing and project JSON persistence/migration.
 - Export, the `Compositor` protocol backend, bookmarks, and Golden tests.
 - Agent tool endpoints; `trim_clip` still needs its destination range.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - MCP server and the LLM tool loop.
 
-The next implementation step is the agent tool surface on top of the stable L1
-undo/edit API, following `docs/spec/timeline-core.md` and
-`docs/spec/agent-tools.yaml` test-first. Do not start L4 before the L1 tool
-surface is stable.
+The next implementation step is multi-track support plus the single JSON v2
+migration window, then the agent tool surface on top of the stable L1 undo/edit
+API, following `docs/spec/timeline-core.md` and `docs/spec/agent-tools.yaml`
+test-first. Do not start L4 before the L1 tool surface is stable.
 
 ## Toolchain
 
