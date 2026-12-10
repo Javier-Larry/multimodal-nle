@@ -16,6 +16,35 @@ struct MetalFrameLayer {
     let preferredTransform: CGAffineTransform
     let opacity: Float
     let blendMode: ClipBlendMode
+    let color: ClipColorGrade
+    let lut: LUTTable?
+    let lutStrength: Float
+    let chromaKey: ClipChromaKey?
+    let mask: MaskCoverage?
+
+    init(
+        pixelBuffer: CVPixelBuffer,
+        transform: ClipTransform,
+        preferredTransform: CGAffineTransform,
+        opacity: Float,
+        blendMode: ClipBlendMode,
+        color: ClipColorGrade = .identity,
+        lut: LUTTable? = nil,
+        lutStrength: Float = 1,
+        chromaKey: ClipChromaKey? = nil,
+        mask: MaskCoverage? = nil
+    ) {
+        self.pixelBuffer = pixelBuffer
+        self.transform = transform
+        self.preferredTransform = preferredTransform
+        self.opacity = opacity
+        self.blendMode = blendMode
+        self.color = color
+        self.lut = lut
+        self.lutStrength = lutStrength
+        self.chromaKey = chromaKey
+        self.mask = mask
+    }
 }
 
 struct MetalTransitionFrame {
@@ -23,8 +52,54 @@ struct MetalTransitionFrame {
     let toBuffer: CVPixelBuffer
     let fromPreferredTransform: CGAffineTransform
     let toPreferredTransform: CGAffineTransform
+    let fromColor: ClipColorGrade
+    let toColor: ClipColorGrade
+    let fromLUT: LUTTable?
+    let toLUT: LUTTable?
+    let fromLUTStrength: Float
+    let toLUTStrength: Float
+    let fromChromaKey: ClipChromaKey?
+    let toChromaKey: ClipChromaKey?
+    let fromMask: MaskCoverage?
+    let toMask: MaskCoverage?
     let kind: TransitionKind
     let progress: Float
+
+    init(
+        fromBuffer: CVPixelBuffer,
+        toBuffer: CVPixelBuffer,
+        fromPreferredTransform: CGAffineTransform,
+        toPreferredTransform: CGAffineTransform,
+        fromColor: ClipColorGrade = .identity,
+        toColor: ClipColorGrade = .identity,
+        fromLUT: LUTTable? = nil,
+        toLUT: LUTTable? = nil,
+        fromLUTStrength: Float = 1,
+        toLUTStrength: Float = 1,
+        fromChromaKey: ClipChromaKey? = nil,
+        toChromaKey: ClipChromaKey? = nil,
+        fromMask: MaskCoverage? = nil,
+        toMask: MaskCoverage? = nil,
+        kind: TransitionKind,
+        progress: Float
+    ) {
+        self.fromBuffer = fromBuffer
+        self.toBuffer = toBuffer
+        self.fromPreferredTransform = fromPreferredTransform
+        self.toPreferredTransform = toPreferredTransform
+        self.fromColor = fromColor
+        self.toColor = toColor
+        self.fromLUT = fromLUT
+        self.toLUT = toLUT
+        self.fromLUTStrength = fromLUTStrength
+        self.toLUTStrength = toLUTStrength
+        self.fromChromaKey = fromChromaKey
+        self.toChromaKey = toChromaKey
+        self.fromMask = fromMask
+        self.toMask = toMask
+        self.kind = kind
+        self.progress = progress
+    }
 }
 
 enum MetalDraw {
@@ -50,11 +125,14 @@ extension TransitionKind {
 /// Kept independent from AVFoundation so the shader path can be tested with
 /// synthetic pixel buffers, then reused by `MetalVideoCompositor`.
 final class MetalFrameRenderer {
+    let device: MTLDevice
     let queue: MTLCommandQueue
     let sampler: MTLSamplerState
     let pipelines: [ClipBlendMode: MTLRenderPipelineState]
     let transitionPipeline: MTLRenderPipelineState
     let textureCache: CVMetalTextureCache
+    var lutTextures: [UUID: MTLTexture] = [:]
+    var maskTextures: [UUID: MTLTexture] = [:]
 
     init() throws {
         guard
@@ -64,6 +142,7 @@ final class MetalFrameRenderer {
             throw MetalRenderError.deviceUnavailable
         }
         let functions = try MetalShaderLibrary.makeFunctions(device: device)
+        self.device = device
         self.queue = queue
         self.pipelines = try Self.makePipelines(
             device: device,

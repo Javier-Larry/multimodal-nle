@@ -13,7 +13,7 @@ enum MetalShaderLibrary {
     ) throws -> ShaderFunctions {
         let library: MTLLibrary
         do {
-            library = try device.makeLibrary(source: source, options: nil)
+            library = try device.makeLibrary(source: metalShaderSource, options: nil)
         } catch {
             throw MetalRenderError.shaderCompilationFailed
         }
@@ -56,8 +56,9 @@ enum MetalShaderLibrary {
             attachment.destinationRGBBlendFactor = .oneMinusSourceColor
         }
     }
+}
 
-    private static let source = """
+private let metalShaderSource = """
     #include <metal_stdlib>
     using namespace metal;
 
@@ -98,19 +99,130 @@ enum MetalShaderLibrary {
         float opacity;
         float wipeProgress;
         int hasWipe;
+        float hasMask;
     };
+
+    struct ColorUniforms {
+        float exposure;
+        float contrast;
+        float saturation;
+        float temperature;
+        float tint;
+        float lutStrength;
+        float hasLUT;
+        float reserved;
+        float keyRed;
+        float keyGreen;
+        float keyBlue;
+        float keyTolerance;
+        float keySoftness;
+        float keySpill;
+        float hasKey;
+        float keyReserved;
+    };
+
+    // Cb/Cr isolates hue from brightness, so a shadowed green screen still
+    // keys like a lit one.
+    float2 chroma_plane(float3 color) {
+        float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
+        return float2(color.b - luma, color.r - luma);
+    }
+
+    // Returns RGB with the key matte folded into alpha and spill suppressed.
+    float4 apply_chroma_key(float4 color, ColorUniforms uniforms) {
+        if (uniforms.hasKey < 0.5) {
+            return color;
+        }
+        float2 key = chroma_plane(
+            float3(uniforms.keyRed, uniforms.keyGreen, uniforms.keyBlue)
+        );
+        float distance = length(chroma_plane(color.rgb) - key);
+        float upper = uniforms.keyTolerance + max(uniforms.keySoftness, 0.001);
+        float alpha = smoothstep(uniforms.keyTolerance, upper, distance);
+        float spill = uniforms.keySpill * (1.0 - alpha);
+        if (spill > 0.0) {
+            if (uniforms.keyGreen >= uniforms.keyRed
+                && uniforms.keyGreen >= uniforms.keyBlue) {
+                float limit = max(color.r, color.b);
+                color.g = mix(color.g, min(color.g, limit), spill);
+            } else if (uniforms.keyBlue >= uniforms.keyRed) {
+                float limit = max(color.r, color.g);
+                color.b = mix(color.b, min(color.b, limit), spill);
+            } else {
+                float limit = max(color.g, color.b);
+                color.r = mix(color.r, min(color.r, limit), spill);
+            }
+        }
+        color.a *= alpha;
+        return color;
+    }
+
+    // A mask is a single-channel coverage map in clip (source uv) space.
+    float mask_alpha(
+        texture2d<float> mask,
+        sampler samp,
+        float2 uv,
+        float hasMask
+    ) {
+        if (hasMask < 0.5) {
+            return 1.0;
+        }
+        return mask.sample(samp, uv).r;
+    }
+
+    float3 applied_lut(
+        texture3d<float> lut,
+        sampler samp,
+        float3 color,
+        ColorUniforms uniforms
+    ) {
+        if (uniforms.hasLUT < 0.5) {
+            return color;
+        }
+        float3 graded = lut.sample(samp, clamp(color, 0.0, 1.0)).rgb;
+        return mix(color, graded, uniforms.lutStrength);
+    }
+
+    float3 graded_color(
+        texture3d<float> lut,
+        sampler samp,
+        float3 color,
+        ColorUniforms uniforms
+    ) {
+        float3 c = color;
+        c *= exp2(uniforms.exposure);
+        c = (c - 0.5) * (1.0 + uniforms.contrast) + 0.5;
+        float luma = dot(c, float3(0.2126, 0.7152, 0.0722));
+        c = mix(float3(luma), c, uniforms.saturation);
+        c.r *= 1.0 + 0.25 * uniforms.temperature;
+        c.b *= 1.0 - 0.25 * uniforms.temperature;
+        c.g *= 1.0 - 0.25 * uniforms.tint;
+        c = clamp(c, 0.0, 1.0);
+        return applied_lut(lut, samp, c, uniforms);
+    }
 
     fragment float4 fragment_main(
         VertexOut in [[stage_in]],
         constant FragmentUniforms &uniforms [[buffer(0)]],
+        constant ColorUniforms &colorUniforms [[buffer(1)]],
         texture2d<float> tex [[texture(0)]],
+        texture3d<float> lut [[texture(1)]],
+        texture2d<float> mask [[texture(2)]],
         sampler samp [[sampler(0)]]
     ) {
         if (uniforms.hasWipe != 0 && in.uv.x < uniforms.wipeProgress) {
             discard_fragment();
         }
         float4 color = tex.sample(samp, in.uv);
+        color = apply_chroma_key(color, colorUniforms);
+        color.rgb = graded_color(
+            lut,
+            samp,
+            color.rgb,
+            colorUniforms
+        );
         color.a *= uniforms.opacity;
+        color.a *= mask_alpha(mask, samp, in.uv, uniforms.hasMask);
         return color;
     }
 
@@ -121,6 +233,13 @@ enum MetalShaderLibrary {
         float2 fromOffset;
         float2 toScale;
         float2 toOffset;
+        float hasFromMask;
+        float hasToMask;
+    };
+
+    struct TransitionColorUniforms {
+        ColorUniforms fromColor;
+        ColorUniforms toColor;
     };
 
     float4 sample_clamped(
@@ -137,14 +256,45 @@ enum MetalShaderLibrary {
     fragment float4 transition_fragment_main(
         VertexOut in [[stage_in]],
         constant TransitionUniforms &uniforms [[buffer(0)]],
+        constant TransitionColorUniforms &colorUniforms [[buffer(1)]],
         texture2d<float> fromTex [[texture(0)]],
         texture2d<float> toTex [[texture(1)]],
+        texture3d<float> fromLut [[texture(2)]],
+        texture3d<float> toLut [[texture(3)]],
+        texture2d<float> fromMask [[texture(4)]],
+        texture2d<float> toMask [[texture(5)]],
         sampler samp [[sampler(0)]]
     ) {
         float2 fromUV = (in.uv - uniforms.fromOffset) / uniforms.fromScale;
         float2 toUV = (in.uv - uniforms.toOffset) / uniforms.toScale;
         float4 fromColor = sample_clamped(fromTex, samp, fromUV);
         float4 toColor = sample_clamped(toTex, samp, toUV);
+        fromColor = apply_chroma_key(fromColor, colorUniforms.fromColor);
+        toColor = apply_chroma_key(toColor, colorUniforms.toColor);
+        fromColor.a *= mask_alpha(
+            fromMask,
+            samp,
+            fromUV,
+            uniforms.hasFromMask
+        );
+        toColor.a *= mask_alpha(
+            toMask,
+            samp,
+            toUV,
+            uniforms.hasToMask
+        );
+        fromColor.rgb = graded_color(
+            fromLut,
+            samp,
+            fromColor.rgb,
+            colorUniforms.fromColor
+        );
+        toColor.rgb = graded_color(
+            toLut,
+            samp,
+            toColor.rgb,
+            colorUniforms.toColor
+        );
 
         if (uniforms.kind == 1) {
             float edge = smoothstep(
@@ -162,4 +312,3 @@ enum MetalShaderLibrary {
         return mix(fromColor, toColor, uniforms.progress);
     }
     """
-}

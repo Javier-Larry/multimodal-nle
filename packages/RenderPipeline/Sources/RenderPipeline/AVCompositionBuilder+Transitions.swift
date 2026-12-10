@@ -40,8 +40,10 @@ extension AVCompositionBuilder {
             transitions.append(
                 TransitionBuild(
                     trackID: overlayTrack,
+                    fromSegment: current.segment,
                     fromPreferredTransform: current.preferredTransform,
                     toTrackID: track.trackID,
+                    toSegment: next.segment,
                     toPreferredTransform: next.preferredTransform,
                     kind: transition.kind,
                     start: current.segment.destRange.end,

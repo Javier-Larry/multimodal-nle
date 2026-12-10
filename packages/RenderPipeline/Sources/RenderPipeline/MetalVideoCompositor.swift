@@ -11,6 +11,11 @@ struct MetalRenderLayer: Sendable {
     let preferredTransform: CGAffineTransform
     let animation: ClipAnimation?
     let clipStart: CMTime
+    let color: ClipColorGrade
+    let lut: LUTTable?
+    let lutStrength: Float
+    let chromaKey: ClipChromaKey?
+    let mask: MaskCoverage?
 
     func evaluatedTransform(at compositionTime: CMTime) -> ClipTransform {
         guard let animation else {
@@ -26,6 +31,16 @@ struct MetalTransitionLayer: Sendable {
     let toTrackID: CMPersistentTrackID
     let fromPreferredTransform: CGAffineTransform
     let toPreferredTransform: CGAffineTransform
+    let fromColor: ClipColorGrade
+    let toColor: ClipColorGrade
+    let fromLUT: LUTTable?
+    let toLUT: LUTTable?
+    let fromLUTStrength: Float
+    let toLUTStrength: Float
+    let fromChromaKey: ClipChromaKey?
+    let toChromaKey: ClipChromaKey?
+    let fromMask: MaskCoverage?
+    let toMask: MaskCoverage?
     let kind: TransitionKind
     let start: CMTime
     let duration: CMTime
@@ -141,7 +156,12 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
                 transform: transform,
                 preferredTransform: layer.preferredTransform,
                 opacity: Float(transform.opacity),
-                blendMode: layer.blendMode
+                blendMode: layer.blendMode,
+                color: layer.color,
+                lut: layer.lut,
+                lutStrength: layer.lutStrength,
+                chromaKey: layer.chromaKey,
+                mask: layer.mask
             )
         )
     }
@@ -162,6 +182,16 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
                 toBuffer: toBuffer,
                 fromPreferredTransform: layer.fromPreferredTransform,
                 toPreferredTransform: layer.toPreferredTransform,
+                fromColor: layer.fromColor,
+                toColor: layer.toColor,
+                fromLUT: layer.fromLUT,
+                toLUT: layer.toLUT,
+                fromLUTStrength: layer.fromLUTStrength,
+                toLUTStrength: layer.toLUTStrength,
+                fromChromaKey: layer.fromChromaKey,
+                toChromaKey: layer.toChromaKey,
+                fromMask: layer.fromMask,
+                toMask: layer.toMask,
                 kind: layer.kind,
                 progress: layer.progress(at: request.compositionTime)
             )

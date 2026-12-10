@@ -11,6 +11,14 @@ struct TestMediaColor {
     static let blue = TestMediaColor(red: 0, green: 0, blue: 255)
 }
 
+/// What each generated frame contains.
+private enum VideoPattern {
+    case movingGradient
+    case solid(TestMediaColor)
+    /// Green screen with a centered red rectangle, the M6 keying fixture.
+    case greenScreen
+}
+
 private struct VideoSpec {
     let input: AVAssetWriterInput
     let adaptor: AVAssetWriterInputPixelBufferAdaptor
@@ -18,7 +26,29 @@ private struct VideoSpec {
     let duration: Double
     let size: CGSize
     let fps: Int32
-    let color: TestMediaColor?
+    let pattern: VideoPattern
+
+    func pixelColor(column: Int, row: Int, frame: Int) -> TestMediaColor {
+        let width = Int(size.width)
+        let height = Int(size.height)
+        switch pattern {
+        case let .solid(color):
+            return color
+        case .movingGradient:
+            return TestMediaColor(
+                red: 160,
+                green: 80,
+                blue: UInt8((column + frame * 8) % 255)
+            )
+        case .greenScreen:
+            let insideColumns = column >= width / 4 && column < width * 3 / 4
+            let insideRows = row >= height / 4 && row < height * 3 / 4
+            if insideColumns && insideRows {
+                return TestMediaColor(red: 240, green: 30, blue: 20)
+            }
+            return TestMediaColor(red: 0, green: 210, blue: 10)
+        }
+    }
 }
 
 /// Generates tiny real media files so export tests exercise AVFoundation
@@ -38,7 +68,8 @@ enum TestMediaFactory {
             at: silentVideo,
             duration: duration,
             size: size,
-            fps: fps
+            fps: fps,
+            pattern: .movingGradient
         )
         try makeToneAudio(at: toneAudio, duration: duration)
         try await combine(
@@ -60,7 +91,8 @@ enum TestMediaFactory {
             at: outputURL,
             duration: duration,
             size: size,
-            fps: fps
+            fps: fps,
+            pattern: .movingGradient
         )
     }
 
@@ -76,7 +108,25 @@ enum TestMediaFactory {
             duration: duration,
             size: size,
             fps: fps,
-            color: color
+            pattern: .solid(color)
+        )
+    }
+
+    /// A static green background with a red rectangle in the middle third;
+    /// keying should remove the green and leave a red rectangle over whatever
+    /// sits below.
+    static func makeGreenScreenVideo(
+        at outputURL: URL,
+        duration: Double = 0.5,
+        size: CGSize = CGSize(width: 160, height: 120),
+        fps: Int32 = 10
+    ) async throws {
+        try await makeSilentVideo(
+            at: outputURL,
+            duration: duration,
+            size: size,
+            fps: fps,
+            pattern: .greenScreen
         )
     }
 
@@ -85,7 +135,7 @@ enum TestMediaFactory {
         duration: Double,
         size: CGSize,
         fps: Int32,
-        color: TestMediaColor? = nil
+        pattern: VideoPattern
     ) async throws {
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -123,7 +173,7 @@ enum TestMediaFactory {
                 duration: duration,
                 size: size,
                 fps: fps,
-                color: color
+                pattern: pattern
             )
         )
         input.markAsFinished()
@@ -143,11 +193,7 @@ enum TestMediaFactory {
             while !spec.input.isReadyForMoreMediaData {
                 try await Task.sleep(for: .milliseconds(5))
             }
-            let buffer = try makePixelBuffer(
-                size: spec.size,
-                frame: frame,
-                color: spec.color
-            )
+            let buffer = try makePixelBuffer(spec: spec, frame: frame)
             let time = CMTime(value: Int64(frame), timescale: spec.fps)
             guard spec.adaptor.append(buffer, withPresentationTime: time) else {
                 throw spec.writer.error ?? MediaFactoryError.appendFailed
@@ -156,10 +202,10 @@ enum TestMediaFactory {
     }
 
     private static func makePixelBuffer(
-        size: CGSize,
-        frame: Int,
-        color: TestMediaColor?
+        spec: VideoSpec,
+        frame: Int
     ) throws -> CVPixelBuffer {
+        let size = spec.size
         var buffer: CVPixelBuffer?
         let status = CVPixelBufferCreate(
             kCFAllocatorDefault,
@@ -186,20 +232,20 @@ enum TestMediaFactory {
                 .assumingMemoryBound(to: UInt8.self)
             for column in 0..<width {
                 let offset = column * 4
-                if let color {
-                    pointer[offset] = color.blue
-                    pointer[offset + 1] = color.green
-                    pointer[offset + 2] = color.red
-                } else {
-                    pointer[offset] = UInt8((column + frame * 8) % 255)
-                    pointer[offset + 1] = 80
-                    pointer[offset + 2] = 160
-                }
+                let color = spec.pixelColor(
+                    column: column,
+                    row: row,
+                    frame: frame
+                )
+                pointer[offset] = color.blue
+                pointer[offset + 1] = color.green
+                pointer[offset + 2] = color.red
                 pointer[offset + 3] = 255
             }
         }
         return buffer
     }
+
 }
 
 enum MediaFactoryError: Error {

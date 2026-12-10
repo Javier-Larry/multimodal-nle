@@ -8,6 +8,7 @@ public enum RenderPipelineError: Error, Equatable, Sendable {
     case noVideoTrack(AssetID)
     case compositionTrackUnavailable
     case invalidRenderSettings
+    case lutInvalid(path: String, reason: String)
 }
 
 /// One clip placed into composition time.
@@ -24,6 +25,10 @@ public struct CompositionSegment: Hashable, Sendable {
     public let speed: ClipSpeed
     public let animation: ClipAnimation?
     public let audio: ClipAudioSettings
+    public let color: ClipColorGrade
+    public let lut: ClipLUT?
+    public let chromaKey: ClipChromaKey?
+    public let masks: [ClipMask]
 
     public init(
         assetID: AssetID,
@@ -34,7 +39,11 @@ public struct CompositionSegment: Hashable, Sendable {
         transitionOut: Transition? = nil,
         speed: ClipSpeed = .normal,
         animation: ClipAnimation? = nil,
-        audio: ClipAudioSettings = .unity
+        audio: ClipAudioSettings = .unity,
+        color: ClipColorGrade = .identity,
+        lut: ClipLUT? = nil,
+        chromaKey: ClipChromaKey? = nil,
+        masks: [ClipMask] = []
     ) {
         self.assetID = assetID
         self.sourceRange = sourceRange
@@ -45,6 +54,10 @@ public struct CompositionSegment: Hashable, Sendable {
         self.speed = speed
         self.animation = animation
         self.audio = audio
+        self.color = color
+        self.lut = lut
+        self.chromaKey = chromaKey
+        self.masks = masks
     }
 }
 
@@ -188,7 +201,11 @@ public struct CompositionPlan: Hashable, Sendable {
                         destRange: TimeRange(start: start, end: end),
                         transform: clip.transform,
                         blendMode: clip.blendMode,
-                        speed: clip.speed
+                        speed: clip.speed,
+                        color: clip.color,
+                        lut: clip.lut,
+                        chromaKey: clip.chromaKey,
+                        masks: clip.masks
                     ),
                     to: &segments
                 )
@@ -216,6 +233,10 @@ public struct CompositionPlan: Hashable, Sendable {
             && last.speed == segment.speed
             && last.animation == segment.animation
             && last.audio == segment.audio
+            && last.color == segment.color
+            && last.lut == segment.lut
+            && last.chromaKey == segment.chromaKey
+            && last.masks == segment.masks
         guard isContiguous else {
             segments.append(segment)
             return
@@ -231,7 +252,11 @@ public struct CompositionPlan: Hashable, Sendable {
             blendMode: last.blendMode,
             speed: last.speed,
             animation: last.animation,
-            audio: last.audio
+            audio: last.audio,
+            color: last.color,
+            lut: last.lut,
+            chromaKey: last.chromaKey,
+            masks: last.masks
         )
     }
 
@@ -245,7 +270,11 @@ public struct CompositionPlan: Hashable, Sendable {
             transitionOut: clip.transitionOut,
             speed: clip.speed,
             animation: clip.animation,
-            audio: clip.audio
+            audio: clip.audio,
+            color: clip.color,
+            lut: clip.lut,
+            chromaKey: clip.chromaKey,
+            masks: clip.masks
         )
     }
 }

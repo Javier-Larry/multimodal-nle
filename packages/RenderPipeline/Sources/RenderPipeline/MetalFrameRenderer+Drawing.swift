@@ -16,38 +16,87 @@ extension MetalFrameRenderer {
             return
         }
         retainedTextures.append(texture.wrapper)
-
-        let sourceWidth = CVPixelBufferGetWidth(layer.pixelBuffer)
-        let sourceHeight = CVPixelBufferGetHeight(layer.pixelBuffer)
-        var quad = Self.quad(
-            transform: layer.transform,
-            sourceSize: CGSize(width: sourceWidth, height: sourceHeight),
-            preferredTransform: layer.preferredTransform,
-            renderSize: renderSize
+        var state = Self.videoState(layer: layer, renderSize: renderSize)
+        encodeVideo(
+            layer: layer,
+            pipeline: pipeline,
+            source: texture.metal,
+            state: &state,
+            encoder: encoder
         )
-        var uniforms = FragmentUniforms(
-            opacity: min(max(layer.opacity, 0), 1),
-            wipeProgress: 0,
-            hasWipe: 0
-        )
+    }
 
+    private struct VideoDrawState {
+        var quad: QuadUniforms
+        var uniforms: FragmentUniforms
+        var colorUniforms: ColorUniforms
+    }
+
+    private func encodeVideo(
+        layer: MetalFrameLayer,
+        pipeline: MTLRenderPipelineState,
+        source: MTLTexture,
+        state: inout VideoDrawState,
+        encoder: MTLRenderCommandEncoder
+    ) {
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBytes(
-            &quad,
+            &state.quad,
             length: MemoryLayout<QuadUniforms>.stride,
             index: 0
         )
         encoder.setFragmentBytes(
-            &uniforms,
+            &state.uniforms,
             length: MemoryLayout<FragmentUniforms>.stride,
             index: 0
         )
-        encoder.setFragmentTexture(texture.metal, index: 0)
+        encoder.setFragmentBytes(
+            &state.colorUniforms,
+            length: MemoryLayout<ColorUniforms>.stride,
+            index: 1
+        )
+        encoder.setFragmentTexture(source, index: 0)
+        encoder.setFragmentTexture(
+            layer.lut.flatMap { lutTexture(for: $0) },
+            index: 1
+        )
+        encoder.setFragmentTexture(
+            layer.mask.flatMap { maskTexture(for: $0) },
+            index: 2
+        )
         encoder.setFragmentSamplerState(sampler, index: 0)
         encoder.drawPrimitives(
             type: .triangleStrip,
             vertexStart: 0,
             vertexCount: 4
+        )
+    }
+
+    private static func videoState(
+        layer: MetalFrameLayer,
+        renderSize: CGSize
+    ) -> VideoDrawState {
+        let sourceWidth = CVPixelBufferGetWidth(layer.pixelBuffer)
+        let sourceHeight = CVPixelBufferGetHeight(layer.pixelBuffer)
+        return VideoDrawState(
+            quad: quad(
+                transform: layer.transform,
+                sourceSize: CGSize(width: sourceWidth, height: sourceHeight),
+                preferredTransform: layer.preferredTransform,
+                renderSize: renderSize
+            ),
+            uniforms: FragmentUniforms(
+                opacity: min(max(layer.opacity, 0), 1),
+                wipeProgress: 0,
+                hasWipe: 0,
+                hasMask: layer.mask == nil ? 0 : 1
+            ),
+            colorUniforms: ColorUniforms(
+                color: layer.color,
+                lut: layer.lut,
+                strength: layer.lutStrength,
+                chromaKey: layer.chromaKey
+            )
         )
     }
 
@@ -65,31 +114,91 @@ extension MetalFrameRenderer {
         }
         retainedTextures.append(fromTexture.wrapper)
         retainedTextures.append(toTexture.wrapper)
-
-        var quad = QuadUniforms.fullFrame
-        var uniforms = Self.transitionUniforms(
+        var state = Self.transitionState(frame: frame, renderSize: renderSize)
+        encodeTransition(
             frame: frame,
-            renderSize: renderSize
+            from: fromTexture.metal,
+            toTexture: toTexture.metal,
+            state: &state,
+            encoder: encoder
         )
+    }
 
+    private struct TransitionDrawState {
+        var quad = QuadUniforms.fullFrame
+        var uniforms: TransitionUniforms
+        var colorUniforms: TransitionColorUniforms
+    }
+
+    private func encodeTransition(
+        frame: MetalTransitionFrame,
+        from: MTLTexture,
+        toTexture: MTLTexture,
+        state: inout TransitionDrawState,
+        encoder: MTLRenderCommandEncoder
+    ) {
         encoder.setRenderPipelineState(transitionPipeline)
         encoder.setVertexBytes(
-            &quad,
+            &state.quad,
             length: MemoryLayout<QuadUniforms>.stride,
             index: 0
         )
         encoder.setFragmentBytes(
-            &uniforms,
+            &state.uniforms,
             length: MemoryLayout<TransitionUniforms>.stride,
             index: 0
         )
-        encoder.setFragmentTexture(fromTexture.metal, index: 0)
-        encoder.setFragmentTexture(toTexture.metal, index: 1)
+        encoder.setFragmentBytes(
+            &state.colorUniforms,
+            length: MemoryLayout<TransitionColorUniforms>.stride,
+            index: 1
+        )
+        encoder.setFragmentTexture(from, index: 0)
+        encoder.setFragmentTexture(toTexture, index: 1)
+        encoder.setFragmentTexture(
+            frame.fromLUT.flatMap { lutTexture(for: $0) },
+            index: 2
+        )
+        encoder.setFragmentTexture(
+            frame.toLUT.flatMap { lutTexture(for: $0) },
+            index: 3
+        )
+        encoder.setFragmentTexture(
+            frame.fromMask.flatMap { maskTexture(for: $0) },
+            index: 4
+        )
+        encoder.setFragmentTexture(
+            frame.toMask.flatMap { maskTexture(for: $0) },
+            index: 5
+        )
         encoder.setFragmentSamplerState(sampler, index: 0)
         encoder.drawPrimitives(
             type: .triangleStrip,
             vertexStart: 0,
             vertexCount: 4
+        )
+    }
+
+    private static func transitionState(
+        frame: MetalTransitionFrame,
+        renderSize: CGSize
+    ) -> TransitionDrawState {
+        TransitionDrawState(
+            uniforms: transitionUniforms(frame: frame, renderSize: renderSize),
+            colorUniforms: TransitionColorUniforms(
+                fromColor: ColorUniforms(
+                    color: frame.fromColor,
+                    lut: frame.fromLUT,
+                    strength: frame.fromLUTStrength,
+                    chromaKey: frame.fromChromaKey
+                ),
+                toColor: ColorUniforms(
+                    color: frame.toColor,
+                    lut: frame.toLUT,
+                    strength: frame.toLUTStrength,
+                    chromaKey: frame.toChromaKey
+                )
+            )
         )
     }
 
@@ -119,7 +228,9 @@ extension MetalFrameRenderer {
             fromScale: fromFit.scale,
             fromOffset: fromFit.offset,
             toScale: toFit.scale,
-            toOffset: toFit.offset
+            toOffset: toFit.offset,
+            hasFromMask: frame.fromMask == nil ? 0 : 1,
+            hasToMask: frame.toMask == nil ? 0 : 1
         )
     }
 

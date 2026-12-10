@@ -96,7 +96,9 @@ enum RenderPlanBuilder {
         var layers: [MetalInstructionLayer] = []
         for track in build.videoTracks.reversed() {
             if let activeTransition, activeTransition.toTrackID == track.trackID {
-                layers.append(.transition(transitionLayer(activeTransition)))
+                layers.append(
+                    .transition(transitionLayer(activeTransition, luts: build.luts))
+                )
                 continue
             }
             guard
@@ -115,7 +117,14 @@ enum RenderPlanBuilder {
                         blendMode: built.segment.blendMode,
                         preferredTransform: built.preferredTransform,
                         animation: built.segment.animation,
-                        clipStart: MediaTime.cmTime(built.segment.destRange.start)
+                        clipStart: MediaTime.cmTime(built.segment.destRange.start),
+                        color: built.segment.color,
+                        lut: built.segment.lut.flatMap { build.luts[$0.path] },
+                        lutStrength: Float(built.segment.lut?.strength ?? 1),
+                        chromaKey: built.segment.chromaKey,
+                        mask: MaskRasterizer.coverage(
+                            masks: built.segment.masks
+                        )
                     )
                 )
             )
@@ -124,13 +133,30 @@ enum RenderPlanBuilder {
     }
 
     private static func transitionLayer(
-        _ transition: TransitionBuild
+        _ transition: TransitionBuild,
+        luts: [String: LUTTable]
     ) -> MetalTransitionLayer {
         MetalTransitionLayer(
             fromTrackID: transition.trackID,
             toTrackID: transition.toTrackID,
             fromPreferredTransform: transition.fromPreferredTransform,
             toPreferredTransform: transition.toPreferredTransform,
+            fromColor: transition.fromSegment.color,
+            toColor: transition.toSegment.color,
+            fromLUT: transition.fromSegment.lut.flatMap { luts[$0.path] },
+            toLUT: transition.toSegment.lut.flatMap { luts[$0.path] },
+            fromLUTStrength: Float(
+                transition.fromSegment.lut?.strength ?? 1
+            ),
+            toLUTStrength: Float(transition.toSegment.lut?.strength ?? 1),
+            fromChromaKey: transition.fromSegment.chromaKey,
+            toChromaKey: transition.toSegment.chromaKey,
+            fromMask: MaskRasterizer.coverage(
+                masks: transition.fromSegment.masks
+            ),
+            toMask: MaskRasterizer.coverage(
+                masks: transition.toSegment.masks
+            ),
             kind: transition.kind,
             start: MediaTime.cmTime(transition.start),
             duration: MediaTime.cmTime(transition.duration)

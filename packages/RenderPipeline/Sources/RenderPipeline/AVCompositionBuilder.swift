@@ -7,6 +7,9 @@ struct CompositionBuild {
     let videoTracks: [VideoTrackBuild]
     let transitions: [TransitionBuild]
     let audioTracks: [AudioTrackBuild]
+    /// Parsed LUT tables keyed by the path stored on the clip. Loading happens
+    /// once per build so the render callback never touches the filesystem.
+    let luts: [String: LUTTable]
 }
 
 struct VideoTrackBuild {
@@ -26,8 +29,10 @@ struct VideoSegmentBuild {
 
 struct TransitionBuild {
     let trackID: CMPersistentTrackID
+    let fromSegment: CompositionSegment
     let fromPreferredTransform: CGAffineTransform
     let toTrackID: CMPersistentTrackID
+    let toSegment: CompositionSegment
     let toPreferredTransform: CGAffineTransform
     let kind: TransitionKind
     let start: RationalTime
@@ -106,8 +111,35 @@ final class AVCompositionBuilder {
             composition: composition,
             videoTracks: videoTracks,
             transitions: transitions,
-            audioTracks: audioTracks
+            audioTracks: audioTracks,
+            luts: try loadLUTs(for: plan)
         )
+    }
+
+    private func loadLUTs(for plan: CompositionPlan) throws -> [String: LUTTable] {
+        var tables: [String: LUTTable] = [:]
+        for segments in plan.videoTracks {
+            for segment in segments {
+                guard
+                    let reference = segment.lut,
+                    tables[reference.path] == nil
+                else {
+                    continue
+                }
+                do {
+                    tables[reference.path] = try LUTLoader.load(
+                        path: reference.path,
+                        expectedGridSize: reference.gridSize
+                    )
+                } catch let error as LUTError {
+                    throw RenderPipelineError.lutInvalid(
+                        path: reference.path,
+                        reason: error.description
+                    )
+                }
+            }
+        }
+        return tables
     }
 
     private func insertVideo(

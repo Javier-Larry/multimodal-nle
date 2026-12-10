@@ -114,6 +114,7 @@ struct FragmentUniforms {
     var opacity: Float
     var wipeProgress: Float
     var hasWipe: Int32
+    var hasMask: Float
 }
 
 struct TransitionUniforms {
@@ -123,4 +124,56 @@ struct TransitionUniforms {
     var fromOffset: SIMD2<Float>
     var toScale: SIMD2<Float>
     var toOffset: SIMD2<Float>
+    var hasFromMask: Float
+    var hasToMask: Float
+}
+
+/// Mirrors the sixteen-float struct in the shader. Keeping flags as floats
+/// avoids the padding rules that `Int32` would trigger between mixed fields.
+struct ColorUniforms {
+    var exposure: Float
+    var contrast: Float
+    var saturation: Float
+    var temperature: Float
+    var tint: Float
+    var lutStrength: Float
+    var hasLUT: Float
+    var reserved: Float
+    var keyRed: Float
+    var keyGreen: Float
+    var keyBlue: Float
+    var keyTolerance: Float
+    var keySoftness: Float
+    var keySpill: Float
+    var hasKey: Float
+    var keyReserved: Float
+
+    init(
+        color: ClipColorGrade,
+        lut: LUTTable?,
+        strength: Float,
+        chromaKey: ClipChromaKey?
+    ) {
+        exposure = Float(color.exposure)
+        contrast = Float(color.contrast)
+        saturation = Float(color.saturation)
+        temperature = Float(color.temperature)
+        tint = Float(color.tint)
+        lutStrength = lut == nil ? 0 : strength
+        hasLUT = lut == nil ? 0 : 1
+        reserved = 0
+        keyRed = Float(chromaKey?.keyColor.red ?? 0)
+        keyGreen = Float(chromaKey?.keyColor.green ?? 1)
+        keyBlue = Float(chromaKey?.keyColor.blue ?? 0)
+        keyTolerance = Float(chromaKey?.tolerance ?? 0)
+        keySoftness = Float(chromaKey?.softness ?? 0)
+        keySpill = Float(chromaKey?.spill ?? 0)
+        hasKey = chromaKey == nil ? 0 : 1
+        keyReserved = 0
+    }
+}
+
+struct TransitionColorUniforms {
+    var fromColor: ColorUniforms
+    var toColor: ColorUniforms
 }
