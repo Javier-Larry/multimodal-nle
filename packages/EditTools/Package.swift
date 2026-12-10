@@ -23,6 +23,13 @@ let package = Package(
                 "EditTools",
                 .product(name: "TimelineCore", package: "TimelineCore")
             ]
+        ),
+        .executableTarget(
+            name: "nle-tools",
+            dependencies: [
+                "EditTools",
+                .product(name: "TimelineCore", package: "TimelineCore")
+            ]
         )
     ],
     swiftLanguageModes: [.v6]

@@ -16,12 +16,28 @@ public enum ToolInvocation: Sendable {
     case addTrack(AddTrackArgs)
     case removeTrack(RemoveTrackArgs)
     case updateTrack(UpdateTrackArgs)
+    case setClipTransform(SetClipTransformArgs)
+    case setClipBlendMode(SetClipBlendModeArgs)
+    case setClipTransition(SetClipTransitionArgs)
+    case setClipSpeed(SetClipSpeedArgs)
+    case setClipAnimation(SetClipAnimationArgs)
+    case setClipAudio(SetClipAudioArgs)
+    case setClipColor(SetClipColorArgs)
+    case setClipLUT(SetClipLUTArgs)
+    case setClipChromaKey(SetClipChromaKeyArgs)
+    case setClipMasks(SetClipMasksArgs)
 
     static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
         if let invocation = try placementTool(tool, arguments) {
             return invocation
         }
         if let invocation = try clipTool(tool, arguments) {
+            return invocation
+        }
+        if let invocation = try lookTool(tool, arguments) {
+            return invocation
+        }
+        if let invocation = try gradeTool(tool, arguments) {
             return invocation
         }
         if let invocation = try markerTool(tool, arguments) {
@@ -64,6 +80,66 @@ public enum ToolInvocation: Sendable {
             return .slideClip(try decode(SlideClipArgs.self, from: arguments))
         case "slip_clip":
             return .slipClip(try decode(SlipClipArgs.self, from: arguments))
+        default:
+            return nil
+        }
+    }
+
+    private static func lookTool(
+        _ tool: String,
+        _ arguments: JSONValue
+    ) throws -> ToolInvocation? {
+        switch tool {
+        case "set_clip_transform":
+            return .setClipTransform(
+                try decode(SetClipTransformArgs.self, from: arguments)
+            )
+        case "set_clip_blend_mode":
+            return .setClipBlendMode(
+                try decode(SetClipBlendModeArgs.self, from: arguments)
+            )
+        case "set_clip_transition":
+            return .setClipTransition(
+                try decode(SetClipTransitionArgs.self, from: arguments)
+            )
+        case "set_clip_speed":
+            return .setClipSpeed(
+                try decode(SetClipSpeedArgs.self, from: arguments)
+            )
+        default:
+            return nil
+        }
+    }
+
+    private static func gradeTool(
+        _ tool: String,
+        _ arguments: JSONValue
+    ) throws -> ToolInvocation? {
+        switch tool {
+        case "set_clip_animation":
+            return .setClipAnimation(
+                try decode(SetClipAnimationArgs.self, from: arguments)
+            )
+        case "set_clip_audio":
+            return .setClipAudio(
+                try decode(SetClipAudioArgs.self, from: arguments)
+            )
+        case "set_clip_color":
+            return .setClipColor(
+                try decode(SetClipColorArgs.self, from: arguments)
+            )
+        case "set_clip_lut":
+            return .setClipLUT(
+                try decode(SetClipLUTArgs.self, from: arguments)
+            )
+        case "set_clip_chroma_key":
+            return .setClipChromaKey(
+                try decode(SetClipChromaKeyArgs.self, from: arguments)
+            )
+        case "set_clip_masks":
+            return .setClipMasks(
+                try decode(SetClipMasksArgs.self, from: arguments)
+            )
         default:
             return nil
         }

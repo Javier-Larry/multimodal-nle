@@ -14,6 +14,10 @@ extension ToolEngine {
             return try performClip(invocation, on: project)
         case .addMarker, .removeMarker, .addTrack, .removeTrack, .updateTrack:
             return try performDocument(invocation, on: project)
+        case .setClipTransform, .setClipBlendMode, .setClipTransition,
+            .setClipSpeed, .setClipAnimation, .setClipAudio, .setClipColor,
+            .setClipLUT, .setClipChromaKey, .setClipMasks:
+            return try performEffect(invocation, on: project)
         }
     }
 
@@ -229,7 +233,7 @@ extension ToolEngine {
         )
     }
 
-    private func clipPayload(_ ids: [ClipID]) -> JSONValue {
+    func clipPayload(_ ids: [ClipID]) -> JSONValue {
         .object([
             "clip_ids": .array(ids.map { .string($0.description) })
         ])
@@ -248,6 +252,9 @@ extension ToolEngine {
             return toolError
         }
 
+        if let modelError = error as? TimelineModelError {
+            return ToolError(.invalidArgument, "Invalid value: \(modelError)")
+        }
         guard let editError = error as? TimelineEditError else {
             return ToolError(.internalError, "Unexpected failure: \(error)")
         }

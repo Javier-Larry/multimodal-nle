@@ -5,7 +5,7 @@ description: >-
   Machine-readable tool contract. This file is authoritative; Markdown docs are
   generated from it. Every mutation checks expected_timeline_version, is atomic,
   and returns a structured error instead of silently correcting input.
-version: 2
+version: 3
 
 $defs:
   rational:
@@ -264,6 +264,364 @@ $defs:
         type: string
         description: "Optional; when set, the sequence is also returned."
 
+
+  easing:
+    type: string
+    enum: [linear, ease_in, ease_out, ease_in_out]
+
+  transform_patch:
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      position_x:
+        type: number
+        description: "Fraction of render width; positive moves right."
+      position_y:
+        type: number
+        description: "Fraction of render height; positive moves down."
+      scale:
+        type: number
+        exclusiveMinimum: 0
+      rotation_degrees:
+        type: number
+        description: "Clockwise rotation in degrees."
+      opacity:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  color_patch:
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      exposure:
+        type: number
+        minimum: -4
+        maximum: 4
+        description: "Stops of exposure."
+      contrast:
+        type: number
+        minimum: -1
+        maximum: 1
+      saturation:
+        type: number
+        minimum: 0
+        maximum: 2
+      temperature:
+        type: number
+        minimum: -1
+        maximum: 1
+        description: "Positive warms the picture."
+      tint:
+        type: number
+        minimum: -1
+        maximum: 1
+
+  audio_keyframe:
+    type: object
+    additionalProperties: false
+    required: [time, gain]
+    properties:
+      time:
+        $ref: "#/$defs/rational"
+      gain:
+        type: number
+        minimum: 0
+        maximum: 1
+      easing:
+        $ref: "#/$defs/easing"
+
+  audio_patch:
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      gain:
+        type: number
+        minimum: 0
+        maximum: 1
+      fade_in:
+        $ref: "#/$defs/rational"
+      fade_out:
+        $ref: "#/$defs/rational"
+      volume_keyframes:
+        type: array
+        items:
+          $ref: "#/$defs/audio_keyframe"
+        description: "Omit to keep automation; send [] to clear it."
+
+  transform_keyframe:
+    type: object
+    additionalProperties: false
+    required: [time, value]
+    properties:
+      time:
+        $ref: "#/$defs/rational"
+        description: "Clip-local destination time."
+      value:
+        type: number
+      easing:
+        $ref: "#/$defs/easing"
+
+  transform_track:
+    type: object
+    additionalProperties: false
+    required: [property, keyframes]
+    properties:
+      property:
+        type: string
+        enum: [position_x, position_y, scale, rotation_degrees, opacity]
+      keyframes:
+        type: array
+        minItems: 1
+        items:
+          $ref: "#/$defs/transform_keyframe"
+
+  animation:
+    type: object
+    additionalProperties: false
+    required: [tracks]
+    properties:
+      tracks:
+        type: array
+        minItems: 1
+        items:
+          $ref: "#/$defs/transform_track"
+
+  transition:
+    type: object
+    additionalProperties: false
+    required: [kind, duration]
+    properties:
+      kind:
+        type: string
+        enum: [cross_dissolve, wipe, slide]
+      duration:
+        $ref: "#/$defs/rational"
+        description: "Destination time; must fit both adjacent clips."
+
+  lut:
+    type: object
+    additionalProperties: false
+    required: [path, grid_size]
+    properties:
+      path:
+        type: string
+        minLength: 1
+        maxLength: 4096
+        description: "Absolute path to a .cube file; L1 never reads it."
+      grid_size:
+        type: integer
+        minimum: 2
+        maximum: 64
+      strength:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  color_rgb:
+    type: object
+    additionalProperties: false
+    required: [red, green, blue]
+    properties:
+      red:
+        type: number
+        minimum: 0
+        maximum: 1
+      green:
+        type: number
+        minimum: 0
+        maximum: 1
+      blue:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  chroma_key:
+    type: object
+    additionalProperties: false
+    properties:
+      key_color:
+        $ref: "#/$defs/color_rgb"
+      tolerance:
+        type: number
+        minimum: 0
+        maximum: 1
+      softness:
+        type: number
+        minimum: 0
+        maximum: 1
+      spill:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  mask_point:
+    type: object
+    additionalProperties: false
+    required: [x, y]
+    properties:
+      x:
+        type: number
+        minimum: 0
+        maximum: 1
+      y:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  mask:
+    type: object
+    additionalProperties: false
+    required: [points]
+    properties:
+      id:
+        type: string
+        description: "Optional stable MaskID; generated when omitted."
+      points:
+        type: array
+        minItems: 3
+        maxItems: 256
+        items:
+          $ref: "#/$defs/mask_point"
+      feather:
+        type: number
+        minimum: 0
+        maximum: 0.5
+      is_inverted:
+        type: boolean
+
+  speed:
+    type: object
+    additionalProperties: false
+    required: [num, den]
+    properties:
+      num:
+        type: integer
+        minimum: 1
+      den:
+        type: integer
+        minimum: 1
+
+  set_clip_transform_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, transform]
+    properties:
+      clip_id:
+        type: string
+      transform:
+        $ref: "#/$defs/transform_patch"
+
+  set_clip_blend_mode_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, blend_mode]
+    properties:
+      clip_id:
+        type: string
+      blend_mode:
+        type: string
+        enum: [normal, add, multiply, screen]
+
+  set_clip_transition_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, transition]
+    properties:
+      clip_id:
+        type: string
+      transition:
+        oneOf:
+          - $ref: "#/$defs/transition"
+          - type: "null"
+        description: "null clears the transition."
+
+  set_clip_speed_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, speed]
+    properties:
+      clip_id:
+        type: string
+      speed:
+        $ref: "#/$defs/speed"
+
+  set_clip_animation_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, animation]
+    properties:
+      clip_id:
+        type: string
+      animation:
+        oneOf:
+          - $ref: "#/$defs/animation"
+          - type: "null"
+        description: "null clears all keyframes."
+
+  set_clip_audio_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, audio]
+    properties:
+      clip_id:
+        type: string
+      audio:
+        $ref: "#/$defs/audio_patch"
+
+  set_clip_color_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, color]
+    properties:
+      clip_id:
+        type: string
+      color:
+        $ref: "#/$defs/color_patch"
+
+  set_clip_lut_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, lut]
+    properties:
+      clip_id:
+        type: string
+      lut:
+        oneOf:
+          - $ref: "#/$defs/lut"
+          - type: "null"
+        description: "null clears the LUT."
+
+  set_clip_chroma_key_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, chroma_key]
+    properties:
+      clip_id:
+        type: string
+      chroma_key:
+        oneOf:
+          - $ref: "#/$defs/chroma_key"
+          - type: "null"
+        description: "null clears the key."
+
+  set_clip_masks_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, masks]
+    properties:
+      clip_id:
+        type: string
+      masks:
+        type: array
+        maxItems: 16
+        items:
+          $ref: "#/$defs/mask"
+        description: "Replaces the clip's masks; [] clears them."
+
 tools:
   get_timeline:
     description: >-
@@ -450,6 +808,154 @@ tools:
               const: update_track
             arguments:
               $ref: "#/$defs/update_track_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_transform:
+    description: >-
+      Patch a clip's still transform. Omitted fields keep their current value;
+      at least one field is required. Rotation is clockwise in degrees.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_transform
+            arguments:
+              $ref: "#/$defs/set_clip_transform_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_blend_mode:
+    description: "Set how a clip blends over the layers below it."
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_blend_mode
+            arguments:
+              $ref: "#/$defs/set_clip_blend_mode_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_transition:
+    description: >-
+      Set or clear the transition at the cut after a clip. The next video clip
+      must be adjacent; an invalid transition leaves the document unchanged.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_transition
+            arguments:
+              $ref: "#/$defs/set_clip_transition_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_speed:
+    description: >-
+      Set a clip's constant playback rate. The destination duration becomes
+      source_duration / speed; an overlap with a neighbor is rejected.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_speed
+            arguments:
+              $ref: "#/$defs/set_clip_speed_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_animation:
+    description: >-
+      Replace or clear transform keyframes. Times are clip-local destination
+      time; values hold before the first and after the last keyframe.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_animation
+            arguments:
+              $ref: "#/$defs/set_clip_animation_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_audio:
+    description: >-
+      Patch a clip's gain, fades, and volume automation. Omitted fields keep
+      their value; an empty volume_keyframes array clears automation.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_audio
+            arguments:
+              $ref: "#/$defs/set_clip_audio_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_color:
+    description: >-
+      Patch a clip's color grade. Omitted fields keep their value. This is one
+      linear grade; secondary grading is not part of v0.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_color
+            arguments:
+              $ref: "#/$defs/set_clip_color_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_lut:
+    description: >-
+      Attach or clear a .cube LUT reference. L1 stores only the path, grid size,
+      and strength; the renderer loads the file once per composition build.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_lut
+            arguments:
+              $ref: "#/$defs/set_clip_lut_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_chroma_key:
+    description: >-
+      Set or clear a green/blue-screen key. Works in the Cb/Cr plane; spill
+      suppresses the key color reflected on edges.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_chroma_key
+            arguments:
+              $ref: "#/$defs/set_clip_chroma_key_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_masks:
+    description: >-
+      Replace a clip's polygon masks. Empty array clears them; multiple masks
+      intersect. Coordinates are normalized and feather is a normalized width.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_masks
+            arguments:
+              $ref: "#/$defs/set_clip_masks_args"
     output:
       $ref: "#/$defs/tool_result"
 
