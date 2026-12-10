@@ -215,6 +215,31 @@ extension Project {
         }
     }
 
+    public func settingClipBlendMode(
+        _ clipID: ClipID,
+        blendMode: ClipBlendMode
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
     public func settingClipTransition(
         _ clipID: ClipID,
         transition: Transition?

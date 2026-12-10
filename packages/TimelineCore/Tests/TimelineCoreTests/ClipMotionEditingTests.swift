@@ -82,6 +82,22 @@ struct ClipMotionEditingTests {
         #expect(untouched.transitionOut == nil)
     }
 
+    @Test("blend mode is independent from the other render setters")
+    func blendModeSetter() throws {
+        let clip = try Clip(
+            assetID: AssetID(),
+            sourceRange: motionRange(0, 4),
+            destRange: motionRange(0, 4)
+        )
+        let project = try motionProject(clip: clip)
+
+        let updated = try project.settingClipBlendMode(clip.id, blendMode: .screen)
+
+        #expect(try motionClip(in: updated).blendMode == .screen)
+        #expect(try motionClip(in: project).blendMode == .normal)
+        #expect(try motionClip(in: updated).transform == .identity)
+    }
+
     @Test("the original project is unchanged after a setter")
     func valueSemantics() throws {
         let clip = try Clip(
