@@ -177,6 +177,8 @@ extension TimelineDemoModel {
             return "无法创建播放轨道。"
         case .invalidRenderSettings:
             return "预览分辨率或帧率无效。"
+        case let .lutInvalid(path, reason):
+            return "LUT \(URL(fileURLWithPath: path).lastPathComponent) 不可用：\(reason)"
         }
     }
 }
