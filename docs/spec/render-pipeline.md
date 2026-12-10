@@ -1,9 +1,10 @@
 # Render Pipeline (L2) — spec
 
-Status: M4.1 implemented. `CompositionPlan`, layered playback, embedded video
+Status: M5 implemented. `CompositionPlan`, layered playback, embedded video
 audio, a custom Metal compositor, transforms/opacity/blend modes, transitions,
+constant speed, transform keyframes, audio gain/fades/volume automation,
 H.264/HEVC/ProRes export, platform presets, and `.mnle` project documents work.
-Keyframes, speed changes, color, masks, and text are later milestones.
+Color, masks, text, and speed ramps are later milestones.
 
 L2 depends only on L1. It owns media resolution, playback, composition,
 rendering, export, and the project-document wrapper. It does not know about
@@ -16,8 +17,12 @@ Python sidecars or agent tools.
   (top first). This is what the Metal compositor draws as layers.
 - `videoSegments` remains the older topmost-wins flattening for compatibility
   and simple callers; it is not the render path.
-- Each `CompositionSegment` carries the clip transform, blend mode, and
-  `transitionOut` so the render plan needs no second model lookup.
+- Each `CompositionSegment` carries the clip transform, blend mode,
+  `transitionOut`, speed, animation, and audio settings so the render plan needs
+  no second model lookup.
+- `sourceRange` is mapped from destination time through `speed` when a lower
+  layer's cut fragments an upper clip; contiguous slices merge back into one
+  segment only when all render fields match.
 - `audioTracks` holds one segment list per unmuted audio track.
 - `embeddedAudioTracks` holds one segment list per unmuted video track. A video
   clip contributes its asset audio only when `Clip.audioMode == .embedded`.
@@ -41,9 +46,16 @@ Python sidecars or agent tools.
   `AVAssetExportSession` rejects it.
 - Missing or short audio is skipped; silence is better than failing the whole
   preview.
+- Speed is applied with `scaleTimeRange` immediately after each insertion.
+  Applying it later would shift every following segment. Audio is scaled the
+  same way; speed-changed audio uses the `.spectral` time-pitch algorithm.
+- Audio gain, fades, and volume keyframes become `AVAudioMixInputParameters`
+  ramps. Eased keyframes are subdivided into 16 linear ramps, because
+  `AVAudioMix` only interpolates linearly. A unity clip resets its input to 1 at
+  its start so a previous ramp cannot leak across a cut.
 - `PlaybackController` owns the `AVPlayer`, drops stale rebuilds with a
   generation counter, and seeks exactly. It attaches the same
-  `AVMutableVideoComposition` used by export.
+  `AVMutableVideoComposition` and `AVAudioMix` used by export.
 
 ## Metal compositor (M4.1)
 
@@ -53,7 +65,14 @@ Python sidecars or agent tools.
 - `RenderPlanBuilder` slices the timeline at every clip and transition
   boundary and emits one `MetalCompositionInstruction` per interval.
 - Each instruction lists layers bottom-to-top. Layers carry track ID, transform,
-  blend mode, and source orientation. Transitions add a two-source layer.
+  blend mode, source orientation, optional animation, and the clip's timeline
+  start. Transitions add a two-source layer.
+- An animated layer evaluates its transform at
+  `request.compositionTime - clipStart` for every frame. The instruction sets
+  `containsTweening` when any layer is animated, which keeps AVFoundation from
+  reusing static frames.
+- Speed needs no shader work: the composition track already contains
+  time-scaled source frames, so the compositor sees destination-time frames.
 - `MetalFrameRenderer` renders into a BGRA `CVPixelBuffer` with a runtime-compiled
   Metal library. It supports `normal`, `add`, `multiply`, and `screen` blends.
 - `ClipTransform` is applied per clip: aspect-fit, scale, rotation, normalized
@@ -71,8 +90,11 @@ Known limits:
   during the transition interval.
 - Transition source fitting uses the oriented aspect ratio but does not rotate
   the texture; portrait clips with a 90° preferred transform need a follow-up.
-- Transitions are visual only; audio stays a hard cut until audio parameters.
-- Keyframes, speed changes, color, masks, and text are not in this renderer yet.
+- Transitions are visual only; audio stays a hard cut.
+- A keyframe curve split by a razor is re-eased over the shortened interval;
+  exact cubic subdivision is not implemented.
+- Color, masks, text, speed ramps, reverse, and freeze are not in this renderer
+  yet.
 
 ## Export
 
@@ -120,9 +142,10 @@ Export behavior:
 - Sources are aspect-fitted and centered by the Metal layer transform.
   Landscape into portrait gets pillarbox/letterbox bars, not stretching.
 - Gaps render black for their full duration.
-- When the composition has more than one audio track, the exporter attaches an
-  `AVMutableAudioMix` with unity gain. The output then has one mixed audio track
-  instead of several parallel tracks that some players would ignore.
+- The exporter attaches an `AVMutableAudioMix` when there is more than one audio
+  track or any clip has non-unity gain/fades/automation. The output then has one
+  mixed audio track instead of several parallel tracks that some players would
+  ignore. A single untouched audio track needs no mix.
 - Progress is polled on the main actor; `cancel()` cancels the session and
   removes the partial file.
 - A missing asset or an empty video timeline throws before an output file is
@@ -177,14 +200,22 @@ path without UI:
 
 ```bash
 source tools/env.sh
+# Wrap one input file in a new project.
 swift run --package-path packages/RenderPipeline nle-export \
   --input tools/.cache/sample.mp4 \
   --output tools/.cache/m4-demo.mp4 \
   --preset youtube --fps 30
+
+# Replay a saved project, including speed, keyframes, and audio shaping.
+swift run --package-path packages/RenderPipeline nle-export \
+  --project tools/.cache/m5-demo.mnle \
+  --output tools/.cache/m5-demo.mp4 \
+  --preset youtube --fps 30
 ```
 
-It writes the exported file and a sibling `.mnle` document. It is a smoke tool,
-not the agent transport.
+The input mode writes the exported file and a sibling `.mnle` document. The
+project mode resolves the document's assets and renders through the same
+composition path as the app. It is a smoke tool, not the agent transport.
 
 ## Golden tests
 
@@ -197,7 +228,10 @@ not the agent transport.
 
 - FFmpeg subprocess for DNxHD and GOP-level smartcut; not needed for M4.0.
 - Arbitrary bitrate/two-pass encoding via `AVAssetWriter`.
-- Keyframes, speed changes, and a dedicated `Compositor`/`RenderGraph` protocol.
-- Transition source rotation and audio crossfades.
+- A dedicated `Compositor`/`RenderGraph` protocol; M5 still drives
+  `AVMutableVideoComposition` directly.
+- Transition source rotation, transition-time clip transforms, and audio
+  crossfades.
+- Speed ramps, reverse, and freeze frames.
 - HDR/EDR policy and color-space conversion.
 - Detached audio clips and link groups (声音分离).

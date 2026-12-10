@@ -4,7 +4,8 @@
 仓库现状以 AGENTS.md §0 为准：L1 时间基元 + 模型 v2（多轨、轨道标志、内嵌原声、渲染字段）、
 四种编辑（insert/overwrite/ripple/trim）、剃刀/滑动/滑移、序列标记、undo/redo、L2 分层
 Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台预设、`.mnle` 工程保存/打开、
-变换/透明度/混合模式/转场已完成；关键帧/变速/调色/蒙版、L3/L4、UI/agent 接线未实现。
+变换/透明度/混合模式/转场、关键帧/缓动、常速变速、音频增益/淡化/音量关键帧已完成；
+调色/蒙版、L3/L4、UI/agent 接线未实现。
 代理（Proxy）功能已由人类决定取消，不再排期。
 
 ## 难度标尺
@@ -95,8 +96,8 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
 
 | # | 功能 | 现状 | 难度 |
 |---|---|---|---|
-| 2.1 | 关键帧动画（位置/缩放/旋转/不透明度） | ❌ | ★★★★ |
-| 2.2 | 贝塞尔缓动曲线 | ❌ | ★★（依赖 2.1） |
+| 2.1 | 关键帧动画（位置/缩放/旋转/不透明度） | ✅ `Clip.animation` + 逐帧 Metal 求值 | — |
+| 2.2 | 贝塞尔缓动曲线 | ✅ 预设 linear/easeIn/easeOut/easeInOut；自由手柄后置 | — |
 | 2.3 | 基础调色（色轮/曲线/色相-饱和曲线） | ❌ | ★★★ |
 | 2.4 | LUT 导入 | ❌ | ★★（依赖 2.3） |
 | 2.5 | 示波器（波形/矢量图） | ❌ | ★★★（依赖 2.3） |
@@ -106,26 +107,22 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
 | 2.9 | 遮罩 Mask | ❌ | ★★★★ |
 | 2.10 | 运动跟踪 | ❌ | ★★★★ |
 | 2.11 | AI 动态抠像 | ❌ | ★★★★★ |
-| 2.12 | 常速变速 | ❌ | ★★★★ |
+| 2.12 | 常速变速 | ✅ `Clip.speed` 精确分数 + `scaleTimeRange` | — |
 | 2.13 | 时间重映射（Speed Ramp） | ❌ | ★★★★★（依赖 2.12） |
 
-### 2.1 关键帧动画 ★★★★
-- **实现**：
-  1. L1：`AnimatedParameter`——`(时间: RationalTime, 值: Double, 插值: Interpolation)` 有序
-     数组，值语义。约束落在 L1 是**参数与时间的模型**，不是渲染；每个 Clip 挂 transform
-     参数组（position x/y、scale、rotation、opacity）。JSON schema 走 v2（同 1.1 的迁移窗口，
-     一次 ADR 带走，避免反复迁移）。
-  2. 求值：`AnimatedParameter.value(at:)` 纯函数 + 单测（首尾钳制、同帧双关键帧、乱序拒绝）。
-  3. L2：Compositor 里把参数求值结果转成 `CATransform3D`/alpha 应用到每段。
-  4. 宪法约束：effect 是节点图，v1 只支持线性参数链——transform 参数链就是第一条链，
-     结构上预留 `EffectNode` 枚举即可。
-- **UI**：片段右键"显示关键帧"→ 片段条上出现参数行；检查器面板加参数 + 菱形打点按钮。
-- **参考**：MetalPetal/VideoIO 的 VideoComposition 封装（custom compositor 接口很干净）。
+### 2.1 关键帧动画 ★★★★ — ✅ M5
+- **实现**：`ClipAnimation` 按属性分轨（`TransformTrack`），关键帧时间用 clip 本地
+  destination 时间；没有轨道的属性继续用 `Clip.transform` 的静态值。求值是纯函数，
+  首尾保持、时间严格递增、scale > 0、opacity 0...1 全部在 L1 校验。
+- **L2**：`MetalRenderLayer` 带 animation + clip start，compositor 在
+  `request.compositionTime - clipStart` 求值，instruction 标记 `containsTweening`。
+- **编辑**：split/trim/ripple 用 `windowed` 在切口插入插值关键帧；变速用 `mappingTimes`
+  沿媒体时间重映射。
+- **UI**：参数行与菱形按钮留到 UI pass。
 
-### 2.2 贝塞尔缓动 ★★
-- **实现**：`Interpolation` 枚举加 `.bezier(in:out:)`（控制点归一化 0–1）。求值保持纯函数、
-  可单测（缓入缓出的数值用已知的 ease 标准值断言）。UI：关键帧右键选预设（线性/缓入/
-  缓出/缓入缓出），自由拖手柄后置。
+### 2.2 贝塞尔缓动 ★★ — ✅ M5（预设）
+- **实现**：`KeyframeEasing` 提供 linear/easeIn/easeOut/easeInOut，缓动属于区间起点关键帧。
+  自由贝塞尔控制点后置；音频 ramp 用 16 段线性细分近似曲线。
 
 ### 2.3 基础调色 ★★★
 - **实现**：效果链 v1 第二条线性链：`ColorEffect { exposure, contrast, saturation,
@@ -182,13 +179,14 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
   或 PNG 序列）到缓存目录，L2 把 matte 作为素材参与合成。
 - 关键决策点：模型分发/许可/体积需人类批准（宪法：新增依赖 + 下载都要批准）。放最后。
 
-### 2.12 常速变速 ★★★★
-- **实现**：L1 `Clip.speed: RationalTime`（num/den，如 1/2=半速）。时间模型影响：
-  destRange 时长 = sourceRange 时长 × speed 倒数——clip 构造校验跟着改，破坏性变更走 ADR。
-  音频处理：变速时音频 v0 直接静音（音频变速拉伸是独立难题，ADR 里明确声明）。
-- **L2**：`CompositionPlan` 段映射改为 dest→source 的线性映射；AVFoundation 侧用
-  `AVMutableComposition` 的 `scaleTimeRange`（常速它做得对）。
-- **UI**：片段速度菜单（25%/50%/100%/200%/自定义）。
+### 2.12 常速变速 ★★★★ — ✅ M5
+- **实现**：`Clip.speed` 是 gcd 归一的正分数；`destRange.duration = sourceRange.duration / speed`，
+  `Clip.init`、trim、overwrite 都校验比例。没有用浮点时间，3/2 倍速也不会累积舍入。
+- **L2**：每段插入后立刻 `scaleTimeRange`（延后会移动后续段）；音频同样缩放并指定
+  `.spectral` 变调算法，变速不再静音。
+- **编辑**：变速保持 source 窗口，关键帧/淡化/音量自动化按媒体时间重映射；与邻居重叠或
+  转场失效时拒绝。
+- **UI**：速度菜单与自定义输入留到 UI pass。
 
 ### 2.13 时间重映射 ★★★★★
 - **实现**：L1 速度曲线：`TimeRemap { 段: [(destTime, sourceTime, 插值)] }`——本质是
@@ -210,24 +208,27 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
 
 | # | 功能 | 现状 | 难度 |
 |---|---|---|---|
-| 3.1 | 轨道增益 | ❌ | ★★ |
-| 3.2 | 淡入淡出 | ❌ | ★★ |
-| 3.3 | 音量/声像关键帧 | ❌ | ★★★（依赖 2.1） |
+| 3.1 | 轨道增益 | ✅ 片段级线性增益；轨道级总线后置 | — |
+| 3.2 | 淡入淡出 | ✅ 片段头尾淡化 | — |
+| 3.3 | 音量/声像关键帧 | ✅ 音量关键帧；声像后置 | — |
 | 3.4 | 降噪 | ❌ | ★★★★ |
 | 3.5 | 去齿音 | ❌ | ★★★ |
 | 3.6 | 音频闪避（Ducking） | ❌ | ★★★ |
 
-### 3.1 轨道增益 ★★
-- **实现**：L1 `Track.gain: Double`（线性，dB 换算在 UI 层做）。L2：为每条音频轨建
-  `AVMutableAudioMixInputParameters`，`setVolume(_:at:.zero)`。
+### 3.1 轨道增益 ★★ — ✅ M5（片段级）
+- **实现**：`ClipAudioSettings.gain` 是 0...1 线性增益，与淡化、音量自动化相乘。
+  L2 写入 `AVMutableAudioMixInputParameters`。轨道级总线（Track gain）留到混音台。
+  正 dB 增益需要真正的 DSP，当前不暴露。
 
-### 3.2 淡入淡出 ★★
-- **实现**：L1 `Clip.audioFade { in: RationalTime, out: RationalTime }`（长度受 clip 时长
-  校验）。L2：`setVolume(at:)` 两三个点 + `AVAudioMix` 的线性 ramp 即可。UI：片段音频区
-  上缘拖出小三角（业界惯例交互）。
+### 3.2 淡入淡出 ★★ — ✅ M5
+- **实现**：`fadeIn`/`fadeOut` 是 clip 本地 destination 时长，受 clip 时长校验。
+  L2 在头尾建 volume ramp；split/trim 会同步缩短淡化，变速会按媒体时间重映射。
+- **UI**：片段音频区上缘拖小三角留到 UI pass。
 
-### 3.3 音量/声像关键帧 ★★★
-- **实现**：复用 2.1 的 `AnimatedParameter`，参数名换成 volume/pan。L2：AudioMix 不支持
+### 3.3 音量/声像关键帧 ★★★ — ✅ M5（音量）
+- **实现**：`AudioKeyframe` 复用同一套关键帧/缓动求值，envelope 与 gain、淡化相乘。
+  L2 按关键帧切分区间，每段 16 个线性 ramp。声像（pan）后置。
+- 原始后续设计：AudioMix 不支持
   声像——`setVolume` 只有音量；声像走 `AVAudioEngine` 离线渲染分支（`AVAudioEnvironmentNode`
   或手动立体声 pan 系数）。v0：volume 关键帧走 AudioMix，pan 关键帧后置到离线渲染管线。
 
@@ -371,9 +372,16 @@ marker/track）、`expected_timeline_version`、plan 原子回滚、结构化错
 **出口**：画中画 + 转场导出通过真实像素断言；预览与导出共用 `MetalVideoCompositor`。
 **未做**：转场中的片段变换、转场源旋转、音频交叉淡化、关键帧/变速。
 
-### M5 关键帧 + 常速变速 + 音频参数
-2.1 关键帧、2.2 缓动、2.12 常速变速、3.1 增益、3.2 淡化、3.3 音量关键帧。
-**出口**：片段能打关键帧动画、能变速、音频有淡化；全部可 undo、预览所见即所得。
+### M5 关键帧 + 常速变速 + 音频参数 — ✅ 已完成（2026-12-10）
+2.1 关键帧、2.2 缓动、2.12 常速变速、3.1 片段增益、3.2 淡化、3.3 音量关键帧。
+`Clip.speed` / `Clip.animation` / `Clip.audio` 为加法字段，schema 仍为 v2；
+split/trim/ripple 窗口化关键帧与淡化，变速按媒体时间重映射（ADR 0011）。
+`nle-export --project` 可重放保存的 `.mnle`，M5 demo 含 1.5x 变速、缩放/透明度动画、
+音频淡入淡出。
+**出口**：真实视频导出 5.33s/1080p（8s 素材 1.5x）；关键帧像素断言、音频 RMS 包络断言、
+预览/导出共用 `MetalVideoCompositor` 与 `AVAudioMix`；L1 216 测试、L2 49 测试、全量回归绿。
+**未做**：倒放/冻结/速度曲线、自由贝塞尔手柄、轨道级增益与声像、转场音频交叉淡化、
+M5 字段的 AI tool 入口。
 
 ### M6 调色与抠像
 2.3 色彩链、2.4 LUT、2.5 示波器、2.8 色键、2.9 遮罩。

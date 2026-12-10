@@ -5,11 +5,11 @@
 
 ## 0. 当前状态与初始化顺序
 
-- 截至 2026-12-10：L1 时间基元、数据模型 v2（多轨道 + 轨道标志 + 标记 + 渲染字段）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 分层 Metal 合成、可见预览界面、**AI headless 工具层**、**M4.0 导出/工程保存** 和 **M4.1 合成器/转场** 已完成。
-  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，176 个测试、行覆盖 97.5%）、`packages/EditTools`（13 个工具的 typed invocation、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，11 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、`CMTime` 转换、AVFoundation 多轨 composition、自写 Metal `AVVideoCompositing`（变换/透明度/混合模式/叠化/擦除/滑动）、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI，43 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，31 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0010、`tools/` 仓库内工具链。
-  - 未做：关键帧/变速/调色/蒙版/文字、素材重链 UI、MCP/HTTP transport、agent 接线与页面重做、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎、M4.0 导出与工程保存、M4.1 Metal 合成器/转场已完成；下一步是 M5 关键帧/变速/音频参数，每一步都必须先写不变量测试。
-- v0 范围（暂定）：单序列、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、13 个编辑 tool；关键帧、变速、CLIP/SAM、任意 effect DAG 后置。
+- 截至 2026-12-10：L1 时间基元、数据模型 v2（多轨道 + 轨道标志 + 标记 + 渲染/速度/动画/音频字段）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 分层 Metal 合成、可见预览界面、**AI headless 工具层**、**M4.0 导出/工程保存**、**M4.1 合成器/转场** 和 **M5 关键帧/常速变速/音频参数** 已完成。
+  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、`Clip.speed` 精确分数、`Clip.animation` 变换关键帧与缓动、`Clip.audio` 增益/淡化/音量关键帧、编辑时关键帧窗口化与变速重映射、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，216 个测试、行覆盖 95.6%）、`packages/EditTools`（13 个工具的 typed invocation、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，11 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、速度/动画/音频字段、`CMTime` 转换、AVFoundation 多轨 composition 与 `scaleTimeRange`、自写 Metal `AVVideoCompositing`（逐帧关键帧、变换/透明度/混合模式/叠化/擦除/滑动）、`AVAudioMix` 增益/淡化/自动化、`.spectral` 变速音频、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI（支持 `--project` 重放），49 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，33 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0011、`tools/` 仓库内工具链。
+  - 未做：调色/蒙版/文字、倒放/冻结/速度曲线、素材重链 UI、M5 字段的 AI tool 入口、MCP/HTTP transport、agent 接线与页面重做、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎、M4.0 导出与工程保存、M4.1 Metal 合成器/转场、M5 关键帧/变速/音频参数已完成；下一步是 M6 调色与抠像，每一步都必须先写不变量测试。
+- v0 范围（暂定）：单序列、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、13 个编辑 tool；调色、蒙版、文字、CLIP/SAM、任意 effect DAG 后置。
 - 未决事项（先问，不要自行发明）：L3/L4 IPC 选型（HTTP vs Unix socket）、Python sidecar 分发/签名/沙盒、是否引入 FFmpeg。
 - 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。
 - §0 与仓库实际不符时，以仓库为准并立即更新 §0。
@@ -26,7 +26,7 @@
 - L1 `packages/TimelineCore`：Swift 纯数据模型，零第三方依赖，不 import UI/AVFoundation/Metal，可独立 `swift test`。
 - `packages/EditTools`：只依赖 L1 的 headless 工具引擎；实现 `expected_timeline_version`、原子事务、plan 回滚与结构化错误，不 import UI/AVFoundation。它是 AI 的权威操作面。
 - L2 `packages/RenderPipeline`：只依赖 L1；负责 AssetResolver（URL/bookmark/色彩空间/帧率）、播放、合成、导出。
-- L2 定义 `Compositor`/`RenderGraph` 协议；MVP 用 AVFoundation 后端，Metal 后端后置，禁止把业务逻辑写进 `AVMutableVideoComposition`。
+- L2 用 AVFoundation composition + 自写 Metal `AVVideoCompositing` 作为当前渲染后端；`CompositionPlan` 是纯数据渲染图。未来抽出独立 `Compositor`/`RenderGraph` 协议时，不得把时间线业务逻辑写进 `AVMutableVideoComposition`。
 - L3 `services/semantic`：Python sidecar，负责转写、场景检测、embedding、向量检索；LanceDB 进程内使用，不引入独立 DB server。
 - L4 `services/agent`：Python sidecar，负责 LLM 编排、tool 循环、MCP server。
 - AppUI 只依赖 L1/L2 和 App 层 service client；不 import L3/L4 实现。UI 可以有 AI 功能，但不感知 sidecar 进程与传输细节。
@@ -40,7 +40,11 @@
 - 时间一律 `RationalTime`（Int64 num/den，gcd 归一，溢出检查）；禁止 Double 时间戳；L2 边界转 `CMTime`。
 - 所有 range 用半开区间 `[start, end)`；时长 = end - start。
 - Clip 不重叠、不允许负间隙；正间隙（黑场/静音）允许。insert / overwrite / ripple 三种语义必须分开实现。
-- transition 是独立对象，消耗两侧 handle；handle 不足时拒绝或显式缩短，不得让 clip 重叠。
+- `Clip.speed` 是 gcd 归一的正分数；`destRange.duration == sourceRange.duration / speed`。禁止负速度/零速度；倒放与冻结走时间重映射，不塞进 speed。
+- 关键帧/淡化时间都是 clip 本地 destination 时间，严格递增且不超过 clip 时长；缓动属于区间起点关键帧。
+- split/trim/ripple 必须窗口化关键帧与音频包络并在切口保持插值；变速必须按媒体时间重映射。任何编辑不得静默丢弃动画或音量自动化。
+- 音频 envelope 是 `gain × fadeIn × fadeOut × volumeAutomation`，必须落在 `0...1`；正 dB 增益需要 DSP，不得用 `AVAudioMix` 假装。
+- transition 是独立对象，消耗两侧 handle；handle 不足时拒绝或显式缩短，不得让 clip 重叠。转场时长按 destination 时间校验。
 - Clip / Asset / Track 的 ID 是稳定、不透明的类型；禁止用数组下标当身份。
 - 所有编辑返回新的不可变状态（值语义 + CoW）；多 tool 计划是一个 undo transaction。
 - JSON schema 从 v1 开始；破坏性变更必须有迁移脚本 + ADR + 人类批准。

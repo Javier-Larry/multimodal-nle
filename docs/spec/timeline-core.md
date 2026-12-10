@@ -1,7 +1,8 @@
 # Timeline Core (L1) — v0 spec
 
-Status: v0 in progress, schema v2. `RationalTime`, `TimeRange`, the
-`Project`/`Sequence`/`Track`/`Clip`/`Marker` model, trim/insert/overwrite/ripple,
+Status: M5 implemented, schema v2. `RationalTime`, `TimeRange`, the
+`Project`/`Sequence`/`Track`/`Clip`/`Marker` model, constant speed, transform
+keyframes, audio gain/fades/automation, trim/insert/overwrite/ripple,
 razor split, slide, slip, markers, multi-track ordering, track flags, and undo
 are implemented. Effects, keyframes, and the agent tool layer are not.
 
@@ -82,9 +83,16 @@ Clip
   sourceRange: TimeRange        // range inside the asset
   destRange: TimeRange          // range on the sequence timeline
   audioMode: embedded | muted   // embedded by default, omitted in JSON
+  speed: ClipSpeed = 1          // exact positive rational, omitted at 1
   transform: ClipTransform      // identity by default, omitted in JSON
   blendMode: normal | add | multiply | screen
   transitionOut: Transition?    // at the cut after this clip
+  animation: ClipAnimation?     // transform keyframes, omitted when nil
+  audio: ClipAudioSettings      // unity by default, omitted at unity
+
+ClipSpeed
+  num: Int64 > 0
+  den: Int64 > 0                // normalized by gcd; 3/2 is 1.5x
 
 ClipTransform
   positionX: Double = 0         // fraction of render width, positive right
@@ -93,9 +101,32 @@ ClipTransform
   rotationDegrees: Double = 0   // clockwise
   opacity: Double = 1           // 0...1
 
+ClipAnimation
+  tracks: [TransformTrack]      // one track per property, non-empty
+
+TransformTrack
+  property: positionX | positionY | scale | rotationDegrees | opacity
+  keyframes: [TransformKeyframe] // strictly increasing time, non-empty
+
+TransformKeyframe
+  time: RationalTime >= 0       // clip-local destination time
+  value: Double                 // finite; scale > 0, opacity 0...1
+  easing: linear | easeIn | easeOut | easeInOut  // curve to the next key
+
+ClipAudioSettings
+  gain: Double = 1              // 0...1 linear; omitted at 1
+  fadeIn: RationalTime = 0      // <= clip destination duration
+  fadeOut: RationalTime = 0     // <= clip destination duration
+  volumeKeyframes: [AudioKeyframe] // optional automation, omitted when empty
+
+AudioKeyframe
+  time: RationalTime >= 0       // clip-local destination time
+  gain: Double                  // 0...1 linear
+  easing: linear | easeIn | easeOut | easeInOut
+
 Transition
   kind: crossDissolve | wipe | slide
-  duration: RationalTime        // > 0, <= both adjacent source durations
+  duration: RationalTime        // > 0, <= both adjacent destination durations
 
 Marker
   id: MarkerID
@@ -105,8 +136,9 @@ Marker
 ```
 
 Deferred until the first feature that needs them: `Bin`/asset registry,
-`Effect`, `Keyframe`, and `Transition`. L1 stores only `AssetID`; the App/L2
-asset resolver owns file URLs, bookmarks, and media metadata.
+arbitrary effect node graphs, color/mask/text animation, and speed ramps.
+L1 stores only `AssetID`; the App/L2 asset resolver owns file URLs, bookmarks,
+and media metadata.
 
 Public initializers and JSON decoders both validate the invariants below. There
 is no public path that constructs an invalid model value.
@@ -134,18 +166,58 @@ is no public path that constructs an invalid model value.
 - Track name, mute, hide, and lock flags survive every clip edit. Rebuilding a
   track must never reset them.
 
+### Speed
+
+- `ClipSpeed` is an exact positive fraction (`num/den`), normalized with gcd.
+  There is no floating-point rate in the model, so `2x` and `3/2x` produce exact
+  destination durations.
+- `destRange.duration == sourceRange.duration / speed`. `Clip.init` validates
+  this ratio; trim and overwrite also reject a destination that does not match.
+- Speed changes keep the source window fixed and rewrite `destRange`. If the new
+  duration would overlap a neighbor or invalidate a transition, the edit is
+  rejected rather than silently moving neighbors.
+- Reverse and freeze are not represented. They require a different source-time
+  mapping and arrive with time remapping, not as negative/zero rates.
+
+### Transform keyframes
+
+- `transform` is the still value used when a property has no keyframe track.
+  Each `TransformTrack` overrides one property at clip-local destination time.
+- Values hold before the first keyframe and after the last keyframe. Easing
+  belongs to the starting keyframe of each interval; the final keyframe's easing
+  is unused.
+- Keyframe times must be strictly increasing and no later than the clip's
+  destination duration. Each property appears at most once per clip.
+- Splitting, trimming, and ripple/overwrite around a clip window the animation:
+  a synthetic keyframe is inserted at each new boundary with the interpolated
+  value, so the visible value at the cut is preserved. Curves that span a cut are
+  re-eased over the shortened interval; exact cubic subdivision is a later
+  refinement.
+- Changing speed remaps keyframes through media time, so the animation stays
+  attached to the same source frames.
+
+### Audio shaping
+
+- `ClipAudioSettings` applies to the clip's own audio (embedded video audio or
+  an audio-track clip). Gain is a linear multiplier in `0...1`; positive dB
+  boost needs a real DSP stage and is deferred.
+- Fades are clip-local destination durations at the head and tail. The effective
+  envelope is `gain × fadeIn × fadeOut × volumeAutomation`, clamped to `0...1`.
+- Volume keyframes interpolate like transform keyframes and hold at the ends.
+- Splitting and trimming window fades and automation like transform keyframes.
+  Speed changes rescale their times through media time.
+
 ### Render fields
 
-- `transform` is a still transform. Keyframes are a later milestone; v2 only
-  stores one value per parameter.
 - `blendMode` controls how the layer is composited over the layers below it.
 - `transitionOut` sits at the cut after a clip. It requires the next clip on the
   same video track to start exactly at this clip's `destRange.end`, and its
-  duration cannot exceed either adjacent source duration. Audio tracks cannot
-  carry transitions.
+  duration cannot exceed either adjacent destination duration. Audio tracks
+  cannot carry transitions.
 - L1 validates the model. L2 may shorten a transition to the outgoing asset's
   available handle; if there is no handle, the cut stays a hard cut.
-- Transitions are visual in v2; audio crossfades arrive with audio parameters.
+- Transitions are visual; audio stays a hard cut. Per-clip transforms are
+  ignored during the transition interval.
 
 ## Edit semantics
 
@@ -163,15 +235,19 @@ mutate a project in place.
   Clips after the range shift left. A clip split by the range leaves two
   adjacent parts: left keeps its ID, right gets a new ID. Linked-track ripple
   is out of scope for v0.
-- **trim**: the caller supplies the new `sourceRange` and `destRange`; both
-  durations must match. The clip keeps its ID, asset, sequence, and track. If
-  the new destination overlaps a neighbor, reject instead of trimming the
-  neighbor implicitly. v0 does not choose a trim anchor; the caller decides
-  where the clip sits on the timeline. Trim does not split a clip.
+- **trim**: the caller supplies the new `sourceRange` and `destRange`; their
+  durations must stay in the clip's speed ratio. The clip keeps its ID, asset,
+  sequence, and track. Keyframes, fades, and volume automation are windowed to
+  the surviving media. If the new destination overlaps a neighbor, reject
+  instead of trimming the neighbor implicitly. v0 does not choose a trim anchor;
+  the caller decides where the clip sits on the timeline. Trim does not split a
+  clip.
 - **razor/split**: split one clip at a point strictly inside its destination
   range. The left part keeps the original `ClipID`; the right part always gets
-  a fresh ID. Source and destination ranges split at the same offset. Points on
-  a boundary or outside the clip are rejected.
+  a fresh ID. Source and destination ranges split at the same media offset
+  (through the clip's speed). Keyframes and audio envelopes are windowed so both
+  parts keep the value at the cut. Points on a boundary or outside the clip are
+  rejected.
 - **slide**: move a clip along the timeline by rewriting only `destRange`; the
   source window and duration stay unchanged. A slide that would overlap a
   neighbor is rejected; v0 never pushes neighbors.
@@ -179,6 +255,9 @@ mutate a project in place.
   The source window must stay at or after zero; when the caller supplies the
   asset duration, it must also stay inside the asset. L1 stores no asset
   metadata, so the caller passes that bound explicitly.
+- **speed**: rewrite the playback rate while keeping `sourceRange`; recompute
+  `destRange` and remap keyframes, fades, and volume automation through media
+  time. Reject if the new end overlaps a neighbor or invalidates a transition.
 
 Insert, overwrite, and ripple target one track, addressed by `SequenceID` plus
 `TrackID`; track IDs are only unique within a sequence. Trim, split, slide, and
@@ -229,6 +308,11 @@ try project.rippleDeletingRange(
 try project.splittingClip(clipID, at: razorTime)
 try project.slidingClip(clipID, to: newDestination)
 try project.slippingClip(clipID, by: delta, within: assetRange)
+try project.settingClipSpeed(clipID, to: ClipSpeed(num: 3, den: 2))
+try project.settingClipTransform(clipID, transform: ClipTransform(scale: 0.8))
+try project.settingClipAnimation(clipID, animation: animation)
+try project.settingClipAudio(clipID, audio: audioSettings)
+try project.settingClipTransition(clipID, transition: transition)
 try project.addingMarker(marker, to: sequenceID)
 try project.removingMarker(markerID, from: sequenceID)
 ```
@@ -244,20 +328,22 @@ try project.removingMarker(markerID, from: sequenceID)
   `markerNotFound(MarkerID)`, `trackLocked(TrackID)`,
   `trackNotEmpty(TrackID)`, `invalidClip(TimelineModelError)`, or
   `arithmeticOverflow`. The wrapped model error keeps the exact invariant that
-  failed (`emptySourceRange`, `clipDurationMismatch`, `overlappingClips`, ...).
+  failed (`emptySourceRange`, `clipDurationMismatch`, `invalidSpeed`,
+  `invalidAnimation`, `invalidAudio`, `invalidTransition`, ...).
 - Clips do not move between tracks or sequences in v0.
 
-Transitions are deferred to v1. When they arrive they consume handles from both
-clips; if the handles are too short, reject or negotiate an explicit shorter
-duration. A transition must never make clips overlap.
+The clip-level setters in `Project+Motion.swift` replace one aspect of a clip
+and revalidate the whole track, so a transition can make a speed change fail.
+They never mutate the original project.
 
 ## Invariants
 
 1. Clips on a track are sorted by `destRange.start`, never overlap, and never
    have a negative gap. Positive gaps (black/silence) are allowed; a zero gap is
    also allowed.
-2. `destRange.duration == sourceRange.duration` in v0, and
-   `sourceRange.duration > 0`. Speed effects are out of scope.
+2. `sourceRange.duration > 0`, and
+   `destRange.duration == sourceRange.duration / speed`. `speed` is a positive,
+   gcd-normalized fraction. Floating-point duration arithmetic is forbidden.
 3. Asset bounds are checked by L2 when the asset is resolved/imported. L1 has
    only `AssetID`, so it cannot and does not validate asset bounds.
 4. Sequence IDs are unique within a project, track IDs within a sequence, and
@@ -276,7 +362,8 @@ duration. A transition must never make clips overlap.
    preserved by every clip edit; only explicit add/remove operations change
    them.
 10. Slide never changes `sourceRange`; slip never changes `destRange`. Both
-    keep the clip's `ClipID`, asset, and duration.
+    keep the clip's `ClipID`, asset, duration, speed, animation, and audio
+    settings.
 11. `Sequence.tracks` is the display order. Earlier video tracks render on top;
     audio tracks mix. Adding a video track inserts at index 0, adding audio
     appends. Removing a track with clips is rejected.
@@ -303,6 +390,9 @@ duration. A transition must never make clips overlap.
   `invariant_violation`, or `internal_error`; input is never silently corrected.
 - `ToolEngine` is transport-agnostic. MCP/HTTP transport and per-launch auth are
   still open; the engine accepts and returns JSON at the boundary.
+- M5 model fields (`speed`, `animation`, `audio`, `transform`, `transitionOut`)
+  are not exposed as tools yet. Adding them requires the schema update,
+  implementation, tests, and prompt update required by `AGENTS.md` §4.
 
 ## JSON sketch (v2)
 
@@ -334,14 +424,48 @@ defaults (`name == ""`, flags `false`).
               },
               "destRange": {
                 "start": { "num": 0, "den": 1 },
-                "end": { "num": 5, "den": 1 }
+                "end": { "num": 10, "den": 3 }
               },
+              "speed": { "num": 3, "den": 2 },
               "audioMode": "muted",
               "transform": { "scale": 0.5, "opacity": 0.8 },
               "blendMode": "screen",
               "transitionOut": {
                 "kind": "crossDissolve",
                 "duration": { "num": 1, "den": 2 }
+              },
+              "animation": {
+                "tracks": [
+                  {
+                    "property": "opacity",
+                    "keyframes": [
+                      {
+                        "time": { "num": 0, "den": 1 },
+                        "value": 0
+                      },
+                      {
+                        "time": { "num": 10, "den": 3 },
+                        "value": 1,
+                        "easing": "easeInOut"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "audio": {
+                "gain": 0.8,
+                "fadeIn": { "num": 1, "den": 2 },
+                "fadeOut": { "num": 1, "den": 2 },
+                "volumeKeyframes": [
+                  {
+                    "time": { "num": 0, "den": 1 },
+                    "gain": 1
+                  },
+                  {
+                    "time": { "num": 5, "den": 3 },
+                    "gain": 0.5
+                  }
+                ]
               }
             }
           ]
@@ -355,8 +479,10 @@ defaults (`name == ""`, flags `false`).
 ## Out of scope for v0
 
 - Bins and the asset registry.
-- Effects and keyframes.
+- Arbitrary effect graphs; M5 only animates `ClipTransform` properties.
+- Color, masks, and text keyframes.
 - Speed ramps, reverse, freeze frames.
+- Audio filters, EQ, compression, and positive dB gain.
 - Nested sequences and multicam.
 - Linked-track ripple semantics.
 - Frame-rate conversion.
@@ -366,7 +492,10 @@ defaults (`name == ""`, flags `false`).
 
 ## Open questions
 
-- Transition handle negotiation (v1): reject vs. shorten automatically.
+- Transition handle negotiation is currently "shorten automatically to the
+  outgoing handle, hard cut when zero"; a UI may prefer an explicit warning.
+- Curves split by razor currently re-ease over the shortened interval. Exact
+  cubic subdivision can follow if visible.
 - Detached audio clips (声音分离) and link groups are deferred; video clips
   carry their embedded audio for now.
 - Whether `FrameRate` should become a distinct type instead of `RationalTime`.

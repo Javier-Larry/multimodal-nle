@@ -2,12 +2,13 @@
 
 A macOS-native, agent-operable multimodal video editor. This repository is in
 early implementation: the L1 timeline model supports multi-track sequences with
-razor/slide/slip/markers and JSON v2 migration; the app imports local video,
+razor/slide/slip/markers, exact rational speed, transform keyframes, audio
+gain/fades/automation, and JSON v2 migration; the app imports local video,
 plays a preview of the layered timeline, and supports undo/redo; L2 uses a
-custom Metal compositor for transforms, opacity, blend modes, and transitions,
-exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The AI tool
-engine exists as a headless library; transport, agent wiring, and the new UI are
-deliberately later.
+custom Metal compositor for transforms, opacity, blend modes, transitions, and
+per-frame animation, shapes audio with `AVAudioMix`, exports H.264/HEVC/ProRes,
+and saves `.mnle` project documents. The AI tool engine exists as a headless
+library; transport, agent wiring, and the new UI are deliberately later.
 
 ## Quick start
 
@@ -27,6 +28,12 @@ swift test --package-path packages/RenderPipeline
 swift run --package-path packages/RenderPipeline nle-export \
   --input tools/.cache/sample.mp4 \
   --output tools/.cache/m4-demo.mp4 \
+  --preset youtube --fps 30
+
+# Replay a saved project through the same render path
+swift run --package-path packages/RenderPipeline nle-export \
+  --project tools/.cache/m5-demo.mnle \
+  --output tools/.cache/m5-demo.mp4 \
   --preset youtube --fps 30
 
 # AppUI model tests
@@ -52,8 +59,10 @@ swiftlint --strict
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
   `TimeRange`, UUID IDs, the v2 Project/Sequence/Track/Clip model with markers,
   track flags, embedded-audio mode, transforms, blend modes, transitions,
-  validated JSON and v1→v2 migration, and trim/insert/overwrite/ripple, razor
-  split, slide, slip, marker, and track edits; 176 tests and 97.5% line coverage.
+  validated JSON and v1→v2 migration, trim/insert/overwrite/ripple, razor
+  split, slide, slip, marker, and track edits, constant rational speed, transform
+  keyframes/easing, and audio gain/fades/automation; 216 tests and 95.6% line
+  coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 13 typed tool
   invocations, `expected_timeline_version`, atomic plans with rollback,
   structured error codes, generated-ID results, and JSON in/out; 11 tests.
@@ -61,16 +70,18 @@ swiftlint --strict
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
-  blend modes, and cross-dissolve/wipe/slide transitions, a `PlaybackController`
-  that shares the export renderer, H.264/HEVC/ProRes export with platform
-  presets and progress/cancel, `.mnle` project documents with security-scoped
-  bookmarks, and a headless `nle-export` smoke command; 43 tests.
+  blend modes, cross-dissolve/wipe/slide transitions, per-frame keyframe
+  evaluation, speed scaling, audio gain/fades/volume automation, a
+  `PlaybackController` that shares the export renderer, H.264/HEVC/ProRes export
+  with platform presets and progress/cancel, `.mnle` project documents with
+  security-scoped bookmarks, and a headless `nle-export` command that can wrap a
+  file or replay a saved project; 49 tests.
 - `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
   an NSView drawing a ruler, any number of resizable tracks, clips, markers, and
   a draggable edit line; buttons run insert, overwrite, ripple delete, and trim,
   while the razor tool splits clips and Option-drag slides (Option+Shift slips)
   them. Add/remove tracks and mute/hide/lock are included, plus undo/redo, video
-  import, and drag-to-seek; 31 tests.
+  import, and drag-to-seek; 33 tests.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -78,17 +89,17 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- Keyframes, speed changes, color, masks, and text.
+- Color, masks, and text; speed ramps, reverse, and freeze frames.
 - Transition audio crossfades and rotated transition sources.
 - Media relinking UI and autosave wiring; the engine can already save/open.
+- AI tools for speed/keyframes/audio and for the M4 render fields.
 - MCP/HTTP transport for the tool engine; per-launch auth.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - Agent wiring, the LLM tool loop, and the redesigned pages.
 - Golden-file comparison for export.
 
-The next implementation step is M5: keyframes, speed changes, and audio
-parameters on top of the same compositor. UI and agent wiring stay last per the
-owner's ordering.
+The next implementation step is M6: color and keying on top of the same
+compositor. UI and agent wiring stay last per the owner's ordering.
 
 ## Toolchain
 
