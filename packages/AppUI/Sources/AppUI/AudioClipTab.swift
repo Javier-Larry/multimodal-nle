@@ -1,0 +1,122 @@
+import SwiftUI
+import TimelineCore
+
+struct AudioClipTab: View {
+    @ObservedObject var model: TimelineDemoModel
+    let clip: Clip
+
+    @State private var gain = 1.0
+    @State private var fadeIn = 0.0
+    @State private var fadeOut = 0.0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            InspectorSection("音量与淡化") {
+                InspectorSlider("增益", range: 0...1, value: gain) { value in
+                    gain = value
+                    commit()
+                }
+                InspectorSlider(
+                    "淡入",
+                    range: 0...fadeLimit,
+                    value: fadeIn,
+                    format: { String(format: "%.2fs", $0) },
+                    onCommit: { value in
+                        fadeIn = value
+                        commit()
+                    }
+                )
+                InspectorSlider(
+                    "淡出",
+                    range: 0...fadeLimit,
+                    value: fadeOut,
+                    format: { String(format: "%.2fs", $0) },
+                    onCommit: { value in
+                        fadeOut = value
+                        commit()
+                    }
+                )
+                HStack {
+                    Button("清除音量自动化") {
+                        clearAutomation()
+                    }
+                    .controlSize(.small)
+                    .disabled(clip.audio.volumeKeyframes.isEmpty)
+                    Spacer()
+                }
+                InspectorHint("增益是线性 0…100%；正 dB 需要 DSP，暂不提供。")
+            }
+            InspectorSection("自动化") {
+                if clip.audio.volumeKeyframes.isEmpty {
+                    InspectorHint("没有音量关键帧。")
+                } else {
+                    ForEach(clip.audio.volumeKeyframes.indices, id: \.self) { index in
+                        let keyframe = clip.audio.volumeKeyframes[index]
+                        HStack {
+                            Text(timeText(keyframe.time))
+                            Spacer()
+                            Text(String(format: "%.0f%%", keyframe.gain * 100))
+                        }
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(EditorPalette.secondaryText)
+                    }
+                }
+            }
+        }
+        .onAppear(perform: sync)
+        .onChange(of: clip.id) { _, _ in sync() }
+        .onChange(of: clip.audio) { _, _ in sync() }
+    }
+
+    private var fadeLimit: Double {
+        min(2, max(0.01, Double(clip.destRange.duration.num) / Double(clip.destRange.duration.den)))
+    }
+
+    private func commit() {
+        guard
+            let audio = try? ClipAudioSettings(
+                gain: gain,
+                fadeIn: clampedTime(fadeIn),
+                fadeOut: clampedTime(fadeOut),
+                volumeKeyframes: clip.audio.volumeKeyframes
+            )
+        else {
+            model.fail("音频参数超出范围。")
+            return
+        }
+        model.setSelectedClipAudio(audio)
+    }
+
+    private func clearAutomation() {
+        guard
+            let audio = try? ClipAudioSettings(
+                gain: gain,
+                fadeIn: clampedTime(fadeIn),
+                fadeOut: clampedTime(fadeOut),
+                volumeKeyframes: []
+            )
+        else {
+            return
+        }
+        model.setSelectedClipAudio(audio)
+    }
+
+    private func clampedTime(_ seconds: Double) -> RationalTime {
+        let value = (try? RationalTime(num: Int64((seconds * 600).rounded()), den: 600)) ?? .zero
+        return min(value, clip.destRange.duration)
+    }
+
+    private func sync() {
+        gain = clip.audio.gain
+        fadeIn = seconds(clip.audio.fadeIn)
+        fadeOut = seconds(clip.audio.fadeOut)
+    }
+
+    private func seconds(_ time: RationalTime) -> Double {
+        Double(time.num) / Double(time.den)
+    }
+
+    private func timeText(_ time: RationalTime) -> String {
+        String(format: "%.2fs", seconds(time))
+    }
+}

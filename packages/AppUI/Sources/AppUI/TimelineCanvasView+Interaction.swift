@@ -85,12 +85,48 @@ extension TimelineCanvasNSView {
     }
 
     func updateEditTime(at point: CGPoint, layout: CanvasLayout) {
-        let snapped = layout.snappedSeconds(atX: point.x)
+        let snapped = layout.snappedSeconds(
+            atX: point.x,
+            edges: snapEdges,
+            playhead: nil,
+            snap: snappingEnabled
+        )
         let upperBound = max(duration - 2, 0)
         let clamped = min(max(snapped, 0), upperBound)
         editTime = clamped
         needsDisplay = true
         onEditTimeChange?(clamped)
+    }
+
+    var snapEdges: [Double] {
+        tracks.flatMap(\.clips).flatMap { clip in
+            [
+                Double(clip.destRange.start.num) / Double(clip.destRange.start.den),
+                Double(clip.destRange.end.num) / Double(clip.destRange.end.den)
+            ]
+        }
+    }
+
+    /// Header buttons are checked before plain header selection so a click on
+    /// M/L/H does not also change the selected track.
+    func handleHeaderButtons(at point: CGPoint, layout: CanvasLayout) -> Bool {
+        guard point.x < CanvasLayout.headerWidth else { return false }
+        for (index, track) in tracks.enumerated() {
+            let buttons = layout.headerButtons(index: index)
+            if buttons.mute.contains(point) {
+                onToggleMute?(track.id)
+                return true
+            }
+            if buttons.lock.contains(point) {
+                onToggleLock?(track.id)
+                return true
+            }
+            if buttons.hide.contains(point) {
+                onToggleHidden?(track.id)
+                return true
+            }
+        }
+        return false
     }
 
     func preview(

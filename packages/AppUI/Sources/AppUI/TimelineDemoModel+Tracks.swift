@@ -100,4 +100,46 @@ extension TimelineDemoModel {
             success: track.isLocked ? "已解锁当前轨道。" : "已锁定当前轨道。"
         )
     }
+
+    public func toggleTrackMuted(_ trackID: TrackID) {
+        guard let track = tracks.first(where: { $0.id == trackID }) else { return }
+        _ = commit(
+            {
+                try $0.updatingTrack(
+                    trackID,
+                    in: self.sequenceID,
+                    isMuted: !track.isMuted
+                )
+            },
+            success: track.isMuted ? "已取消静音。" : "已静音轨道。"
+        )
+    }
+
+    public func toggleTrackHidden(_ trackID: TrackID) {
+        guard let track = tracks.first(where: { $0.id == trackID }) else { return }
+        _ = commit(
+            {
+                try $0.updatingTrack(
+                    trackID,
+                    in: self.sequenceID,
+                    isHidden: !track.isHidden
+                )
+            },
+            success: track.isHidden ? "已显示轨道。" : "已隐藏轨道。"
+        )
+    }
+
+    public func toggleTrackLocked(_ trackID: TrackID) {
+        guard let track = tracks.first(where: { $0.id == trackID }) else { return }
+        _ = commit(
+            {
+                try $0.updatingTrack(
+                    trackID,
+                    in: self.sequenceID,
+                    isLocked: !track.isLocked
+                )
+            },
+            success: track.isLocked ? "已解锁轨道。" : "已锁定轨道。"
+        )
+    }
 }

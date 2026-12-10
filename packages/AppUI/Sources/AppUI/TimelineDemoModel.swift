@@ -10,9 +10,9 @@ import TimelineCore
 /// project directly, so the on-screen result is the real edit semantics.
 @MainActor
 public final class TimelineDemoModel: ObservableObject {
-    public let sequenceID: SequenceID
-    public let videoTrackID: TrackID
-    public let audioTrackID: TrackID
+    public internal(set) var sequenceID: SequenceID
+    public internal(set) var videoTrackID: TrackID
+    public internal(set) var audioTrackID: TrackID
     public let playback = PlaybackController()
 
     @Published public internal(set) var timelineDuration: Double = 24
@@ -28,12 +28,26 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public private(set) var canUndo = false
     @Published public private(set) var canRedo = false
     @Published public internal(set) var previewMessage: String? = "导入视频后在这里预览"
+    @Published public internal(set) var isExporting = false
+    @Published public internal(set) var exportProgress: Double = 0
+    @Published public internal(set) var isPlaying = false
+    @Published public var page: EditorPage = .edit
+    @Published public var showsAssistant = false
+    @Published public var timelineZoom: Double = 18
+    @Published public var timelineScroll: Double = 0
+    @Published public var snappingEnabled = true
+    @Published public internal(set) var isBrowsingProjects = true
+    @Published public var projectURL: URL?
+    @Published public internal(set) var recentProjects: [RecentProject] = []
+    @Published public internal(set) var renderJobs: [RenderJob] = []
+    @Published public internal(set) var currentRenderJobID: UUID?
 
     let insertionAssetID = AssetID()
     var assetURLs: [AssetID: URL] = [:]
     var assetDurations: [AssetID: RationalTime] = [:]
     var isImportedTimeline = false
 
+    var exporter: SequenceExporter?
     var undoStack: [Snapshot] = []
     var redoStack: [Snapshot] = []
 
@@ -152,6 +166,7 @@ public final class TimelineDemoModel: ObservableObject {
         assetDurations.removeAll()
         isImportedTimeline = false
         previewMessage = "导入视频后在这里预览"
+        isPlaying = false
         playback.stop()
     }
 

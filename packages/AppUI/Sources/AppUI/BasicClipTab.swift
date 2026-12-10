@@ -1,0 +1,191 @@
+import SwiftUI
+import TimelineCore
+
+struct BasicClipTab: View {
+    @ObservedObject var model: TimelineDemoModel
+    let clip: Clip
+
+    @State private var transitionKind: TransitionKind = .crossDissolve
+    @State private var transitionDuration: Double = 0.5
+
+    var body: some View {
+        VStack(spacing: 10) {
+            transformSection
+            composeSection
+            speedSection
+            transitionSection
+        }
+        .onAppear(perform: syncTransition)
+        .onChange(of: clip.id) { _, _ in syncTransition() }
+    }
+
+    private var transformSection: some View {
+        InspectorSection("变换") {
+            InspectorSlider(
+                "位置 X",
+                range: -1...1,
+                value: clip.transform.positionX,
+                format: percent
+            ) { value in
+                var transform = clip.transform
+                transform.positionX = value
+                model.setSelectedClipTransform(transform)
+            }
+            InspectorSlider(
+                "位置 Y",
+                range: -1...1,
+                value: clip.transform.positionY,
+                format: percent
+            ) { value in
+                var transform = clip.transform
+                transform.positionY = value
+                model.setSelectedClipTransform(transform)
+            }
+            InspectorSlider("缩放", range: 0.1...3, value: clip.transform.scale) { value in
+                var transform = clip.transform
+                transform.scale = value
+                model.setSelectedClipTransform(transform)
+            }
+            InspectorSlider(
+                "旋转",
+                range: -180...180,
+                value: clip.transform.rotationDegrees
+            ) { value in
+                var transform = clip.transform
+                transform.rotationDegrees = value
+                model.setSelectedClipTransform(transform)
+            }
+            InspectorSlider(
+                "不透明度",
+                range: 0...1,
+                value: clip.transform.opacity,
+                format: percent
+            ) { value in
+                var transform = clip.transform
+                transform.opacity = value
+                model.setSelectedClipTransform(transform)
+            }
+        }
+    }
+
+    private var composeSection: some View {
+        InspectorSection("合成") {
+            Picker(
+                "混合模式",
+                selection: Binding(
+                    get: { clip.blendMode },
+                    set: { model.setSelectedClipBlendMode($0) }
+                )
+            ) {
+                ForEach(ClipBlendMode.allCases, id: \.self) { mode in
+                    Text(mode.editorTitle).tag(mode)
+                }
+            }
+            .pickerStyle(.menu)
+            .font(.system(size: 11))
+        }
+    }
+
+    private var speedSection: some View {
+        InspectorSection("速度") {
+            HStack(spacing: 6) {
+                ForEach(SpeedPreset.all, id: \.label) { preset in
+                    InspectorChip(
+                        title: preset.label,
+                        isActive: clip.speed == preset.speed
+                    ) {
+                        model.setSelectedClipSpeed(preset.speed)
+                    }
+                }
+                Spacer()
+            }
+            InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
+        }
+    }
+
+    private var transitionSection: some View {
+        InspectorSection("出点转场") {
+            if model.canApplyTransition {
+                Picker("类型", selection: $transitionKind) {
+                    ForEach([TransitionKind.crossDissolve, .wipe, .slide], id: \.self) {
+                        Text($0.editorTitle).tag($0)
+                    }
+                }
+                .pickerStyle(.menu)
+                .font(.system(size: 11))
+                InspectorSlider(
+                    "时长",
+                    range: 0.1...max(0.15, transitionLimit),
+                    value: transitionDuration,
+                    format: { String(format: "%.2fs", $0) },
+                    onCommit: { transitionDuration = $0 }
+                )
+                HStack {
+                    Button("应用") {
+                        applyTransition()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(EditorPalette.accent)
+                    .controlSize(.small)
+                    Button("清除") {
+                        model.setSelectedClipTransition(nil)
+                    }
+                    .controlSize(.small)
+                    .disabled(clip.transitionOut == nil)
+                }
+                InspectorHint("转场需要下个片段紧邻；渲染时会按可用 handle 自动缩短。")
+            } else {
+                InspectorHint("下个片段不紧邻这个出点，无法设置转场。")
+            }
+        }
+    }
+
+    private var transitionLimit: Double {
+        guard let next = model.nextClipAfterSelected else { return 0.5 }
+        let current = seconds(clip.destRange.duration)
+        let following = seconds(next.destRange.duration)
+        return min(current, following, 2)
+    }
+
+    private func applyTransition() {
+        let duration = time(seconds: transitionDuration)
+        do {
+            let transition = try Transition(kind: transitionKind, duration: duration)
+            model.setSelectedClipTransition(transition)
+        } catch {
+            model.fail("转场时长无效。")
+        }
+    }
+
+    private func syncTransition() {
+        transitionKind = clip.transitionOut?.kind ?? .crossDissolve
+        transitionDuration = min(
+            clip.transitionOut.map { seconds($0.duration) } ?? 0.5,
+            max(0.15, transitionLimit)
+        )
+    }
+
+    private func time(seconds: Double) -> RationalTime {
+        (try? RationalTime(num: Int64((seconds * 600).rounded()), den: 600)) ?? .zero
+    }
+
+    private func seconds(_ time: RationalTime) -> Double {
+        Double(time.num) / Double(time.den)
+    }
+
+    private func percent(_ value: Double) -> String {
+        String(format: "%.0f%%", value * 100)
+    }
+}
+
+private struct SpeedPreset {
+    let label: String
+    let speed: ClipSpeed
+
+    static let all: [SpeedPreset] = [
+        SpeedPreset(label: "0.5×", speed: (try? ClipSpeed(num: 1, den: 2)) ?? .normal),
+        SpeedPreset(label: "1×", speed: .normal),
+        SpeedPreset(label: "1.5×", speed: (try? ClipSpeed(num: 3, den: 2)) ?? .normal),
+        SpeedPreset(label: "2×", speed: (try? ClipSpeed(num: 2, den: 1)) ?? .normal)
+    ]
+}

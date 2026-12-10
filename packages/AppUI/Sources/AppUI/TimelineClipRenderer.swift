@@ -1,34 +1,42 @@
 import AppKit
 import TimelineCore
 
-/// Draws a single clip rectangle plus its label, selection ring, and waveform.
+/// Draws one clip: thumbnail strip for video, real peaks for audio, then
+/// selection, labels, and effect badges.
+@MainActor
 struct TimelineClipRenderer {
     let bounds: CGRect
     let duration: Double
     let selectedClipID: ClipID?
+    let frameRate: Double
+    let assetURLs: [AssetID: URL]
 
-    func draw(_ clip: Clip, in rowRect: CGRect, layout: CanvasLayout, isAudio: Bool) {
+    func draw(
+        _ clip: Clip,
+        in rowRect: CGRect,
+        layout: CanvasLayout,
+        isAudio: Bool
+    ) {
         let startX = layout.x(for: clip.destRange.start)
         let endX = layout.x(for: clip.destRange.end)
         var rect = CGRect(
-            x: startX + 1,
-            y: rowRect.minY + 6,
-            width: max(endX - startX - 2, 6),
-            height: rowRect.height - 12
+            x: max(startX, layout.timelineMinX),
+            y: rowRect.minY + 5,
+            width: 0,
+            height: rowRect.height - 10
         )
-        rect = rect.intersection(rowRect)
-        guard !rect.isNull, rect.width >= 2 else { return }
+        rect.size.width = max(
+            min(endX, layout.timelineMaxX) - rect.minX - 1,
+            2
+        )
+        guard rect.width >= 2, rect.height > 8 else { return }
 
-        let colors = isAudio ? Palette.audioFill : Palette.videoFill
         let path = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
-        colors.0.setFill()
-        path.fill()
-        if let gradient = NSGradient(starting: colors.0, ending: colors.1) {
-            gradient.draw(in: path, angle: -90)
-        }
-
+        drawFill(clip, rect: rect, path: path, isAudio: isAudio)
         if isAudio {
-            drawWaveform(in: rect, path: path)
+            drawWaveform(clip, rect: rect, path: path, layout: layout)
+        } else {
+            drawThumbnails(clip, rect: rect, path: path, layout: layout)
         }
 
         Palette.clipBorder.setStroke()
@@ -46,32 +54,176 @@ struct TimelineClipRenderer {
             selection.stroke()
         }
 
-        guard rect.width > 52 else { return }
-        let label = "\(layout.shortTime(clip.destRange.start))–\(layout.shortTime(clip.destRange.end))"
-        (label as NSString).draw(
-            at: CGPoint(x: rect.minX + 7, y: rect.minY + 7),
-            withAttributes: CanvasText.attributes(
-                size: 9,
-                weight: .medium,
-                color: Palette.clipText
-            )
+        drawLabel(clip, rect: rect, layout: layout, isAudio: isAudio)
+        TimelineClipBadgeRenderer().draw(clip: clip, rect: rect)
+    }
+
+    private func drawFill(
+        _ clip: Clip,
+        rect: CGRect,
+        path: NSBezierPath,
+        isAudio: Bool
+    ) {
+        let colors = isAudio ? Palette.audioFill : Palette.videoFill
+        colors.0.setFill()
+        path.fill()
+        if let gradient = NSGradient(starting: colors.0, ending: colors.1) {
+            gradient.draw(in: path, angle: -90)
+        }
+    }
+
+    private func drawThumbnails(
+        _ clip: Clip,
+        rect: CGRect,
+        path: NSBezierPath,
+        layout: CanvasLayout
+    ) {
+        guard let url = assetURLs[clip.assetID] else { return }
+        let tileWidth = max(rect.height * 16 / 9, 60)
+        let originX = layout.x(for: clip.destRange.start)
+        NSGraphicsContext.saveGraphicsState()
+        path.addClip()
+        var tileX = rect.minX
+        while tileX < rect.maxX {
+            let destOffset = max(Double(tileX - originX) / layout.pixelsPerSecond, 0)
+            let sourceSeconds = layout.seconds(of: clip.sourceRange.start)
+                + destOffset * speedRatio(clip)
+            if let image = MediaPreviewCache.shared.thumbnail(
+                assetID: clip.assetID,
+                url: url,
+                at: sourceSeconds
+            ) {
+                drawAspectFill(
+                    image,
+                    in: CGRect(
+                        x: tileX,
+                        y: rect.minY,
+                        width: tileWidth,
+                        height: rect.height
+                    )
+                )
+            }
+            tileX += tileWidth
+        }
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawAspectFill(_ image: NSImage, in rect: CGRect) {
+        let imageSize = image.size
+        guard imageSize.width > 0, imageSize.height > 0 else { return }
+        let scale = max(
+            rect.width / imageSize.width,
+            rect.height / imageSize.height
+        )
+        let drawSize = CGSize(
+            width: imageSize.width * scale,
+            height: imageSize.height * scale
+        )
+        let drawRect = CGRect(
+            x: rect.midX - drawSize.width / 2,
+            y: rect.midY - drawSize.height / 2,
+            width: drawSize.width,
+            height: drawSize.height
+        )
+        image.draw(
+            in: drawRect,
+            from: .zero,
+            operation: .sourceOver,
+            fraction: 0.92
         )
     }
 
-    private func drawWaveform(in rect: CGRect, path: NSBezierPath) {
+    private func drawWaveform(
+        _ clip: Clip,
+        rect: CGRect,
+        path: NSBezierPath,
+        layout: CanvasLayout
+    ) {
+        guard
+            let url = assetURLs[clip.assetID],
+            let peaks = MediaPreviewCache.shared.audioPeaks(
+                assetID: clip.assetID,
+                url: url
+            ),
+            !peaks.isEmpty
+        else {
+            drawCenterLine(rect: rect, path: path)
+            return
+        }
         NSGraphicsContext.saveGraphicsState()
         path.addClip()
         Palette.waveform.setFill()
         let middle = rect.midY
         let maxHeight = rect.height - 16
-        var barX = rect.minX + 4
-        while barX < rect.maxX - 4 {
-            let phase = Double(barX - rect.minX) / Double(max(rect.width, 1))
-            let amplitude = (sin(phase * 47) + sin(phase * 113) * 0.5 + 1.5) / 3
-            let height = maxHeight * CGFloat(amplitude) * 0.9
-            CGRect(x: barX, y: middle - height / 2, width: 1.5, height: height).fill()
-            barX += 3
+        let sourceStart = layout.seconds(of: clip.sourceRange.start)
+        let ratio = speedRatio(clip)
+        let originX = layout.x(for: clip.destRange.start)
+        var columnX = rect.minX + 2
+        while columnX < rect.maxX - 2 {
+            let destOffset = max(Double(columnX - originX) / layout.pixelsPerSecond, 0)
+            let sourceSeconds = sourceStart + destOffset * ratio
+            let index = min(Int(sourceSeconds * 50), peaks.count - 1)
+            let amplitude = CGFloat(peaks[max(index, 0)])
+            let height = max(maxHeight * amplitude, 1)
+            CGRect(
+                x: columnX,
+                y: middle - height / 2,
+                width: 1.4,
+                height: height
+            ).fill()
+            columnX += 2
         }
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawCenterLine(rect: CGRect, path: NSBezierPath) {
+        NSGraphicsContext.saveGraphicsState()
+        path.addClip()
+        Palette.waveform.withAlphaComponent(0.35).setFill()
+        CGRect(
+            x: rect.minX + 3,
+            y: rect.midY - 0.5,
+            width: rect.width - 6,
+            height: 1
+        ).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawLabel(
+        _ clip: Clip,
+        rect: CGRect,
+        layout: CanvasLayout,
+        isAudio: Bool
+    ) {
+        guard rect.width > 46 else { return }
+        let name = assetURLs[clip.assetID]?.lastPathComponent
+            ?? (isAudio ? "音频" : "片段")
+        let text = "\(name)  \(layout.shortTime(clip.destRange.start))"
+        let label = CanvasText.label(
+            text,
+            size: 9,
+            weight: .medium,
+            color: Palette.clipText
+        )
+        let size = label.size()
+        let background = CGRect(
+            x: rect.minX + 2,
+            y: rect.maxY - size.height - 6,
+            width: min(size.width + 8, rect.width - 4),
+            height: size.height + 3
+        )
+        NSColor.black.withAlphaComponent(0.42).setFill()
+        NSBezierPath(
+            roundedRect: background,
+            xRadius: 3,
+            yRadius: 3
+        ).fill()
+        label.draw(
+            at: CGPoint(x: background.minX + 3, y: background.minY + 1)
+        )
+    }
+
+    private func speedRatio(_ clip: Clip) -> Double {
+        Double(clip.speed.num) / Double(clip.speed.den)
     }
 }

@@ -50,6 +50,11 @@ final class TimelineCanvasNSView: NSView {
     var trackHeightsByID: [TrackID: CGFloat] = [:]
     var tool: TimelineDemoModel.CanvasTool = .select
     var markers: [Marker] = []
+    var pixelsPerSecond: Double = 18
+    var scrollSeconds: Double = 0
+    var frameRate: Double = 30
+    var assetURLs: [AssetID: URL] = [:]
+    var snappingEnabled = true
     var onSelect: ((ClipID) -> Void)?
     var onSelectTrack: ((TrackID) -> Void)?
     var onEditTimeChange: ((Double) -> Void)?
@@ -58,6 +63,11 @@ final class TimelineCanvasNSView: NSView {
     var onSlip: ((Double) -> Void)?
     var onTrackHeightChange: ((TrackID, CGFloat) -> Void)?
     var onAddMarker: ((Double) -> Void)?
+    var onToggleMute: ((TrackID) -> Void)?
+    var onToggleLock: ((TrackID) -> Void)?
+    var onToggleHidden: ((TrackID) -> Void)?
+    var onZoomChange: ((Double) -> Void)?
+    var onScrollChange: ((Double) -> Void)?
 
     var dragSession: DragSession = .none
     var dragPreview: CanvasDragPreview?
@@ -75,6 +85,14 @@ final class TimelineCanvasNSView: NSView {
         duration = model.timelineDuration
         trackHeightsByID = model.trackHeights
         markers = model.markers
+        pixelsPerSecond = model.timelineZoom
+        scrollSeconds = model.timelineScroll
+        frameRate = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
+        assetURLs = model.assetURLs
+        snappingEnabled = model.snappingEnabled
+        MediaPreviewCache.shared.onChange = { [weak self] in
+            self?.needsDisplay = true
+        }
 
         let toolChanged = tool != model.tool
         tool = model.tool
@@ -92,6 +110,11 @@ final class TimelineCanvasNSView: NSView {
             model?.setTrackHeight(height, for: id)
         }
         onAddMarker = { [weak model] seconds in model?.addMarker(at: seconds) }
+        onToggleMute = { [weak model] id in model?.toggleTrackMuted(id) }
+        onToggleLock = { [weak model] id in model?.toggleTrackLocked(id) }
+        onToggleHidden = { [weak model] id in model?.toggleTrackHidden(id) }
+        onZoomChange = { [weak model] value in model?.timelineZoom = value }
+        onScrollChange = { [weak model] value in model?.timelineScroll = value }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -110,7 +133,11 @@ final class TimelineCanvasNSView: NSView {
             trackHeights: trackHeights,
             markers: markers,
             tool: tool,
-            dragPreview: dragPreview
+            dragPreview: dragPreview,
+            pixelsPerSecond: pixelsPerSecond,
+            scrollSeconds: scrollSeconds,
+            frameRate: frameRate,
+            assetURLs: assetURLs
         ).draw()
         NSGraphicsContext.restoreGraphicsState()
     }
@@ -120,6 +147,7 @@ final class TimelineCanvasNSView: NSView {
         let layout = makeLayout()
 
         if handleTrackResize(at: point, layout: layout) { return }
+        if handleHeaderButtons(at: point, layout: layout) { return }
         if handleRulerClick(event: event, at: point, layout: layout) { return }
         if handleTrackHeader(at: point, layout: layout) { return }
         if handleEditLine(at: point, layout: layout) { return }
@@ -170,6 +198,39 @@ final class TimelineCanvasNSView: NSView {
         }
     }
 
+    override func scrollWheel(with event: NSEvent) {
+        let layout = makeLayout()
+        let horizontal = event.scrollingDeltaX
+        let vertical = event.modifierFlags.contains(.shift)
+            ? event.scrollingDeltaY
+            : -event.scrollingDeltaY
+        let delta = abs(horizontal) > abs(vertical) ? horizontal : vertical
+        guard abs(delta) > 0.1 else { return }
+        let next = scrollSeconds - Double(delta) / max(pixelsPerSecond, 1)
+        applyScroll(next, layout: layout)
+    }
+
+    override func magnify(with event: NSEvent) {
+        let layout = makeLayout()
+        let point = convert(event.locationInWindow, from: nil)
+        let anchorSeconds = layout.seconds(atX: point.x)
+        let factor = 1 + event.magnification
+        let nextZoom = min(max(pixelsPerSecond * factor, 4), 220)
+        let offset = Double(point.x - CanvasLayout.headerWidth) / nextZoom
+        pixelsPerSecond = nextZoom
+        onZoomChange?(nextZoom)
+        applyScroll(anchorSeconds - offset, layout: makeLayout())
+        needsDisplay = true
+    }
+
+    private func applyScroll(_ seconds: Double, layout: CanvasLayout) {
+        let maxScroll = max(duration - layout.visibleSeconds * 0.35, 0)
+        let next = min(max(seconds, 0), maxScroll)
+        scrollSeconds = next
+        onScrollChange?(next)
+        needsDisplay = true
+    }
+
     override func resetCursorRects() {
         addCursorRect(
             CGRect(x: 0, y: 0, width: bounds.width, height: CanvasLayout.rulerHeight),
@@ -194,10 +255,17 @@ final class TimelineCanvasNSView: NSView {
     }
 
     var trackHeights: [CGFloat] {
-        tracks.map { trackHeightsByID[$0.id] ?? 72 }
+        tracks.map { trackHeightsByID[$0.id] ?? 76 }
     }
 
     func makeLayout() -> CanvasLayout {
-        CanvasLayout(bounds: bounds, duration: duration, trackHeights: trackHeights)
+        CanvasLayout(
+            bounds: bounds,
+            duration: duration,
+            trackHeights: trackHeights,
+            pixelsPerSecond: pixelsPerSecond,
+            scrollSeconds: scrollSeconds,
+            frameDuration: 1 / max(frameRate, 1)
+        )
     }
 }

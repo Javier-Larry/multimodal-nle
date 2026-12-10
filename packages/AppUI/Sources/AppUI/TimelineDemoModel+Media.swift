@@ -28,6 +28,7 @@ extension TimelineDemoModel {
             syncTimelineDuration()
             editTime = 0
             succeed("已导入 \(url.lastPathComponent)（\(secondsText(duration))）。按预览里的播放键。")
+            isPlaying = true
             rebuildPreview(autoplay: true)
         } catch ImportError.unreadableDuration {
             fail("无法读取这个视频的时长。")
@@ -50,7 +51,7 @@ extension TimelineDemoModel {
 
     /// The first import replaces the synthetic sample so the preview never
     /// mixes placeholder assets with real files. Later imports append.
-    private func applyImport(
+    func applyImport(
         assetID: AssetID,
         clipID: ClipID,
         duration: RationalTime
@@ -130,6 +131,9 @@ extension TimelineDemoModel {
 
         let assets = assetURLs
         let seek = (try? RationalTime(num: Int64((editTime * 2).rounded()), den: 2)) ?? .zero
+        if !autoplay {
+            isPlaying = false
+        }
         Task { [weak self] in
             guard let self else { return }
             do {
@@ -141,6 +145,7 @@ extension TimelineDemoModel {
                 )
                 previewMessage = nil
             } catch {
+                isPlaying = false
                 previewMessage = previewDescription(error)
             }
         }
@@ -160,6 +165,26 @@ extension TimelineDemoModel {
         if editTime > maxEditTime {
             editTime = maxEditTime
         }
+    }
+
+    /// Play/pause without giving the UI ownership of the AVPlayer. When there
+    /// is no item yet, an imported timeline rebuilds and starts playback.
+    public func togglePlayback() {
+        if isPlaying {
+            playback.player.pause()
+            isPlaying = false
+            return
+        }
+        guard isImportedTimeline else {
+            fail("先导入视频，再播放预览。")
+            return
+        }
+        if playback.player.currentItem == nil {
+            rebuildPreview(autoplay: true)
+        } else {
+            playback.player.play()
+        }
+        isPlaying = true
     }
 
     private func previewDescription(_ error: any Error) -> String {
@@ -183,7 +208,41 @@ extension TimelineDemoModel {
     }
 }
 
+extension TimelineDemoModel {
+    /// Adds an already-imported asset to the timeline. The first add replaces
+    /// the synthetic sample, later adds append to the selected video track.
+    public func appendAssetToTimeline(_ assetID: AssetID) {
+        guard let duration = assetDurations[assetID] else {
+            fail("这个素材还没有可用的时长。")
+            return
+        }
+        let clipID = ClipID()
+        let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
+        do {
+            try applyImport(assetID: assetID, clipID: clipID, duration: duration)
+            undoStack.append(snapshot)
+            redoStack.removeAll()
+            syncHistoryAvailability()
+            if let track = tracks.first(where: { $0.clips.contains { $0.id == clipID } }) {
+                selectedTrackID = track.id
+                if trackHeights[track.id] == nil {
+                    trackHeights[track.id] = 76
+                }
+            }
+            selectedClipID = clipID
+            syncTimelineDuration()
+            succeed("已把素材加到时间轴。")
+            rebuildPreview()
+        } catch let error as TimelineEditError {
+            fail(message(for: error))
+        } catch {
+            fail("添加素材失败：\(error)")
+        }
+    }
+}
+
 private enum ImportError: Error {
     case unreadableDuration
     case trackUnavailable
+
 }

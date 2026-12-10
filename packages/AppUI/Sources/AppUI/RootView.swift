@@ -5,6 +5,6 @@ public struct RootView: View {
 
     public var body: some View {
         TimelineDemoView()
-            .frame(minWidth: 960, minHeight: 700)
+            .frame(minWidth: 1360, minHeight: 860)
     }
 }
