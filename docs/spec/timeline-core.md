@@ -420,7 +420,7 @@ They never mutate the original project.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 
-- The authoritative schema is `docs/spec/agent-tools.yaml` (v2). One call is
+- The authoritative schema is `docs/spec/agent-tools.yaml` (v3). One call is
   `{ tool, arguments, expected_timeline_version }`; a multi-call transaction
   uses a separate plan envelope with a `plan_id`.
 - A successful mutation increments `timeline_version` once. A version mismatch
@@ -439,9 +439,9 @@ They never mutate the original project.
 - `ToolEngine` is transport-agnostic. MCP/HTTP transport and per-launch auth are
   still open; the engine accepts and returns JSON at the boundary.
 - M4–M6 model fields (`speed`, `animation`, `audio`, `transform`,
-  `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are not exposed as tools
-  yet. Adding them requires the schema update, implementation, tests, and prompt
-  update required by `AGENTS.md` §4.
+  `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are exposed through
+  `set_clip_*` tools in schema v3. A new tool still requires the spec,
+  implementation, tests, and agent-prompt update required by `AGENTS.md` §4.
 
 ## JSON sketch (v2)
 

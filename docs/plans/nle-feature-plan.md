@@ -390,6 +390,20 @@ M5 字段的 AI tool 入口。
 **测试**：L1 235、L2 78、EditTools 11、AppUI 33；L1 行覆盖 96.0%；SwiftLint 0 违规。
 **未做**：色轮/曲线 UI、示波器绘制、bezier 遮罩与路径关键帧、二级调色、HDR 策略。
 
+### M6.1 M4–M6 字段的 AI 工具面 — ✅ 已完成（2026-12-10）
+`docs/spec/agent-tools.yaml` 升到 v3，新增 10 个 `set_clip_*` 工具：
+transform / blend_mode / transition / speed / animation / audio / color / lut /
+chroma_key / masks。`get_timeline` 直接返回含全部渲染字段的工程 JSON，无需新读取工具。
+**出口**：每个工具都有 typed args、snake_case JSON 契约、null/[] 清除语义、单测；
+`set_clip_masks` 拒绝 <3 点多边形、`set_clip_speed` 重写 destination 时长、
+transition 无邻接片段返回 `invariant_violation`；agent system prompt
+（`services/agent/prompts/system.md`）列出全部 23 个工具与不变量摘要，Python 测试检查
+prompt 与 schema 不漂移。`nle-tools` CLI 可把 call/plan 应用到工程 JSON。
+**演示**：用工具 plan 改 `m6-demo` 工程（色键 tolerance、背景 exposure/scale、清除 LUT），
+导出 `tools/.cache/m6-tools-demo.mp4`；背景像素从 `(21,22,169)` 变为 `(7,97,253)`，
+前景白卡/红卡不变。EditTools 27 个测试。
+**未做**：MCP/HTTP transport、agent 的 LLM 工具循环接线、UI 检查器。
+
 ### M7 嵌套（代理已取消）
 1.9 嵌套（plan 递归）。
 **出口**：嵌套序列可播放；代理不再纳入范围。

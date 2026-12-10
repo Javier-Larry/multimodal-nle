@@ -43,6 +43,12 @@ swift run --package-path packages/RenderPipeline nle-export \
   --output tools/.cache/m6-demo.mp4 \
   --preset youtube --fps 30
 
+# Apply an agent tool plan to a plain project JSON and write the result
+swift run --package-path packages/EditTools nle-tools \
+  --project tools/.cache/m6-tools-project.json \
+  --plan tools/.cache/m6-tools-plan.json \
+  --output tools/.cache/m6-tools-project-updated.json
+
 # AppUI model tests
 swift test --package-path packages/AppUI
 
@@ -71,10 +77,13 @@ swiftlint --strict
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
   references, Cb/Cr chroma keys, and normalized polygon masks; 235 tests and
   96.0% line coverage.
-- `packages/EditTools`: transport-agnostic AI tool engine. 13 typed tool
-  invocations, `expected_timeline_version`, atomic plans with rollback,
-  structured error codes, generated-ID results, and JSON in/out; 11 tests.
-  The contract is `docs/spec/agent-tools.yaml` (v2).
+- `packages/EditTools`: transport-agnostic AI tool engine. 23 typed tool
+  invocations (placement, trim, markers, tracks, plus `set_clip_*` for
+  transform/blend/transition/speed/animation/audio/color/LUT/chroma-key/masks),
+  `expected_timeline_version`, atomic plans with rollback, structured error
+  codes, generated-ID results, and JSON in/out; 26 tests. The contract is
+  `docs/spec/agent-tools.yaml` (v3); the agent system prompt lives in
+  `services/agent/prompts/system.md` and is drift-checked against the schema.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -97,14 +106,35 @@ swiftlint --strict
   tests, ruff, and mypy strict.
 - `project.yml` -> XcodeGen project; app builds and tests on macOS.
 
+## AI tool surface
+
+`packages/EditTools` is the authoritative mutation API for agents. Placement,
+trim, marker, and track tools sit next to `set_clip_*` tools for every M4–M6
+render field. One call looks like this:
+
+```json
+{
+  "tool": "set_clip_color",
+  "arguments": {
+    "clip_id": "9cd5dd37-33c5-4810-b606-9ce07d0c620b",
+    "color": { "exposure": 0.5, "saturation": 1.2 }
+  },
+  "expected_timeline_version": 0
+}
+```
+
+`transition`, `animation`, `lut`, and `chroma_key` accept `null` to clear;
+`masks` accepts `[]`. Multi-step edits belong in one atomic plan. The full
+contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
+`services/agent/prompts/system.md`.
+
 ## Not implemented yet
 
 - Text, secondary grading, animated/bezier masks, and scope drawing UI.
 - Speed ramps, reverse, and freeze frames.
 - Transition audio crossfades and rotated transition sources.
 - Media relinking UI and autosave wiring; the engine can already save/open.
-- AI tools for speed/keyframes/audio, color/LUT/key/masks, and the M4 render
-  fields.
+- MCP/HTTP transport for the tool engine, and the LLM tool loop wiring.
 - MCP/HTTP transport for the tool engine; per-launch auth.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - Agent wiring, the LLM tool loop, and the redesigned pages.

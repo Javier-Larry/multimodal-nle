@@ -6,9 +6,9 @@
 ## 0. 当前状态与初始化顺序
 
 - 截至 2026-12-10：L1 时间基元、数据模型 v2（多轨道 + 轨道标志 + 标记 + 渲染/速度/动画/音频/调色/抠像/遮罩字段）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 分层 Metal 合成、可见预览界面、**AI headless 工具层**、**M4.0 导出/工程保存**、**M4.1 合成器/转场**、**M5 关键帧/常速变速/音频参数** 和 **M6 调色/LUT/色键/遮罩/示波器分析** 已完成。
-  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、`Clip.speed` 精确分数、`Clip.animation` 变换关键帧与缓动、`Clip.audio` 增益/淡化/音量关键帧、编辑时关键帧窗口化与变速重映射、`Clip.color` 调色、`Clip.lut` `.cube` 引用、`Clip.chromaKey` Cb/Cr 色键、`Clip.masks` 归一化多边形遮罩、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，235 个测试、行覆盖 96.0%）、`packages/EditTools`（13 个工具的 typed invocation、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，11 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、速度/动画/音频字段、`CMTime` 转换、AVFoundation 多轨 composition 与 `scaleTimeRange`、自写 Metal `AVVideoCompositing`（逐帧关键帧、变换/透明度/混合模式/叠化/擦除/滑动）、`AVAudioMix` 增益/淡化/自动化、`.spectral` 变速音频、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI（支持 `--project` 重放）、自写 `.cube` `LUTLoader`、CPU 遮罩栅格化 `MaskRasterizer`、色键/遮罩着色器、headless `ScopeAnalyzer`（亮度波形 + Cb/Cr 矢量图），78 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，33 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0012、`tools/` 仓库内工具链。
-  - 未做：文字、二级调色/镜头匹配、色轮与曲线 UI、示波器绘制、bezier/关键帧遮罩、倒放/冻结/速度曲线、素材重链 UI、M4–M6 字段的 AI tool 入口、MCP/HTTP transport、agent 接线与页面重做、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎、M4.0 导出与工程保存、M4.1 Metal 合成器/转场、M5 关键帧/变速/音频参数、M6 调色/LUT/色键/遮罩已完成；下一步是把 M4–M6 字段暴露为 AI 工具（spec + 实现 + 测试 + prompt 同步），然后 L3/L4 与 UI 重做，每一步都必须先写不变量测试。
+  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、`Clip.speed` 精确分数、`Clip.animation` 变换关键帧与缓动、`Clip.audio` 增益/淡化/音量关键帧、编辑时关键帧窗口化与变速重映射、`Clip.color` 调色、`Clip.lut` `.cube` 引用、`Clip.chromaKey` Cb/Cr 色键、`Clip.masks` 归一化多边形遮罩、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，235 个测试、行覆盖 96.0%）、`packages/EditTools`（23 个工具的 typed invocation、覆盖 M4–M6 渲染字段的 `set_clip_*`、`nle-tools` 验证 CLI、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，27 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、速度/动画/音频字段、`CMTime` 转换、AVFoundation 多轨 composition 与 `scaleTimeRange`、自写 Metal `AVVideoCompositing`（逐帧关键帧、变换/透明度/混合模式/叠化/擦除/滑动）、`AVAudioMix` 增益/淡化/自动化、`.spectral` 变速音频、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI（支持 `--project` 重放）、自写 `.cube` `LUTLoader`、CPU 遮罩栅格化 `MaskRasterizer`、色键/遮罩着色器、headless `ScopeAnalyzer`（亮度波形 + Cb/Cr 矢量图），78 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，33 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0012、`tools/` 仓库内工具链。
+  - 未做：文字、二级调色/镜头匹配、色轮与曲线 UI、示波器绘制、bezier/关键帧遮罩、倒放/冻结/速度曲线、素材重链 UI、MCP/HTTP transport、agent 接线与页面重做、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎（含 M4–M6 `set_clip_*` 工具）、M4.0 导出与工程保存、M4.1 Metal 合成器/转场、M5 关键帧/变速/音频参数、M6 调色/LUT/色键/遮罩已完成；下一步是 L3/L4 接线（IPC 选型待人类拍板）与 UI 重做，每一步都必须先写不变量测试。
 - v0 范围（暂定）：单序列、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、13 个编辑 tool；文字、二级调色、CLIP/SAM、任意 effect DAG 后置。
 - 未决事项（先问，不要自行发明）：L3/L4 IPC 选型（HTTP vs Unix socket）、Python sidecar 分发/签名/沙盒、是否引入 FFmpeg。
 - 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。
@@ -89,6 +89,10 @@ swift test --package-path packages/TimelineCore --filter RationalTimeTests
 
 # AI 工具层（headless 编辑引擎）
 swift test --package-path packages/EditTools
+
+# 工具层 CLI：把一次 call/plan 应用到 L1 工程 JSON，并写出新工程
+swift run --package-path packages/EditTools nle-tools \
+  --project <project.json> --plan <plan.json> --output <updated.json>
 
 # L2 合成与播放测试
 swift test --package-path packages/RenderPipeline
