@@ -24,17 +24,10 @@ extension Project {
             var tracks = sequence.tracks
             let track = tracks[location.trackIndex]
             var clips = track.clips
-            let clip = clips[location.clipIndex]
-
-            clips[location.clipIndex] = try Clip(
-                id: clip.id,
-                assetID: clip.assetID,
+            clips[location.clipIndex] = try trimmed(
+                clips[location.clipIndex],
                 sourceRange: sourceRange,
-                destRange: destRange,
-                audioMode: clip.audioMode,
-                transform: clip.transform,
-                blendMode: clip.blendMode,
-                transitionOut: clip.transitionOut
+                destRange: destRange
             )
             tracks[location.trackIndex] = try track.replacingClips(clips)
             sequences[location.sequenceIndex] = try Sequence(
@@ -51,8 +44,39 @@ extension Project {
                 sequences: sequences
             )
         } catch {
-            throw .invalidClip(error)
+            throw mapEditError(error)
         }
+    }
+
+    /// Keyframes and fades follow the media, not the clip boundary: trimming
+    /// the head shifts them with the new source start.
+    private func trimmed(
+        _ clip: Clip,
+        sourceRange: TimeRange,
+        destRange: TimeRange
+    ) throws -> Clip {
+        let sourceOffset = try sourceRange.start - clip.sourceRange.start
+        let localStart = try clip.speed.destinationDuration(forSource: sourceOffset)
+        let window = try TimeRange(
+            start: localStart,
+            end: localStart + destRange.duration
+        )
+        return try Clip(
+            id: clip.id,
+            assetID: clip.assetID,
+            sourceRange: sourceRange,
+            destRange: destRange,
+            audioMode: clip.audioMode,
+            speed: clip.speed,
+            transform: clip.transform,
+            blendMode: clip.blendMode,
+            transitionOut: clip.transitionOut,
+            animation: try clip.animation?.windowed(window),
+            audio: try clip.audio.windowed(
+                window,
+                oldDuration: clip.destRange.duration
+            )
+        )
     }
 
     /// Global clip IDs make the lookup independent of sequence and track.

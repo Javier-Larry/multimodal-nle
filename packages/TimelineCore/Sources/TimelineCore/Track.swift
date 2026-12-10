@@ -47,9 +47,11 @@ public struct Track: Hashable, Sendable, Codable {
             guard next.destRange.start == clip.destRange.end else {
                 throw .invalidTransition
             }
+            // Transition duration is timeline time, so speed-scaled clips must
+            // compare against destination durations, not source media lengths.
             guard
-                transition.duration <= clip.sourceRange.duration,
-                transition.duration <= next.sourceRange.duration
+                transition.duration <= clip.destRange.duration,
+                transition.duration <= next.destRange.duration
             else {
                 throw .invalidTransition
             }

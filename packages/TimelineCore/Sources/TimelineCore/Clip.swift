@@ -11,17 +11,20 @@ public enum ClipAudioMode: String, Hashable, Sendable, Codable {
 
 /// A placed piece of an asset.
 ///
-/// The destination duration must equal the source duration in v0. Speed and
-/// reverse effects are out of scope, so the two ranges stay in lockstep.
+/// Source and destination durations stay in a fixed ratio: the clip plays
+/// `sourceRange` at `speed`. At normal speed the two durations are equal.
 public struct Clip: Hashable, Sendable, Codable {
     public let id: ClipID
     public let assetID: AssetID
     public let sourceRange: TimeRange
     public let destRange: TimeRange
     public let audioMode: ClipAudioMode
+    public let speed: ClipSpeed
     public let transform: ClipTransform
     public let blendMode: ClipBlendMode
     public let transitionOut: Transition?
+    public let animation: ClipAnimation?
+    public let audio: ClipAudioSettings
 
     public init(
         id: ClipID = ClipID(),
@@ -29,18 +32,28 @@ public struct Clip: Hashable, Sendable, Codable {
         sourceRange: TimeRange,
         destRange: TimeRange,
         audioMode: ClipAudioMode = .embedded,
+        speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
-        transitionOut: Transition? = nil
+        transitionOut: Transition? = nil,
+        animation: ClipAnimation? = nil,
+        audio: ClipAudioSettings = .unity
     ) throws(TimelineModelError) {
         guard sourceRange.duration > .zero else {
             throw .emptySourceRange
         }
-        guard sourceRange.duration == destRange.duration else {
+        let expectedDuration = try speed.destinationDuration(forSource: sourceRange.duration)
+        guard destRange.duration == expectedDuration else {
             throw .clipDurationMismatch
         }
         guard transform.isValid else {
             throw .invalidTransform
+        }
+        guard animation?.isValid(for: destRange.duration) ?? true else {
+            throw .invalidAnimation
+        }
+        guard audio.isValid(for: destRange.duration) else {
+            throw .invalidAudio
         }
 
         self.id = id
@@ -48,9 +61,20 @@ public struct Clip: Hashable, Sendable, Codable {
         self.sourceRange = sourceRange
         self.destRange = destRange
         self.audioMode = audioMode
+        self.speed = speed
         self.transform = transform
         self.blendMode = blendMode
         self.transitionOut = transitionOut
+        self.animation = animation
+        self.audio = audio
+    }
+
+    /// Evaluates the keyframed transform at a clip-local destination time.
+    public func transform(atLocalTime time: RationalTime) -> ClipTransform {
+        guard let animation else {
+            return transform
+        }
+        return animation.transform(base: transform, at: time)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -59,9 +83,12 @@ public struct Clip: Hashable, Sendable, Codable {
         case sourceRange
         case destRange
         case audioMode
+        case speed
         case transform
         case blendMode
         case transitionOut
+        case animation
+        case audio
     }
 
     public init(from decoder: Decoder) throws {
@@ -70,21 +97,26 @@ public struct Clip: Hashable, Sendable, Codable {
         let assetID = try container.decode(AssetID.self, forKey: .assetID)
         let sourceRange = try container.decode(TimeRange.self, forKey: .sourceRange)
         let destRange = try container.decode(TimeRange.self, forKey: .destRange)
-        let audioMode = try container.decodeIfPresent(
-            ClipAudioMode.self,
-            forKey: .audioMode
-        ) ?? .embedded
-        let transform = try container.decodeIfPresent(
-            ClipTransform.self,
-            forKey: .transform
-        ) ?? .identity
-        let blendMode = try container.decodeIfPresent(
-            ClipBlendMode.self,
-            forKey: .blendMode
-        ) ?? .normal
+        let audioMode = try container.decode(
+            ClipAudioMode.self, forKey: .audioMode, default: .embedded
+        )
+        let speed = try container.decode(
+            ClipSpeed.self, forKey: .speed, default: .normal
+        )
+        let transform = try container.decode(
+            ClipTransform.self, forKey: .transform, default: .identity
+        )
+        let blendMode = try container.decode(
+            ClipBlendMode.self, forKey: .blendMode, default: .normal
+        )
         let transitionOut = try container.decodeIfPresent(
-            Transition.self,
-            forKey: .transitionOut
+            Transition.self, forKey: .transitionOut
+        )
+        let animation = try container.decodeIfPresent(
+            ClipAnimation.self, forKey: .animation
+        )
+        let audio = try container.decode(
+            ClipAudioSettings.self, forKey: .audio, default: .unity
         )
 
         do {
@@ -94,9 +126,12 @@ public struct Clip: Hashable, Sendable, Codable {
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
+                speed: speed,
                 transform: transform,
                 blendMode: blendMode,
-                transitionOut: transitionOut
+                transitionOut: transitionOut,
+                animation: animation,
+                audio: audio
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -107,7 +142,7 @@ public struct Clip: Hashable, Sendable, Codable {
         }
     }
 
-    /// The default is omitted so v2 projects stay compact and v1-shaped clips
+    /// Defaults are omitted so v2 projects stay compact and v1-shaped clips
     /// keep decoding without a migration.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -118,6 +153,9 @@ public struct Clip: Hashable, Sendable, Codable {
         if audioMode != .embedded {
             try container.encode(audioMode, forKey: .audioMode)
         }
+        if !speed.isNormal {
+            try container.encode(speed, forKey: .speed)
+        }
         if !transform.isIdentity {
             try container.encode(transform, forKey: .transform)
         }
@@ -125,5 +163,21 @@ public struct Clip: Hashable, Sendable, Codable {
             try container.encode(blendMode, forKey: .blendMode)
         }
         try container.encodeIfPresent(transitionOut, forKey: .transitionOut)
+        try container.encodeIfPresent(animation, forKey: .animation)
+        if !audio.isUnity {
+            try container.encode(audio, forKey: .audio)
+        }
+    }
+}
+
+private extension KeyedDecodingContainer {
+    /// Treats a missing additive field as its documented default so older
+    /// documents keep decoding without a migration.
+    func decode<T: Decodable>(
+        _ type: T.Type,
+        forKey key: Key,
+        default fallback: T
+    ) throws -> T {
+        try decodeIfPresent(type, forKey: key) ?? fallback
     }
 }

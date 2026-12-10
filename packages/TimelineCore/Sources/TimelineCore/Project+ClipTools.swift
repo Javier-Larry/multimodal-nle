@@ -89,9 +89,12 @@ extension Project {
                 sourceRange: TimeRange(start: start, end: end),
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
+                speed: clip.speed,
                 transform: clip.transform,
                 blendMode: clip.blendMode,
-                transitionOut: clip.transitionOut
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio
             )
             var clips = trackClips(at: location)
             clips[location.clipIndex] = slipped
@@ -157,7 +160,7 @@ extension Project {
 }
 
 extension Project {
-    private func ensureUnlocked(
+    func ensureUnlocked(
         at location: ClipLocation
     ) throws(TimelineEditError) {
         let track = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -166,19 +169,19 @@ extension Project {
         }
     }
 
-    private func clip(at location: ClipLocation) -> Clip {
+    func clip(at location: ClipLocation) -> Clip {
         sequences[location.sequenceIndex]
             .tracks[location.trackIndex]
             .clips[location.clipIndex]
     }
 
-    private func trackClips(at location: ClipLocation) -> [Clip] {
+    func trackClips(at location: ClipLocation) -> [Clip] {
         sequences[location.sequenceIndex]
             .tracks[location.trackIndex]
             .clips
     }
 
-    private func replacingClips(
+    func replacingClips(
         _ clips: [Clip],
         at location: ClipLocation
     ) throws(TimelineEditError) -> Project {

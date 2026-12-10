@@ -13,8 +13,11 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID(),
         audioMode: ClipAudioMode = .embedded,
+        speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
-        blendMode: ClipBlendMode = .normal
+        blendMode: ClipBlendMode = .normal,
+        animation: ClipAnimation? = nil,
+        audio: ClipAudioSettings = .unity
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -24,47 +27,26 @@ extension Project {
 
         do {
             let track = targetTrack
-            let duration = sourceRange.duration
+            let duration = try speed.destinationDuration(forSource: sourceRange.duration)
             let newClip = try Clip(
                 id: id,
                 assetID: assetID,
                 sourceRange: sourceRange,
                 destRange: TimeRange(start: destination, end: destination + duration),
                 audioMode: audioMode,
+                speed: speed,
                 transform: transform,
-                blendMode: blendMode
+                blendMode: blendMode,
+                animation: animation,
+                audio: audio
             )
 
-            var clips: [Clip] = []
-            clips.reserveCapacity(track.clips.count + 2)
-            var inserted = false
-
-            for clip in track.clips {
-                if clip.destRange.end <= destination {
-                    clips.append(clip)
-                } else if destination <= clip.destRange.start {
-                    if !inserted {
-                        clips.append(newClip)
-                        inserted = true
-                    }
-                    clips.append(try shifted(clip, by: duration))
-                } else {
-                    clips.append(try leftRemainder(of: clip, endingAt: destination))
-                    clips.append(newClip)
-                    inserted = true
-                    let right = try rightRemainder(
-                        of: clip,
-                        startingAt: destination,
-                        id: ClipID()
-                    )
-                    clips.append(try shifted(right, by: duration))
-                }
-            }
-
-            if !inserted {
-                clips.append(newClip)
-            }
-
+            let clips = try inserted(
+                newClip,
+                into: track.clips,
+                at: destination,
+                shift: duration
+            )
             let newTrack = try track.replacingClips(clips)
             return try replacingTrack(at: location, with: newTrack)
         } catch {
@@ -85,8 +67,11 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID(),
         audioMode: ClipAudioMode = .embedded,
+        speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
-        blendMode: ClipBlendMode = .normal
+        blendMode: ClipBlendMode = .normal,
+        animation: ClipAnimation? = nil,
+        audio: ClipAudioSettings = .unity
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -102,41 +87,18 @@ extension Project {
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
+                speed: speed,
                 transform: transform,
-                blendMode: blendMode
+                blendMode: blendMode,
+                animation: animation,
+                audio: audio
             )
 
-            var clips: [Clip] = []
-            clips.reserveCapacity(track.clips.count + 1)
-
-            for clip in track.clips {
-                let isBefore = clip.destRange.end <= destRange.start
-                let isAfter = destRange.end <= clip.destRange.start
-                if isBefore || isAfter {
-                    clips.append(clip)
-                    continue
-                }
-
-                let hasLeft = clip.destRange.start < destRange.start
-                let hasRight = destRange.end < clip.destRange.end
-                if hasLeft {
-                    clips.append(try leftRemainder(of: clip, endingAt: destRange.start))
-                }
-                if hasRight {
-                    clips.append(
-                        try rightRemainder(
-                            of: clip,
-                            startingAt: destRange.end,
-                            id: hasLeft ? ClipID() : clip.id
-                        )
-                    )
-                }
-            }
-
-            let insertionIndex = clips.firstIndex { $0.destRange.start >= destRange.start }
-                ?? clips.endIndex
-            clips.insert(newClip, at: insertionIndex)
-
+            let clips = try overwritten(
+                track.clips,
+                by: newClip,
+                in: destRange
+            )
             let newTrack = try track.replacingClips(clips)
             return try replacingTrack(at: location, with: newTrack)
         } catch {
@@ -198,6 +160,81 @@ extension Project {
             throw mapEditError(error)
         }
     }
+}
+
+/// Builds the clip list for a standard insert: split the clip under the
+/// destination, then shift everything at or after it.
+private func inserted(
+    _ newClip: Clip,
+    into clips: [Clip],
+    at destination: RationalTime,
+    shift duration: RationalTime
+) throws -> [Clip] {
+    var result: [Clip] = []
+    result.reserveCapacity(clips.count + 2)
+    var didInsert = false
+    for clip in clips {
+        if clip.destRange.end <= destination {
+            result.append(clip)
+        } else if destination <= clip.destRange.start {
+            if !didInsert {
+                result.append(newClip)
+                didInsert = true
+            }
+            result.append(try shifted(clip, by: duration))
+        } else {
+            result.append(try leftRemainder(of: clip, endingAt: destination))
+            result.append(newClip)
+            didInsert = true
+            let right = try rightRemainder(
+                of: clip,
+                startingAt: destination,
+                id: ClipID()
+            )
+            result.append(try shifted(right, by: duration))
+        }
+    }
+    if !didInsert {
+        result.append(newClip)
+    }
+    return result
+}
+
+/// Builds the clip list for an overwrite: trim or split whatever overlaps the
+/// destination range, then insert the new clip in order.
+private func overwritten(
+    _ clips: [Clip],
+    by newClip: Clip,
+    in destRange: TimeRange
+) throws -> [Clip] {
+    var result: [Clip] = []
+    result.reserveCapacity(clips.count + 1)
+    for clip in clips {
+        let isBefore = clip.destRange.end <= destRange.start
+        let isAfter = destRange.end <= clip.destRange.start
+        if isBefore || isAfter {
+            result.append(clip)
+            continue
+        }
+        let hasLeft = clip.destRange.start < destRange.start
+        let hasRight = destRange.end < clip.destRange.end
+        if hasLeft {
+            result.append(try leftRemainder(of: clip, endingAt: destRange.start))
+        }
+        if hasRight {
+            result.append(
+                try rightRemainder(
+                    of: clip,
+                    startingAt: destRange.end,
+                    id: hasLeft ? ClipID() : clip.id
+                )
+            )
+        }
+    }
+    let insertionIndex = result.firstIndex { $0.destRange.start >= destRange.start }
+        ?? result.endIndex
+    result.insert(newClip, at: insertionIndex)
+    return result
 }
 
 private struct TrackLocation {
@@ -264,23 +301,31 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
             end: clip.destRange.end + delta
         ),
         audioMode: clip.audioMode,
+        speed: clip.speed,
         transform: clip.transform,
         blendMode: clip.blendMode,
-        transitionOut: clip.transitionOut
+        transitionOut: clip.transitionOut,
+        animation: clip.animation,
+        audio: clip.audio
     )
 }
 
 func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
     let offset = try end - clip.destRange.start
-    let sourceEnd = try clip.sourceRange.start + offset
+    let sourceEnd = try clip.sourceRange.start
+        + clip.speed.sourceDuration(forDestination: offset)
+    let window = try TimeRange(start: .zero, end: offset)
     return try Clip(
         id: clip.id,
         assetID: clip.assetID,
         sourceRange: TimeRange(start: clip.sourceRange.start, end: sourceEnd),
         destRange: TimeRange(start: clip.destRange.start, end: end),
         audioMode: clip.audioMode,
+        speed: clip.speed,
         transform: clip.transform,
-        blendMode: clip.blendMode
+        blendMode: clip.blendMode,
+        animation: try clip.animation?.windowed(window),
+        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration)
     )
 }
 
@@ -290,15 +335,20 @@ func rightRemainder(
     id: ClipID
 ) throws -> Clip {
     let offset = try start - clip.destRange.start
-    let sourceStart = try clip.sourceRange.start + offset
+    let sourceStart = try clip.sourceRange.start
+        + clip.speed.sourceDuration(forDestination: offset)
+    let window = try TimeRange(start: offset, end: clip.destRange.duration)
     return try Clip(
         id: id,
         assetID: clip.assetID,
         sourceRange: TimeRange(start: sourceStart, end: clip.sourceRange.end),
         destRange: TimeRange(start: start, end: clip.destRange.end),
         audioMode: clip.audioMode,
+        speed: clip.speed,
         transform: clip.transform,
         blendMode: clip.blendMode,
-        transitionOut: clip.transitionOut
+        transitionOut: clip.transitionOut,
+        animation: try clip.animation?.windowed(window),
+        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration)
     )
 }

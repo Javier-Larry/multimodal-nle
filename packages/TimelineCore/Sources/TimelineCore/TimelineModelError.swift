@@ -11,4 +11,7 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case duplicateMarkerID(MarkerID)
     case invalidTransform
     case invalidTransition
+    case invalidSpeed
+    case invalidAnimation
+    case invalidAudio
 }
