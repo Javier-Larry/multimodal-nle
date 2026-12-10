@@ -113,7 +113,10 @@ Python sidecars or agent tools.
   own uniforms and coverage texture.
 - `ScopeAnalyzer` is headless: it produces a per-column luma waveform and a
   Cb/Cr vectorscope from a BGRA `CVPixelBuffer`, plus min/max/mean luma and a
-  clipping helper. Drawing scopes waits for the UI pass.
+  clipping helper.
+- `FrameSampler` renders one BGRA frame at a requested time through the same
+  composition and Metal compositor. The color page feeds that frame to
+  `ScopeAnalyzer`, so scopes show graded/keyed pixels rather than raw source.
 
 Known limits:
 
@@ -127,6 +130,8 @@ Known limits:
 - Masks are single straight-line polygons; bezier handles, animated paths, and
   boolean mask modes are future additive work. Secondary grading (qualifiers,
   shaped windows) and text are not in this renderer yet.
+- `FrameSampler` is for stills/scopes; it builds a composition per call and is
+  not a playback path.
 - Chroma key has no garbage matte or edge-shrink control; use a mask for that.
 
 ## Export

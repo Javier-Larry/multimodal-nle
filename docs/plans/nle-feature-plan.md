@@ -402,6 +402,20 @@ prompt 与 schema 不漂移。`nle-tools` CLI 可把 call/plan 应用到工程 J
 **演示**：用工具 plan 改 `m6-demo` 工程（色键 tolerance、背景 exposure/scale、清除 LUT），
 导出 `tools/.cache/m6-tools-demo.mp4`；背景像素从 `(21,22,169)` 变为 `(7,97,253)`，
 前景白卡/红卡不变。EditTools 27 个测试。
+
+### UI 重做（Resolve 式三页编辑器）— ✅ 已完成（2026-12-10）
+参考 DaVinci Resolve 的空间语法，不做假功能：
+- 底部页面切换：剪辑 / 调色 / 交付；工程浏览器管理最近 `.mnle`。
+- 剪辑页：媒体池缩略图、播放器时间码传输条、五分区检查器、时间轴 v2
+  （轨道头 M/L/H、真实缩略图/音频峰值、缩放/滚动、吸附、效果角标）。
+- 调色页：片段条、色温/色调色轮、真实效果链、`FrameSampler` + `ScopeAnalyzer`
+  驱动的波形/矢量图。
+- 交付页：平台预设、进度/取消、导出历史。
+- AI 面板壳：明确标注 L4 未连接，发送禁用，不做假对话。
+**出口**：AppUI 46 测试、RenderPipeline 79（含 FrameSampler）、SwiftLint 0；
+xcodebuild app test 通过；ADR 0013（UI 架构）、ADR 0014（Unix socket + 仓库内 sidecar）。
+**未做**：标题/特效库、Fusion/Fairlight/多机位、节点图、lift/gamma/gain、持久渲染队列、
+真实音频表、L4 接线。
 **未做**：MCP/HTTP transport、agent 的 LLM 工具循环接线、UI 检查器。
 
 ### M7 嵌套（代理已取消）

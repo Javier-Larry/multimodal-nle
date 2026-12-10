@@ -8,7 +8,10 @@ plays a preview of the layered timeline, and supports undo/redo; L2 uses a
 custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
 shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
-exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The AI tool engine exists as a headless
+exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The app now uses
+a Resolve-style three-page shell: 剪辑 / 调色 / 交付, with a media pool, track
+headers, real clip thumbnails and audio peaks, a grading page with live scopes,
+and an export page. The AI tool engine exists as a headless
 library; transport, agent wiring, and the new UI are deliberately later.
 
 ## Quick start
@@ -75,7 +78,7 @@ swiftlint --strict
   validated JSON and v1→v2 migration, trim/insert/overwrite/ripple, razor
   split, slide, slip, marker, and track edits, constant rational speed, transform
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, and normalized polygon masks; 235 tests and
+  references, Cb/Cr chroma keys, and normalized polygon masks; 236 tests and
   96.0% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 23 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
@@ -90,17 +93,19 @@ swiftlint --strict
   blend modes, cross-dissolve/wipe/slide transitions, per-frame keyframe
   evaluation, speed scaling, audio gain/fades/volume automation, a single
   grade/LUT/key/mask shader path, a CPU mask rasterizer, a headless luma
-  waveform and Cb/Cr vectorscope analyzer, a `PlaybackController` that shares
-  the export renderer, H.264/HEVC/ProRes export with platform presets and
-  progress/cancel, `.mnle` project documents with security-scoped bookmarks, and
-  a headless `nle-export` command that can wrap a file or replay a saved
-  project; 78 tests.
-- `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
-  an NSView drawing a ruler, any number of resizable tracks, clips, markers, and
-  a draggable edit line; buttons run insert, overwrite, ripple delete, and trim,
-  while the razor tool splits clips and Option-drag slides (Option+Shift slips)
-  them. Add/remove tracks and mute/hide/lock are included, plus undo/redo, video
-  import, and drag-to-seek; 33 tests.
+  waveform and Cb/Cr vectorscope analyzer, a `FrameSampler` for stills/scopes,
+  a `PlaybackController` that shares the export renderer, H.264/HEVC/ProRes
+  export with platform presets and progress/cancel, `.mnle` project documents
+  with security-scoped bookmarks, and a headless `nle-export` command that can
+  wrap a file or replay a saved project; 79 tests.
+- `packages/AppUI`: Resolve-style three-page editor. Bottom page switcher
+  (剪辑 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
+  thumbnails and double-click append, viewer with timecode transport, five-tab
+  inspector, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
+  real video thumbnails and audio peaks, zoom/scroll, snapping, clip badges, and
+  the existing edit tools. The color page has a temperature/tint wheel, effect
+  chain, and real waveform/vectorscope scopes; the deliver page has platform
+  presets, progress/cancel, and in-memory export history; 46 tests.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -130,8 +135,9 @@ contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
 
 ## Not implemented yet
 
-- Text, secondary grading, animated/bezier masks, and scope drawing UI.
-- Speed ramps, reverse, and freeze frames.
+- Nested sequences (M7), text/titles, secondary grading, lift/gamma/gain wheels,
+  animated/bezier masks, speed ramps, reverse, and freeze.
+- Persistent render queue, real audio meters, and media relinking UI.
 - Transition audio crossfades and rotated transition sources.
 - Media relinking UI and autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine, and the LLM tool loop wiring.

@@ -1,0 +1,90 @@
+# App UI — spec
+
+Status: Resolve-style shell implemented. SwiftUI chrome, AppKit timeline, three
+pages, media pool, inspector, color scopes, deliver page, project browser.
+
+The UI is a client of the L1/L2 APIs. It never mutates project state directly:
+every control calls a `TimelineDemoModel` method, which applies an L1 operation
+with snapshot undo and rebuilds the preview.
+
+## Pages
+
+| Page | Layout | Purpose |
+|---|---|---|
+| 剪辑 | media pool / viewer + timeline / inspector | assemble and trim |
+| 调色 | clip strip / viewer + primaries / effect chain + scopes | grade and key |
+| 交付 | render settings / summary / export history | render H.264/HEVC/ProRes |
+
+A bottom page switcher selects the page. Fusion, Fairlight, multicam, title and
+effects libraries, and node graphs are intentionally absent.
+
+## Project browser
+
+- Shown on launch; lists recent `.mnle` files plus new/open actions.
+- Opening resolves assets through `ProjectDocumentStore`. Missing assets are
+  reported in the status bar and do not block the timeline.
+- Recent paths are stored in `UserDefaults`, capped at 8.
+
+## Media pool
+
+- Grid of 160×90-ish cards: async first-frame thumbnail, filename, duration.
+- Double-click appends the asset to the selected video track; the first append
+  replaces the synthetic sample timeline.
+- Import accepts movie types and uses a security-scoped URL from the panel.
+
+## Viewer and transport
+
+- 16:9 AVPlayer surface, message overlay for unavailable preview.
+- Transport: jump to start, −1s, play/pause (space), +1s, scrub, timecode
+  `HH:MM:SS:FF` at the project frame rate.
+- No fake audio meters; real metering needs an `AVAudioEngine` tap later.
+
+## Timeline
+
+- Custom `NSView`; `CanvasLayout` owns pixels-per-second, scroll offset, frame
+  duration, row geometry, and header-button geometry.
+- Track header (178 px): V1/A1 badge, name, clip count, mute/lock/hide buttons.
+- Video clips draw a thumbnail strip; audio clips draw peaks extracted at
+  50 samples/second. Missing data draws a gradient or center line, never a fake
+  waveform.
+- Clip badges: speed, grade, LUT, key, mask, animation, transition.
+- Zoom: slider (4…120 px/s) plus pinch; horizontal scroll from the trackpad.
+- Snapping: clip edges, playhead, zero, then frame grid; can be toggled off.
+- Existing tools remain: insert/overwrite/ripple/trim, razor, slide/slip,
+  markers, track add/remove.
+
+## Inspector
+
+- Tabs: 基本 / 调色 / 抠像 / 动画 / 音频.
+- Sliders use a local draft and commit on release: one gesture, one undo entry.
+- Numeric fields and reset actions use the same L1 setters as the agent tools.
+
+## Color page
+
+- Clip strip selects the grading target.
+- Primaries: temperature/tint wheel plus exposure/contrast/saturation/temperature/
+  tint sliders and LUT controls.
+- Effect chain cards show the real grade → LUT → key → mask order.
+- Scopes: `FrameSampler` renders the current composition at the playhead;
+  `ScopeAnalyzer` produces luma waveform and Cb/Cr vectorscope bins. Drawing is
+  real data; a missing asset shows a hint instead of a blank fake scope.
+
+## Deliver page
+
+- Preset picker (抖音 / 小红书 / YouTube / B站 / 视频号 / ProRes), output path.
+- Export goes through `SequenceExporter`; progress and cancel update the current
+  job.
+- Export history is in-memory (last 10 jobs). A persistent render queue is later.
+
+## Assistant panel
+
+- Toggled from the toolbar; replaces the inspector on the edit page.
+- States plainly that L4 is not connected and keeps send disabled. The transport
+  decision is recorded in ADR 0014 (Unix domain socket).
+
+## Non-goals
+
+- Titles, transitions library, effects browser, Fusion, Fairlight, multicam.
+- Node graph until an effect DAG exists.
+- Lift/gamma/gain wheels until L1 grows a zoned grade model.
+- Persistent render queue and real audio meters.
