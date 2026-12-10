@@ -6,11 +6,17 @@ struct CompositionBuild {
     let composition: AVMutableComposition
     let videoTracks: [VideoTrackBuild]
     let transitions: [TransitionBuild]
+    let audioTracks: [AudioTrackBuild]
 }
 
 struct VideoTrackBuild {
     let trackID: CMPersistentTrackID
     let segments: [VideoSegmentBuild]
+}
+
+struct AudioTrackBuild {
+    let trackID: CMPersistentTrackID
+    let segments: [CompositionSegment]
 }
 
 struct VideoSegmentBuild {
@@ -56,9 +62,11 @@ final class AVCompositionBuilder {
             )
         }
 
-        let audioTracks = build.composition.tracks(withMediaType: .audio)
-        if audioTracks.count > 1 {
-            item.audioMix = Self.unityAudioMix(tracks: audioTracks)
+        if let audioMix = Self.makeAudioMix(build: build) {
+            item.audioMix = audioMix
+        }
+        if plan.allAudioTracks.joined().contains(where: { !$0.speed.isNormal }) {
+            item.audioTimePitchAlgorithm = .spectral
         }
         return item
     }
@@ -87,14 +95,18 @@ final class AVCompositionBuilder {
                 assets: assets
             )
         }
+        var audioTracks: [AudioTrackBuild] = []
         for segments in plan.allAudioTracks where !segments.isEmpty {
-            await insertAudio(segments, into: composition, assets: assets)
+            if let build = await insertAudio(segments, into: composition, assets: assets) {
+                audioTracks.append(build)
+            }
         }
 
         return CompositionBuild(
             composition: composition,
             videoTracks: videoTracks,
-            transitions: transitions
+            transitions: transitions,
+            audioTracks: audioTracks
         )
     }
 
@@ -123,13 +135,20 @@ final class AVCompositionBuilder {
                 throw RenderPipelineError.noVideoTrack(segment.assetID)
             }
 
+            let start = MediaTime.cmTime(segment.destRange.start)
             try withExtendedLifetime(source.asset) {
                 try videoTrack.insertTimeRange(
                     MediaTime.cmTimeRange(segment.sourceRange),
                     of: videoSource,
-                    at: MediaTime.cmTime(segment.destRange.start)
+                    at: start
                 )
             }
+            scale(
+                track: videoTrack,
+                at: segment.destRange.start,
+                from: segment.sourceRange.duration,
+                to: segment.destRange.duration
+            )
             let preferredTransform = try await videoSource.load(.preferredTransform)
             builtSegments.append(
                 VideoSegmentBuild(
@@ -153,8 +172,9 @@ final class AVCompositionBuilder {
         _ segments: [CompositionSegment],
         into composition: AVMutableComposition,
         assets: [AssetID: URL]
-    ) async {
+    ) async -> AudioTrackBuild? {
         var audioTrack: AVMutableCompositionTrack?
+        var inserted: [CompositionSegment] = []
 
         for segment in segments {
             guard
@@ -169,29 +189,56 @@ final class AVCompositionBuilder {
                     preferredTrackID: kCMPersistentTrackID_Invalid
                 )
             }
-            guard let audioTrack else { return }
+            guard let audioTrack else { return nil }
+            let start = MediaTime.cmTime(segment.destRange.start)
+            let insertedRange = MediaTime.cmTimeRange(segment.sourceRange)
+            var didInsert = false
             withExtendedLifetime(source.asset) {
-                try? audioTrack.insertTimeRange(
-                    MediaTime.cmTimeRange(segment.sourceRange),
-                    of: audioSource,
-                    at: MediaTime.cmTime(segment.destRange.start)
-                )
+                do {
+                    try audioTrack.insertTimeRange(
+                        insertedRange,
+                        of: audioSource,
+                        at: start
+                    )
+                    didInsert = true
+                } catch {
+                    didInsert = false
+                }
             }
+            guard didInsert else {
+                continue
+            }
+            scale(
+                track: audioTrack,
+                at: segment.destRange.start,
+                from: segment.sourceRange.duration,
+                to: segment.destRange.duration
+            )
+            inserted.append(segment)
         }
+
+        guard let audioTrack, !inserted.isEmpty else {
+            return nil
+        }
+        return AudioTrackBuild(trackID: audioTrack.trackID, segments: inserted)
     }
 
-    /// AVPlayer otherwise tends to pick one audio track; an explicit mix keeps
-    /// music, voice-over, and embedded video audio together.
-    static func unityAudioMix(
-        tracks: [AVAssetTrack]
-    ) -> AVAudioMix {
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = tracks.map { track in
-            let parameters = AVMutableAudioMixInputParameters(track: track)
-            parameters.setVolume(1, at: .zero)
-            return parameters
+    private func scale(
+        track: AVMutableCompositionTrack,
+        at start: RationalTime,
+        from sourceDuration: RationalTime,
+        to destinationDuration: RationalTime
+    ) {
+        guard sourceDuration != destinationDuration else {
+            return
         }
-        return mix
+        track.scaleTimeRange(
+            CMTimeRange(
+                start: MediaTime.cmTime(start),
+                duration: MediaTime.cmTime(sourceDuration)
+            ),
+            toDuration: MediaTime.cmTime(destinationDuration)
+        )
     }
 
     func loadSources(

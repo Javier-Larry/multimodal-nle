@@ -68,15 +68,21 @@ extension AVCompositionBuilder {
         let assetDuration = try await source.asset.load(.duration)
         guard
             let duration = MediaTime.rationalTime(assetDuration),
-            let handle = try? duration - current.segment.sourceRange.end,
+            let sourceHandle = try? duration - current.segment.sourceRange.end,
+            sourceHandle > .zero,
+            let handle = try? current.segment.speed.destinationDuration(
+                forSource: sourceHandle
+            ),
             handle > .zero
         else {
             return nil
         }
+        // The transition lives on the timeline, so its bounds are destination
+        // time; the source handle is converted through the clip's rate first.
         let resolved = min(
             transition.duration,
             handle,
-            next.segment.sourceRange.duration
+            next.segment.destRange.duration
         )
         return resolved > .zero ? resolved : nil
     }
@@ -94,9 +100,12 @@ extension AVCompositionBuilder {
         guard let videoSource = source.video.first else {
             throw RenderPipelineError.noVideoTrack(current.segment.assetID)
         }
+        let sourceDuration = try current.segment.speed.sourceDuration(
+            forDestination: duration
+        )
         let sourceRange = try TimeRange(
             start: current.segment.sourceRange.end,
-            end: current.segment.sourceRange.end + duration
+            end: current.segment.sourceRange.end + sourceDuration
         )
         guard
             let overlayTrack = composition.addMutableTrack(
@@ -107,11 +116,21 @@ extension AVCompositionBuilder {
             throw RenderPipelineError.compositionTrackUnavailable
         }
         overlayTrack.preferredTransform = .identity
+        let start = MediaTime.cmTime(current.segment.destRange.end)
         try withExtendedLifetime(source.asset) {
             try overlayTrack.insertTimeRange(
                 MediaTime.cmTimeRange(sourceRange),
                 of: videoSource,
-                at: MediaTime.cmTime(current.segment.destRange.end)
+                at: start
+            )
+        }
+        if sourceDuration != duration {
+            overlayTrack.scaleTimeRange(
+                CMTimeRange(
+                    start: start,
+                    duration: MediaTime.cmTime(sourceDuration)
+                ),
+                toDuration: MediaTime.cmTime(duration)
             )
         }
         return overlayTrack.trackID

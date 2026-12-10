@@ -91,9 +91,11 @@ public final class SequenceExporter {
         }
 
         exportSession.videoComposition = videoComposition
-        let audioTracks = build.composition.tracks(withMediaType: .audio)
-        if audioTracks.count > 1 {
-            exportSession.audioMix = AVCompositionBuilder.unityAudioMix(tracks: audioTracks)
+        if let audioMix = AVCompositionBuilder.makeAudioMix(build: build) {
+            exportSession.audioMix = audioMix
+        }
+        if plan.allAudioTracks.joined().contains(where: { !$0.speed.isNormal }) {
+            exportSession.audioTimePitchAlgorithm = .spectral
         }
         exportSession.shouldOptimizeForNetworkUse = settings.codec == .h264
             || settings.codec == .hevc

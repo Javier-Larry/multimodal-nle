@@ -21,6 +21,9 @@ public struct CompositionSegment: Hashable, Sendable {
     public let transform: ClipTransform
     public let blendMode: ClipBlendMode
     public let transitionOut: Transition?
+    public let speed: ClipSpeed
+    public let animation: ClipAnimation?
+    public let audio: ClipAudioSettings
 
     public init(
         assetID: AssetID,
@@ -28,7 +31,10 @@ public struct CompositionSegment: Hashable, Sendable {
         destRange: TimeRange,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
-        transitionOut: Transition? = nil
+        transitionOut: Transition? = nil,
+        speed: ClipSpeed = .normal,
+        animation: ClipAnimation? = nil,
+        audio: ClipAudioSettings = .unity
     ) {
         self.assetID = assetID
         self.sourceRange = sourceRange
@@ -36,6 +42,9 @@ public struct CompositionSegment: Hashable, Sendable {
         self.transform = transform
         self.blendMode = blendMode
         self.transitionOut = transitionOut
+        self.speed = speed
+        self.animation = animation
+        self.audio = audio
     }
 }
 
@@ -166,15 +175,20 @@ public struct CompositionPlan: Hashable, Sendable {
                 else { continue }
 
                 let offset = try start - clip.destRange.start
-                let sourceStart = try clip.sourceRange.start + offset
-                let sourceEnd = try sourceStart + (end - start)
+                let sourceOffset = try clip.speed.sourceDuration(forDestination: offset)
+                let sourceLength = try clip.speed.sourceDuration(
+                    forDestination: end - start
+                )
+                let sourceStart = try clip.sourceRange.start + sourceOffset
+                let sourceEnd = try sourceStart + sourceLength
                 try append(
                     CompositionSegment(
                         assetID: clip.assetID,
                         sourceRange: TimeRange(start: sourceStart, end: sourceEnd),
                         destRange: TimeRange(start: start, end: end),
                         transform: clip.transform,
-                        blendMode: clip.blendMode
+                        blendMode: clip.blendMode,
+                        speed: clip.speed
                     ),
                     to: &segments
                 )
@@ -199,6 +213,9 @@ public struct CompositionPlan: Hashable, Sendable {
             && last.sourceRange.end == segment.sourceRange.start
             && last.transform == segment.transform
             && last.blendMode == segment.blendMode
+            && last.speed == segment.speed
+            && last.animation == segment.animation
+            && last.audio == segment.audio
         guard isContiguous else {
             segments.append(segment)
             return
@@ -211,7 +228,10 @@ public struct CompositionPlan: Hashable, Sendable {
             ),
             destRange: TimeRange(start: last.destRange.start, end: segment.destRange.end),
             transform: last.transform,
-            blendMode: last.blendMode
+            blendMode: last.blendMode,
+            speed: last.speed,
+            animation: last.animation,
+            audio: last.audio
         )
     }
 
@@ -222,7 +242,10 @@ public struct CompositionPlan: Hashable, Sendable {
             destRange: clip.destRange,
             transform: clip.transform,
             blendMode: clip.blendMode,
-            transitionOut: clip.transitionOut
+            transitionOut: clip.transitionOut,
+            speed: clip.speed,
+            animation: clip.animation,
+            audio: clip.audio
         )
     }
 }

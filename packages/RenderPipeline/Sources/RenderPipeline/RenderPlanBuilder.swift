@@ -113,7 +113,9 @@ enum RenderPlanBuilder {
                         trackID: track.trackID,
                         transform: built.segment.transform,
                         blendMode: built.segment.blendMode,
-                        preferredTransform: built.preferredTransform
+                        preferredTransform: built.preferredTransform,
+                        animation: built.segment.animation,
+                        clipStart: MediaTime.cmTime(built.segment.destRange.start)
                     )
                 )
             )

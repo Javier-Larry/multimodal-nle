@@ -9,6 +9,16 @@ struct MetalRenderLayer: Sendable {
     let transform: ClipTransform
     let blendMode: ClipBlendMode
     let preferredTransform: CGAffineTransform
+    let animation: ClipAnimation?
+    let clipStart: CMTime
+
+    func evaluatedTransform(at compositionTime: CMTime) -> ClipTransform {
+        guard let animation else {
+            return transform
+        }
+        let local = MediaTime.rationalTime(compositionTime - clipStart) ?? .zero
+        return animation.transform(base: transform, at: local)
+    }
 }
 
 struct MetalTransitionLayer: Sendable {
@@ -124,12 +134,13 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         guard let buffer = request.sourceFrame(byTrackID: layer.trackID) else {
             return nil
         }
+        let transform = layer.evaluatedTransform(at: request.compositionTime)
         return .video(
             MetalFrameLayer(
                 pixelBuffer: buffer,
-                transform: layer.transform,
+                transform: transform,
                 preferredTransform: layer.preferredTransform,
-                opacity: Float(layer.transform.opacity),
+                opacity: Float(transform.opacity),
                 blendMode: layer.blendMode
             )
         )
@@ -182,10 +193,12 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
         self.timeRange = timeRange
         self.layers = layers
         self.containsTweening = layers.contains { layer in
-            if case .transition = layer {
+            switch layer {
+            case .transition:
                 return true
+            case let .video(video):
+                return video.animation != nil
             }
-            return false
         }
         self.requiredSourceTrackIDs = layers.flatMap { layer -> [NSValue] in
             switch layer {
