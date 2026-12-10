@@ -80,6 +80,14 @@ public struct ExportSettings: Hashable, Sendable {
         self.frameRate = frameRate
         self.outputURL = outputURL
     }
+
+    public var renderSettings: RenderSettings {
+        RenderSettings(
+            validatedWidth: width,
+            height: height,
+            frameRate: frameRate
+        )
+    }
 }
 
 /// Platform-shaped presets. They only fix container, size, and default frame

@@ -31,7 +31,10 @@ extension Project {
                 assetID: clip.assetID,
                 sourceRange: sourceRange,
                 destRange: destRange,
-                audioMode: clip.audioMode
+                audioMode: clip.audioMode,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut
             )
             tracks[location.trackIndex] = try track.replacingClips(clips)
             sequences[location.sequenceIndex] = try Sequence(

@@ -30,7 +30,7 @@ public struct Track: Hashable, Sendable, Codable {
         var seenIDs = Set<ClipID>()
         var previousEnd: RationalTime?
 
-        for clip in clips {
+        for (index, clip) in clips.enumerated() {
             guard seenIDs.insert(clip.id).inserted else {
                 throw .duplicateClipID(clip.id)
             }
@@ -38,6 +38,21 @@ public struct Track: Hashable, Sendable, Codable {
                 throw .overlappingClips
             }
             previousEnd = clip.destRange.end
+
+            guard let transition = clip.transitionOut else { continue }
+            guard kind == .video, index + 1 < clips.count else {
+                throw .invalidTransition
+            }
+            let next = clips[index + 1]
+            guard next.destRange.start == clip.destRange.end else {
+                throw .invalidTransition
+            }
+            guard
+                transition.duration <= clip.sourceRange.duration,
+                transition.duration <= next.sourceRange.duration
+            else {
+                throw .invalidTransition
+            }
         }
 
         self.id = id

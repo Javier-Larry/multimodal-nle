@@ -12,7 +12,9 @@ extension Project {
         in sequenceID: SequenceID,
         track trackID: TrackID,
         id: ClipID = ClipID(),
-        audioMode: ClipAudioMode = .embedded
+        audioMode: ClipAudioMode = .embedded,
+        transform: ClipTransform = .identity,
+        blendMode: ClipBlendMode = .normal
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -28,7 +30,9 @@ extension Project {
                 assetID: assetID,
                 sourceRange: sourceRange,
                 destRange: TimeRange(start: destination, end: destination + duration),
-                audioMode: audioMode
+                audioMode: audioMode,
+                transform: transform,
+                blendMode: blendMode
             )
 
             var clips: [Clip] = []
@@ -80,7 +84,9 @@ extension Project {
         in sequenceID: SequenceID,
         track trackID: TrackID,
         id: ClipID = ClipID(),
-        audioMode: ClipAudioMode = .embedded
+        audioMode: ClipAudioMode = .embedded,
+        transform: ClipTransform = .identity,
+        blendMode: ClipBlendMode = .normal
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -95,7 +101,9 @@ extension Project {
                 assetID: assetID,
                 sourceRange: sourceRange,
                 destRange: destRange,
-                audioMode: audioMode
+                audioMode: audioMode,
+                transform: transform,
+                blendMode: blendMode
             )
 
             var clips: [Clip] = []
@@ -255,7 +263,10 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
             start: clip.destRange.start + delta,
             end: clip.destRange.end + delta
         ),
-        audioMode: clip.audioMode
+        audioMode: clip.audioMode,
+        transform: clip.transform,
+        blendMode: clip.blendMode,
+        transitionOut: clip.transitionOut
     )
 }
 
@@ -267,7 +278,9 @@ func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
         assetID: clip.assetID,
         sourceRange: TimeRange(start: clip.sourceRange.start, end: sourceEnd),
         destRange: TimeRange(start: clip.destRange.start, end: end),
-        audioMode: clip.audioMode
+        audioMode: clip.audioMode,
+        transform: clip.transform,
+        blendMode: clip.blendMode
     )
 }
 
@@ -283,6 +296,9 @@ func rightRemainder(
         assetID: clip.assetID,
         sourceRange: TimeRange(start: sourceStart, end: clip.sourceRange.end),
         destRange: TimeRange(start: start, end: clip.destRange.end),
-        audioMode: clip.audioMode
+        audioMode: clip.audioMode,
+        transform: clip.transform,
+        blendMode: clip.blendMode,
+        transitionOut: clip.transitionOut
     )
 }

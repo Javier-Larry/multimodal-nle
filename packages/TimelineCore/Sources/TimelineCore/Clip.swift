@@ -19,13 +19,19 @@ public struct Clip: Hashable, Sendable, Codable {
     public let sourceRange: TimeRange
     public let destRange: TimeRange
     public let audioMode: ClipAudioMode
+    public let transform: ClipTransform
+    public let blendMode: ClipBlendMode
+    public let transitionOut: Transition?
 
     public init(
         id: ClipID = ClipID(),
         assetID: AssetID,
         sourceRange: TimeRange,
         destRange: TimeRange,
-        audioMode: ClipAudioMode = .embedded
+        audioMode: ClipAudioMode = .embedded,
+        transform: ClipTransform = .identity,
+        blendMode: ClipBlendMode = .normal,
+        transitionOut: Transition? = nil
     ) throws(TimelineModelError) {
         guard sourceRange.duration > .zero else {
             throw .emptySourceRange
@@ -33,12 +39,18 @@ public struct Clip: Hashable, Sendable, Codable {
         guard sourceRange.duration == destRange.duration else {
             throw .clipDurationMismatch
         }
+        guard transform.isValid else {
+            throw .invalidTransform
+        }
 
         self.id = id
         self.assetID = assetID
         self.sourceRange = sourceRange
         self.destRange = destRange
         self.audioMode = audioMode
+        self.transform = transform
+        self.blendMode = blendMode
+        self.transitionOut = transitionOut
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -47,6 +59,9 @@ public struct Clip: Hashable, Sendable, Codable {
         case sourceRange
         case destRange
         case audioMode
+        case transform
+        case blendMode
+        case transitionOut
     }
 
     public init(from decoder: Decoder) throws {
@@ -59,6 +74,18 @@ public struct Clip: Hashable, Sendable, Codable {
             ClipAudioMode.self,
             forKey: .audioMode
         ) ?? .embedded
+        let transform = try container.decodeIfPresent(
+            ClipTransform.self,
+            forKey: .transform
+        ) ?? .identity
+        let blendMode = try container.decodeIfPresent(
+            ClipBlendMode.self,
+            forKey: .blendMode
+        ) ?? .normal
+        let transitionOut = try container.decodeIfPresent(
+            Transition.self,
+            forKey: .transitionOut
+        )
 
         do {
             try self.init(
@@ -66,7 +93,10 @@ public struct Clip: Hashable, Sendable, Codable {
                 assetID: assetID,
                 sourceRange: sourceRange,
                 destRange: destRange,
-                audioMode: audioMode
+                audioMode: audioMode,
+                transform: transform,
+                blendMode: blendMode,
+                transitionOut: transitionOut
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -88,5 +118,12 @@ public struct Clip: Hashable, Sendable, Codable {
         if audioMode != .embedded {
             try container.encode(audioMode, forKey: .audioMode)
         }
+        if !transform.isIdentity {
+            try container.encode(transform, forKey: .transform)
+        }
+        if blendMode != .normal {
+            try container.encode(blendMode, forKey: .blendMode)
+        }
+        try container.encodeIfPresent(transitionOut, forKey: .transitionOut)
     }
 }

@@ -7,6 +7,7 @@ public enum RenderPipelineError: Error, Equatable, Sendable {
     case assetMissing(AssetID)
     case noVideoTrack(AssetID)
     case compositionTrackUnavailable
+    case invalidRenderSettings
 }
 
 /// One clip placed into composition time.
@@ -17,11 +18,24 @@ public struct CompositionSegment: Hashable, Sendable {
     public let assetID: AssetID
     public let sourceRange: TimeRange
     public let destRange: TimeRange
+    public let transform: ClipTransform
+    public let blendMode: ClipBlendMode
+    public let transitionOut: Transition?
 
-    public init(assetID: AssetID, sourceRange: TimeRange, destRange: TimeRange) {
+    public init(
+        assetID: AssetID,
+        sourceRange: TimeRange,
+        destRange: TimeRange,
+        transform: ClipTransform = .identity,
+        blendMode: ClipBlendMode = .normal,
+        transitionOut: Transition? = nil
+    ) {
         self.assetID = assetID
         self.sourceRange = sourceRange
         self.destRange = destRange
+        self.transform = transform
+        self.blendMode = blendMode
+        self.transitionOut = transitionOut
     }
 }
 
@@ -31,6 +45,10 @@ public struct CompositionSegment: Hashable, Sendable {
 /// path stays a single video track until the Metal compositor arrives. Audio
 /// keeps one segment list per audible track; AVFoundation mixes those tracks.
 public struct CompositionPlan: Hashable, Sendable {
+    /// One segment list per visible video track, in display order (top first).
+    /// The Metal compositor draws these as layers; `videoSegments` remains the
+    /// older topmost-wins flattening for compatibility.
+    public let videoTracks: [[CompositionSegment]]
     public let videoSegments: [CompositionSegment]
     public let audioTracks: [[CompositionSegment]]
     /// Audio carried by video clips, one segment list per video track.
@@ -51,11 +69,15 @@ public struct CompositionPlan: Hashable, Sendable {
 
     public init(
         videoSegments: [CompositionSegment],
+        videoTracks: [[CompositionSegment]] = [],
         audioTracks: [[CompositionSegment]] = [],
         embeddedAudioTracks: [[CompositionSegment]] = [],
         duration: RationalTime
     ) {
         self.videoSegments = videoSegments
+        self.videoTracks = videoTracks.isEmpty && !videoSegments.isEmpty
+            ? [videoSegments]
+            : videoTracks
         self.audioTracks = audioTracks
         self.embeddedAudioTracks = embeddedAudioTracks
         self.duration = duration
@@ -71,6 +93,7 @@ public struct CompositionPlan: Hashable, Sendable {
         let segments = videoTrack.clips.map(segment)
         return CompositionPlan(
             videoSegments: segments,
+            videoTracks: [segments],
             duration: segments.last?.destRange.end ?? .zero
         )
     }
@@ -82,9 +105,10 @@ public struct CompositionPlan: Hashable, Sendable {
     /// audio tracks are skipped; every other audio track becomes its own
     /// segment list so AVFoundation can mix them.
     public static func make(sequence: Sequence) throws -> CompositionPlan {
-        let videoLayers = sequence.tracks
+        let visibleVideoTracks = sequence.tracks
             .filter { $0.kind == .video && !$0.isHidden }
-            .map(\.clips)
+        let videoLayers = visibleVideoTracks.map(\.clips)
+        let videoTracks = videoLayers.map { $0.map(segment) }
         let videoSegments = try flattenVideo(layers: videoLayers)
         let audioTracks = sequence.tracks
             .filter { $0.kind == .audio && !$0.isMuted }
@@ -109,6 +133,7 @@ public struct CompositionPlan: Hashable, Sendable {
 
         return CompositionPlan(
             videoSegments: videoSegments,
+            videoTracks: videoTracks,
             audioTracks: audioTracks,
             embeddedAudioTracks: embeddedAudioTracks,
             duration: duration
@@ -147,7 +172,9 @@ public struct CompositionPlan: Hashable, Sendable {
                     CompositionSegment(
                         assetID: clip.assetID,
                         sourceRange: TimeRange(start: sourceStart, end: sourceEnd),
-                        destRange: TimeRange(start: start, end: end)
+                        destRange: TimeRange(start: start, end: end),
+                        transform: clip.transform,
+                        blendMode: clip.blendMode
                     ),
                     to: &segments
                 )
@@ -170,6 +197,8 @@ public struct CompositionPlan: Hashable, Sendable {
         let isContiguous = last.assetID == segment.assetID
             && last.destRange.end == segment.destRange.start
             && last.sourceRange.end == segment.sourceRange.start
+            && last.transform == segment.transform
+            && last.blendMode == segment.blendMode
         guard isContiguous else {
             segments.append(segment)
             return
@@ -180,7 +209,9 @@ public struct CompositionPlan: Hashable, Sendable {
                 start: last.sourceRange.start,
                 end: segment.sourceRange.end
             ),
-            destRange: TimeRange(start: last.destRange.start, end: segment.destRange.end)
+            destRange: TimeRange(start: last.destRange.start, end: segment.destRange.end),
+            transform: last.transform,
+            blendMode: last.blendMode
         )
     }
 
@@ -188,7 +219,10 @@ public struct CompositionPlan: Hashable, Sendable {
         CompositionSegment(
             assetID: clip.assetID,
             sourceRange: clip.sourceRange,
-            destRange: clip.destRange
+            destRange: clip.destRange,
+            transform: clip.transform,
+            blendMode: clip.blendMode,
+            transitionOut: clip.transitionOut
         )
     }
 }
@@ -207,5 +241,15 @@ public enum MediaTime {
 
     public static func cmTimeRange(_ range: TimeRange) -> CMTimeRange {
         CMTimeRange(start: cmTime(range.start), duration: cmTime(range.duration))
+    }
+
+    public static func rationalTime(_ time: CMTime) -> RationalTime? {
+        guard time.isValid, time.timescale > 0 else {
+            return nil
+        }
+        return try? RationalTime(
+            num: time.value,
+            den: Int64(time.timescale)
+        )
     }
 }

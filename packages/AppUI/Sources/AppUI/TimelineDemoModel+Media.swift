@@ -175,6 +175,8 @@ extension TimelineDemoModel {
             return "这个素材没有视频轨。"
         case .compositionTrackUnavailable:
             return "无法创建播放轨道。"
+        case .invalidRenderSettings:
+            return "预览分辨率或帧率无效。"
         }
     }
 }

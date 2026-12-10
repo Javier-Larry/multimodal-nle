@@ -18,11 +18,16 @@ public final class PlaybackController {
         plan: CompositionPlan,
         assets: [AssetID: URL],
         seekTo time: RationalTime,
-        autoplay: Bool
+        autoplay: Bool,
+        settings: RenderSettings = .previewHD
     ) async throws {
         generation += 1
         let current = generation
-        let item = try await builder.makePlayerItem(plan: plan, assets: assets)
+        let item = try await builder.makePlayerItem(
+            plan: plan,
+            assets: assets,
+            settings: settings
+        )
         guard current == generation else { return }
 
         player.replaceCurrentItem(with: item)

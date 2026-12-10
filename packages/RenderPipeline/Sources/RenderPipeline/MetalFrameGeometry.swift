@@ -1,0 +1,126 @@
+import CoreGraphics
+import Foundation
+import TimelineCore
+
+struct QuadGeometry {
+    let sourceSize: CGSize
+    let renderSize: CGSize
+    let orientedRect: CGRect
+    let orientedWidth: CGFloat
+    let orientedHeight: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    let inverse: CGAffineTransform
+    let cosine: CGFloat
+    let sine: CGFloat
+    let centerX: CGFloat
+    let centerY: CGFloat
+
+    init?(
+        transform: ClipTransform,
+        sourceSize: CGSize,
+        preferredTransform: CGAffineTransform,
+        renderSize: CGSize
+    ) {
+        guard sourceSize.width > 0, sourceSize.height > 0 else {
+            return nil
+        }
+        let orientedRect = CGRect(origin: .zero, size: sourceSize)
+            .applying(preferredTransform)
+        let orientedWidth = abs(orientedRect.width)
+        let orientedHeight = abs(orientedRect.height)
+        guard orientedWidth > 0, orientedHeight > 0 else {
+            return nil
+        }
+
+        let fit = min(
+            renderSize.width / orientedWidth,
+            renderSize.height / orientedHeight
+        )
+        let scale = fit * transform.scale
+        let radians = transform.rotationDegrees * .pi / 180
+        self.sourceSize = sourceSize
+        self.renderSize = renderSize
+        self.orientedRect = orientedRect
+        self.orientedWidth = orientedWidth
+        self.orientedHeight = orientedHeight
+        self.width = orientedWidth * scale
+        self.height = orientedHeight * scale
+        self.inverse = preferredTransform.inverted()
+        self.cosine = cos(radians)
+        self.sine = sin(radians)
+        self.centerX = renderSize.width / 2
+            + transform.positionX * renderSize.width
+        self.centerY = renderSize.height / 2
+            + transform.positionY * renderSize.height
+    }
+
+    func point(_ localX: CGFloat, _ localY: CGFloat) -> SIMD2<Float> {
+        let rotatedX = localX * cosine - localY * sine + centerX
+        let rotatedY = localX * sine + localY * cosine + centerY
+        return SIMD2(
+            Float(rotatedX / (renderSize.width / 2) - 1),
+            Float(1 - rotatedY / (renderSize.height / 2))
+        )
+    }
+
+    func uv(_ localX: CGFloat, _ localY: CGFloat) -> SIMD2<Float> {
+        let world = CGPoint(
+            x: localX + orientedRect.minX,
+            y: localY + orientedRect.minY
+        )
+        let natural = world.applying(inverse)
+        return SIMD2(
+            Float(natural.x / sourceSize.width),
+            Float(natural.y / sourceSize.height)
+        )
+    }
+}
+
+struct QuadUniforms {
+    var corner0: SIMD2<Float>
+    var corner1: SIMD2<Float>
+    var corner2: SIMD2<Float>
+    var corner3: SIMD2<Float>
+    var uv0: SIMD2<Float>
+    var uv1: SIMD2<Float>
+    var uv2: SIMD2<Float>
+    var uv3: SIMD2<Float>
+
+    static let zero = QuadUniforms(
+        corner0: .zero,
+        corner1: .zero,
+        corner2: .zero,
+        corner3: .zero,
+        uv0: .zero,
+        uv1: .zero,
+        uv2: .zero,
+        uv3: .zero
+    )
+
+    static let fullFrame = QuadUniforms(
+        corner0: SIMD2(-1, 1),
+        corner1: SIMD2(1, 1),
+        corner2: SIMD2(-1, -1),
+        corner3: SIMD2(1, -1),
+        uv0: SIMD2(0, 0),
+        uv1: SIMD2(1, 0),
+        uv2: SIMD2(0, 1),
+        uv3: SIMD2(1, 1)
+    )
+}
+
+struct FragmentUniforms {
+    var opacity: Float
+    var wipeProgress: Float
+    var hasWipe: Int32
+}
+
+struct TransitionUniforms {
+    var progress: Float
+    var kind: Int32
+    var fromScale: SIMD2<Float>
+    var fromOffset: SIMD2<Float>
+    var toScale: SIMD2<Float>
+    var toOffset: SIMD2<Float>
+}

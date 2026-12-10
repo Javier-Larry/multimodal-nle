@@ -1,61 +1,88 @@
 import AVFoundation
 import TimelineCore
 
+/// A built composition plus the video layers the Metal compositor must draw.
+struct CompositionBuild {
+    let composition: AVMutableComposition
+    let videoTracks: [VideoTrackBuild]
+    let transitions: [TransitionBuild]
+}
+
+struct VideoTrackBuild {
+    let trackID: CMPersistentTrackID
+    let segments: [VideoSegmentBuild]
+}
+
+struct VideoSegmentBuild {
+    let segment: CompositionSegment
+    let preferredTransform: CGAffineTransform
+}
+
+struct TransitionBuild {
+    let trackID: CMPersistentTrackID
+    let fromPreferredTransform: CGAffineTransform
+    let toTrackID: CMPersistentTrackID
+    let toPreferredTransform: CGAffineTransform
+    let kind: TransitionKind
+    let start: RationalTime
+    let duration: RationalTime
+}
+
 /// Builds an `AVMutableComposition` from a `CompositionPlan` plus resolved
 /// asset URLs.
 ///
-/// All timeline math stays in `CompositionPlan`; this type only talks to
-/// AVFoundation. Video is already flattened to one topmost-wins track; audio
-/// keeps one composition track per timeline track so AVFoundation can mix them.
+/// Video keeps one composition track per timeline video track so the custom
+/// compositor can stack them. Audio keeps one track per audible list.
 ///
 /// The source `AVURLAsset` must stay alive while its tracks are inserted:
 /// tracks do not retain their asset strongly, and a deallocated asset makes
-/// `insertTimeRange` fail with an opaque -12780.
+/// `insertTimeRange` fail with an opaque `-12780`.
 @MainActor
-public final class AVCompositionBuilder {
-    public init() {}
+final class AVCompositionBuilder {
+    init() {}
 
-    public func makePlayerItem(
+    func makePlayerItem(
         plan: CompositionPlan,
-        assets: [AssetID: URL]
+        assets: [AssetID: URL],
+        settings: RenderSettings
     ) async throws -> AVPlayerItem {
-        let composition = try await makeComposition(plan: plan, assets: assets)
-        let item = AVPlayerItem(asset: composition)
-        let audioTracks = composition.tracks(withMediaType: .audio)
+        let build = try await makeBuild(plan: plan, assets: assets)
+        let item = AVPlayerItem(asset: build.composition)
+        if !build.videoTracks.isEmpty {
+            item.videoComposition = RenderPlanBuilder.makeVideoComposition(
+                build: build,
+                plan: plan,
+                settings: settings
+            )
+        }
+
+        let audioTracks = build.composition.tracks(withMediaType: .audio)
         if audioTracks.count > 1 {
             item.audioMix = Self.unityAudioMix(tracks: audioTracks)
         }
         return item
     }
 
-    /// AVPlayer otherwise tends to pick one audio track; an explicit mix keeps
-    /// music, voice-over, and embedded video audio together.
-    static func unityAudioMix(
-        tracks: [AVAssetTrack]
-    ) -> AVAudioMix {
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = tracks.map { track in
-            let parameters = AVMutableAudioMixInputParameters(track: track)
-            parameters.setVolume(1, at: .zero)
-            return parameters
-        }
-        return mix
-    }
-
-    /// Builds the shared composition used by preview and export.
-    public func makeComposition(
+    func makeBuild(
         plan: CompositionPlan,
         assets: [AssetID: URL]
-    ) async throws -> AVMutableComposition {
-        guard !plan.videoSegments.isEmpty || !plan.allAudioTracks.isEmpty else {
+    ) async throws -> CompositionBuild {
+        guard !plan.videoTracks.isEmpty || !plan.allAudioTracks.isEmpty else {
             throw RenderPipelineError.emptyTimeline
         }
 
         let composition = AVMutableComposition()
-
-        if !plan.videoSegments.isEmpty {
-            try await insertVideo(
-                plan.videoSegments,
+        var videoTracks: [VideoTrackBuild] = []
+        var transitions: [TransitionBuild] = []
+        for segments in plan.videoTracks where !segments.isEmpty {
+            let build = try await insertVideo(
+                segments,
+                into: composition,
+                assets: assets
+            )
+            videoTracks.append(build)
+            transitions += try await insertTransitions(
+                for: build,
                 into: composition,
                 assets: assets
             )
@@ -64,14 +91,18 @@ public final class AVCompositionBuilder {
             await insertAudio(segments, into: composition, assets: assets)
         }
 
-        return composition
+        return CompositionBuild(
+            composition: composition,
+            videoTracks: videoTracks,
+            transitions: transitions
+        )
     }
 
     private func insertVideo(
         _ segments: [CompositionSegment],
         into composition: AVMutableComposition,
         assets: [AssetID: URL]
-    ) async throws {
+    ) async throws -> VideoTrackBuild {
         guard
             let videoTrack = composition.addMutableTrack(
                 withMediaType: .video,
@@ -80,8 +111,13 @@ public final class AVCompositionBuilder {
         else {
             throw RenderPipelineError.compositionTrackUnavailable
         }
+        // Orientation is applied by the Metal compositor from the source
+        // track's preferred transform, not by the composition track.
+        videoTrack.preferredTransform = .identity
 
-        for (index, segment) in segments.enumerated() {
+        var builtSegments: [VideoSegmentBuild] = []
+        builtSegments.reserveCapacity(segments.count)
+        for segment in segments {
             let source = try await loadSources(for: segment.assetID, assets: assets)
             guard let videoSource = source.video.first else {
                 throw RenderPipelineError.noVideoTrack(segment.assetID)
@@ -94,13 +130,19 @@ public final class AVCompositionBuilder {
                     at: MediaTime.cmTime(segment.destRange.start)
                 )
             }
-            if index == 0 {
-                // Preserve rotation metadata of the first source. Mixed
-                // orientations need the export video composition, and the
-                // Metal compositor later.
-                videoTrack.preferredTransform = try await videoSource.load(.preferredTransform)
-            }
+            let preferredTransform = try await videoSource.load(.preferredTransform)
+            builtSegments.append(
+                VideoSegmentBuild(
+                    segment: segment,
+                    preferredTransform: preferredTransform
+                )
+            )
         }
+
+        return VideoTrackBuild(
+            trackID: videoTrack.trackID,
+            segments: builtSegments
+        )
     }
 
     /// Missing or short audio is skipped: silence is better than failing the
@@ -138,7 +180,21 @@ public final class AVCompositionBuilder {
         }
     }
 
-    private func loadSources(
+    /// AVPlayer otherwise tends to pick one audio track; an explicit mix keeps
+    /// music, voice-over, and embedded video audio together.
+    static func unityAudioMix(
+        tracks: [AVAssetTrack]
+    ) -> AVAudioMix {
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = tracks.map { track in
+            let parameters = AVMutableAudioMixInputParameters(track: track)
+            parameters.setVolume(1, at: .zero)
+            return parameters
+        }
+        return mix
+    }
+
+    func loadSources(
         for assetID: AssetID,
         assets: [AssetID: URL]
     ) async throws -> LoadedSource {
@@ -152,7 +208,7 @@ public final class AVCompositionBuilder {
     }
 }
 
-private struct LoadedSource {
+struct LoadedSource {
     let asset: AVURLAsset
     let video: [AVAssetTrack]
     let audio: [AVAssetTrack]

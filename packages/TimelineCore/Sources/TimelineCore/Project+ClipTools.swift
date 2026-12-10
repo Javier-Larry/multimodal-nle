@@ -88,7 +88,10 @@ extension Project {
                 assetID: clip.assetID,
                 sourceRange: TimeRange(start: start, end: end),
                 destRange: clip.destRange,
-                audioMode: clip.audioMode
+                audioMode: clip.audioMode,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut
             )
             var clips = trackClips(at: location)
             clips[location.clipIndex] = slipped

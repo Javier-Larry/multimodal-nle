@@ -1,0 +1,203 @@
+@preconcurrency import AVFoundation
+import CoreMedia
+import CoreVideo
+import Foundation
+import TimelineCore
+
+struct MetalRenderLayer: Sendable {
+    let trackID: CMPersistentTrackID
+    let transform: ClipTransform
+    let blendMode: ClipBlendMode
+    let preferredTransform: CGAffineTransform
+}
+
+struct MetalTransitionLayer: Sendable {
+    let fromTrackID: CMPersistentTrackID
+    let toTrackID: CMPersistentTrackID
+    let fromPreferredTransform: CGAffineTransform
+    let toPreferredTransform: CGAffineTransform
+    let kind: TransitionKind
+    let start: CMTime
+    let duration: CMTime
+
+    func progress(at time: CMTime) -> Float {
+        let total = CMTimeGetSeconds(duration)
+        guard total > 0 else {
+            return 1
+        }
+        let elapsed = CMTimeGetSeconds(CMTimeSubtract(time, start))
+        return Float(min(max(elapsed / total, 0), 1))
+    }
+}
+
+enum MetalInstructionLayer: Sendable {
+    case video(MetalRenderLayer)
+    case transition(MetalTransitionLayer)
+}
+
+/// Custom AVFoundation compositor. Preview and export both use this class, so
+/// what the canvas shows and what the file contains come from one renderer.
+final class MetalVideoCompositor: NSObject, AVVideoCompositing {
+    private let queue = DispatchQueue(label: "com.multimodal.nle.metal-compositor")
+    nonisolated(unsafe) private let renderer: MetalFrameRenderer?
+
+    override init() {
+        renderer = try? MetalFrameRenderer()
+        super.init()
+    }
+
+    var sourcePixelBufferAttributes: [String: any Sendable]? {
+        Self.pixelBufferAttributes
+    }
+
+    // The protocol fixes this name; the identifier rule is not useful here.
+    // swiftlint:disable:next identifier_name
+    var requiredPixelBufferAttributesForRenderContext: [String: any Sendable] {
+        Self.pixelBufferAttributes
+    }
+
+    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {
+        _ = newRenderContext
+    }
+
+    func startRequest(_ asyncVideoCompositionRequest: AVAsynchronousVideoCompositionRequest) {
+        queue.async { [weak self] in
+            guard let self else {
+                asyncVideoCompositionRequest.finish(
+                    with: MetalCompositorError.rendererUnavailable
+                )
+                return
+            }
+            self.handle(asyncVideoCompositionRequest)
+        }
+    }
+
+    func cancelAllPendingVideoCompositionRequests() {
+        queue.sync {}
+    }
+
+    private func handle(_ request: AVAsynchronousVideoCompositionRequest) {
+        guard
+            let instruction = request.videoCompositionInstruction
+                as? MetalCompositionInstruction
+        else {
+            request.finish(with: MetalCompositorError.invalidInstruction)
+            return
+        }
+        guard
+            let renderer,
+            let destination = request.renderContext.newPixelBuffer()
+        else {
+            request.finish(with: MetalCompositorError.rendererUnavailable)
+            return
+        }
+
+        do {
+            try renderer.render(
+                draws: makeDraws(from: instruction.layers, request: request),
+                to: destination
+            )
+            request.finish(withComposedVideoFrame: destination)
+        } catch {
+            request.finish(with: error)
+        }
+    }
+
+    private func makeDraws(
+        from layers: [MetalInstructionLayer],
+        request: AVAsynchronousVideoCompositionRequest
+    ) -> [MetalDraw] {
+        layers.compactMap { layer in
+            switch layer {
+            case let .video(video):
+                videoDraw(video, request: request)
+            case let .transition(transition):
+                transitionDraw(transition, request: request)
+            }
+        }
+    }
+
+    private func videoDraw(
+        _ layer: MetalRenderLayer,
+        request: AVAsynchronousVideoCompositionRequest
+    ) -> MetalDraw? {
+        guard let buffer = request.sourceFrame(byTrackID: layer.trackID) else {
+            return nil
+        }
+        return .video(
+            MetalFrameLayer(
+                pixelBuffer: buffer,
+                transform: layer.transform,
+                preferredTransform: layer.preferredTransform,
+                opacity: Float(layer.transform.opacity),
+                blendMode: layer.blendMode
+            )
+        )
+    }
+
+    private func transitionDraw(
+        _ layer: MetalTransitionLayer,
+        request: AVAsynchronousVideoCompositionRequest
+    ) -> MetalDraw? {
+        guard
+            let fromBuffer = request.sourceFrame(byTrackID: layer.fromTrackID),
+            let toBuffer = request.sourceFrame(byTrackID: layer.toTrackID)
+        else {
+            return nil
+        }
+        return .transition(
+            MetalTransitionFrame(
+                fromBuffer: fromBuffer,
+                toBuffer: toBuffer,
+                fromPreferredTransform: layer.fromPreferredTransform,
+                toPreferredTransform: layer.toPreferredTransform,
+                kind: layer.kind,
+                progress: layer.progress(at: request.compositionTime)
+            )
+        )
+    }
+
+    private static let pixelBufferAttributes: [String: any Sendable] = [
+        kCVPixelBufferPixelFormatTypeKey as String: [
+            NSNumber(value: kCVPixelFormatType_32BGRA)
+        ],
+        kCVPixelBufferMetalCompatibilityKey as String: true
+    ]
+}
+
+enum MetalCompositorError: Error {
+    case rendererUnavailable
+    case invalidInstruction
+}
+
+final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstructionProtocol {
+    let timeRange: CMTimeRange
+    let enablePostProcessing = false
+    let containsTweening: Bool
+    nonisolated(unsafe) let requiredSourceTrackIDs: [NSValue]?
+    let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
+    let layers: [MetalInstructionLayer]
+
+    init(timeRange: CMTimeRange, layers: [MetalInstructionLayer]) {
+        self.timeRange = timeRange
+        self.layers = layers
+        self.containsTweening = layers.contains { layer in
+            if case .transition = layer {
+                return true
+            }
+            return false
+        }
+        self.requiredSourceTrackIDs = layers.flatMap { layer -> [NSValue] in
+            switch layer {
+            case let .video(video):
+                [NSNumber(value: video.trackID)]
+            case let .transition(transition):
+                [
+                    NSNumber(value: transition.fromTrackID),
+                    NSNumber(value: transition.toTrackID)
+                ]
+            }
+        }
+        super.init()
+    }
+}

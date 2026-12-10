@@ -9,4 +9,6 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case clipDurationMismatch
     case overlappingClips
     case duplicateMarkerID(MarkerID)
+    case invalidTransform
+    case invalidTransition
 }

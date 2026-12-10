@@ -3,8 +3,9 @@
 A macOS-native, agent-operable multimodal video editor. This repository is in
 early implementation: the L1 timeline model supports multi-track sequences with
 razor/slide/slip/markers and JSON v2 migration; the app imports local video,
-plays an AVFoundation preview of the layered timeline, and supports undo/redo;
-L2 exports H.264/HEVC/ProRes and saves `.mnle` project documents. The AI tool
+plays a preview of the layered timeline, and supports undo/redo; L2 uses a
+custom Metal compositor for transforms, opacity, blend modes, and transitions,
+exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The AI tool
 engine exists as a headless library; transport, agent wiring, and the new UI are
 deliberately later.
 
@@ -50,19 +51,20 @@ swiftlint --strict
 
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
   `TimeRange`, UUID IDs, the v2 Project/Sequence/Track/Clip model with markers,
-  track flags, embedded-audio mode, validated JSON and v1→v2 migration, and
-  trim/insert/overwrite/ripple, razor split, slide, slip, marker, and track
-  edits; 168 tests and 97.7% line coverage.
+  track flags, embedded-audio mode, transforms, blend modes, transitions,
+  validated JSON and v1→v2 migration, and trim/insert/overwrite/ripple, razor
+  split, slide, slip, marker, and track edits; 176 tests and 97.5% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 13 typed tool
   invocations, `expected_timeline_version`, atomic plans with rollback,
   structured error codes, generated-ID results, and JSON in/out; 11 tests.
   The contract is `docs/spec/agent-tools.yaml` (v2).
-- `packages/RenderPipeline`: pure multi-track `CompositionPlan` (topmost-wins
-  video, per-track audio, embedded video audio), exact `CMTime` conversion, an
-  AVFoundation builder that layers video and mixes audio tracks, a
-  `PlaybackController`, H.264/HEVC/ProRes export with platform presets and
-  progress/cancel, `.mnle` project documents with security-scoped bookmarks,
-  and a headless `nle-export` smoke command; 31 tests.
+- `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
+  visible video track, per-track audio, embedded video audio), exact `CMTime`
+  conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
+  blend modes, and cross-dissolve/wipe/slide transitions, a `PlaybackController`
+  that shares the export renderer, H.264/HEVC/ProRes export with platform
+  presets and progress/cancel, `.mnle` project documents with security-scoped
+  bookmarks, and a headless `nle-export` smoke command; 43 tests.
 - `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
   an NSView drawing a ruler, any number of resizable tracks, clips, markers, and
   a draggable edit line; buttons run insert, overwrite, ripple delete, and trim,
@@ -76,16 +78,17 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- Metal `Compositor`, transitions, keyframes, speed changes, color, masks.
+- Keyframes, speed changes, color, masks, and text.
+- Transition audio crossfades and rotated transition sources.
 - Media relinking UI and autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine; per-launch auth.
 - Whisper/MLX, LanceDB, CLIP/SAM.
 - Agent wiring, the LLM tool loop, and the redesigned pages.
 - Golden-file comparison for export.
 
-The next implementation step is M4.1: the Metal compositor, using the same
-`CompositionPlan` and export settings, following `docs/spec/render-pipeline.md`
-test-first. UI and agent wiring stay last per the owner's ordering.
+The next implementation step is M5: keyframes, speed changes, and audio
+parameters on top of the same compositor. UI and agent wiring stay last per the
+owner's ordering.
 
 ## Toolchain
 
@@ -106,7 +109,7 @@ Python 3.12.10 installed by ADR 0003.
 apps/MultimodalNLE/          SwiftUI app entrypoint
 packages/TimelineCore/       L1, pure Swift, no UI/AV dependencies
 packages/EditTools/          AI tool engine, depends only on L1
-packages/RenderPipeline/     L2 playback/export, Metal compositor later
+packages/RenderPipeline/     L2 layered Metal compositor, export
 packages/AppUI/              SwiftUI views
 services/semantic/           L3 Python sidecar (ML later)
 services/agent/              L4 Python/MCP sidecar (LLM later)

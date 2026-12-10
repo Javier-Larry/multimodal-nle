@@ -82,6 +82,20 @@ Clip
   sourceRange: TimeRange        // range inside the asset
   destRange: TimeRange          // range on the sequence timeline
   audioMode: embedded | muted   // embedded by default, omitted in JSON
+  transform: ClipTransform      // identity by default, omitted in JSON
+  blendMode: normal | add | multiply | screen
+  transitionOut: Transition?    // at the cut after this clip
+
+ClipTransform
+  positionX: Double = 0         // fraction of render width, positive right
+  positionY: Double = 0         // fraction of render height, positive down
+  scale: Double = 1             // > 0
+  rotationDegrees: Double = 0   // clockwise
+  opacity: Double = 1           // 0...1
+
+Transition
+  kind: crossDissolve | wipe | slide
+  duration: RationalTime        // > 0, <= both adjacent source durations
 
 Marker
   id: MarkerID
@@ -119,6 +133,19 @@ is no public path that constructs an invalid model value.
   `isHidden` only hides the picture.
 - Track name, mute, hide, and lock flags survive every clip edit. Rebuilding a
   track must never reset them.
+
+### Render fields
+
+- `transform` is a still transform. Keyframes are a later milestone; v2 only
+  stores one value per parameter.
+- `blendMode` controls how the layer is composited over the layers below it.
+- `transitionOut` sits at the cut after a clip. It requires the next clip on the
+  same video track to start exactly at this clip's `destRange.end`, and its
+  duration cannot exceed either adjacent source duration. Audio tracks cannot
+  carry transitions.
+- L1 validates the model. L2 may shorten a transition to the outgoing asset's
+  available handle; if there is no handle, the cut stays a hard cut.
+- Transitions are visual in v2; audio crossfades arrive with audio parameters.
 
 ## Edit semantics
 
@@ -309,7 +336,13 @@ defaults (`name == ""`, flags `false`).
                 "start": { "num": 0, "den": 1 },
                 "end": { "num": 5, "den": 1 }
               },
-              "audioMode": "muted"
+              "audioMode": "muted",
+              "transform": { "scale": 0.5, "opacity": 0.8 },
+              "blendMode": "screen",
+              "transitionOut": {
+                "kind": "crossDissolve",
+                "duration": { "num": 1, "den": 2 }
+              }
             }
           ]
         }
@@ -322,7 +355,7 @@ defaults (`name == ""`, flags `false`).
 ## Out of scope for v0
 
 - Bins and the asset registry.
-- Transitions, effects, and keyframes.
+- Effects and keyframes.
 - Speed ramps, reverse, freeze frames.
 - Nested sequences and multicam.
 - Linked-track ripple semantics.

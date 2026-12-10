@@ -2,6 +2,25 @@ import AVFoundation
 import CoreVideo
 import Foundation
 
+struct TestMediaColor {
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+
+    static let red = TestMediaColor(red: 255, green: 0, blue: 0)
+    static let blue = TestMediaColor(red: 0, green: 0, blue: 255)
+}
+
+private struct VideoSpec {
+    let input: AVAssetWriterInput
+    let adaptor: AVAssetWriterInputPixelBufferAdaptor
+    let writer: AVAssetWriter
+    let duration: Double
+    let size: CGSize
+    let fps: Int32
+    let color: TestMediaColor?
+}
+
 /// Generates tiny real media files so export tests exercise AVFoundation
 /// instead of mocks. Everything is written under the caller's directory.
 enum TestMediaFactory {
@@ -45,11 +64,28 @@ enum TestMediaFactory {
         )
     }
 
+    static func makeSolidVideo(
+        at outputURL: URL,
+        color: TestMediaColor,
+        duration: Double = 0.5,
+        size: CGSize = CGSize(width: 160, height: 120),
+        fps: Int32 = 10
+    ) async throws {
+        try await makeSilentVideo(
+            at: outputURL,
+            duration: duration,
+            size: size,
+            fps: fps,
+            color: color
+        )
+    }
+
     private static func makeSilentVideo(
         at url: URL,
         duration: Double,
         size: CGSize,
-        fps: Int32
+        fps: Int32,
+        color: TestMediaColor? = nil
     ) async throws {
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -79,17 +115,17 @@ enum TestMediaFactory {
         }
         writer.startSession(atSourceTime: .zero)
 
-        let frameCount = max(1, Int((duration * Double(fps)).rounded()))
-        for frame in 0..<frameCount {
-            while !input.isReadyForMoreMediaData {
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            let buffer = try makePixelBuffer(size: size, frame: frame)
-            let time = CMTime(value: Int64(frame), timescale: fps)
-            guard adaptor.append(buffer, withPresentationTime: time) else {
-                throw writer.error ?? MediaFactoryError.appendFailed
-            }
-        }
+        try await appendFrames(
+            VideoSpec(
+                input: input,
+                adaptor: adaptor,
+                writer: writer,
+                duration: duration,
+                size: size,
+                fps: fps,
+                color: color
+            )
+        )
         input.markAsFinished()
         await withCheckedContinuation { continuation in
             writer.finishWriting {
@@ -101,9 +137,28 @@ enum TestMediaFactory {
         }
     }
 
+    private static func appendFrames(_ spec: VideoSpec) async throws {
+        let frameCount = max(1, Int((spec.duration * Double(spec.fps)).rounded()))
+        for frame in 0..<frameCount {
+            while !spec.input.isReadyForMoreMediaData {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            let buffer = try makePixelBuffer(
+                size: spec.size,
+                frame: frame,
+                color: spec.color
+            )
+            let time = CMTime(value: Int64(frame), timescale: spec.fps)
+            guard spec.adaptor.append(buffer, withPresentationTime: time) else {
+                throw spec.writer.error ?? MediaFactoryError.appendFailed
+            }
+        }
+    }
+
     private static func makePixelBuffer(
         size: CGSize,
-        frame: Int
+        frame: Int,
+        color: TestMediaColor?
     ) throws -> CVPixelBuffer {
         var buffer: CVPixelBuffer?
         let status = CVPixelBufferCreate(
@@ -131,112 +186,19 @@ enum TestMediaFactory {
                 .assumingMemoryBound(to: UInt8.self)
             for column in 0..<width {
                 let offset = column * 4
-                pointer[offset] = UInt8((column + frame * 8) % 255)
-                pointer[offset + 1] = 80
-                pointer[offset + 2] = 160
+                if let color {
+                    pointer[offset] = color.blue
+                    pointer[offset + 1] = color.green
+                    pointer[offset + 2] = color.red
+                } else {
+                    pointer[offset] = UInt8((column + frame * 8) % 255)
+                    pointer[offset + 1] = 80
+                    pointer[offset + 2] = 160
+                }
                 pointer[offset + 3] = 255
             }
         }
         return buffer
-    }
-
-    private static func makeToneAudio(at url: URL, duration: Double) throws {
-        try? FileManager.default.removeItem(at: url)
-        let sampleRate = 44_100.0
-        guard
-            let format = AVAudioFormat(
-                standardFormatWithSampleRate: sampleRate,
-                channels: 1
-            )
-        else {
-            throw MediaFactoryError.audioFormat
-        }
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        let frameCount = AVAudioFrameCount(duration * sampleRate)
-        guard
-            let buffer = AVAudioPCMBuffer(
-                pcmFormat: format,
-                frameCapacity: frameCount
-            ),
-            let channel = buffer.floatChannelData?[0]
-        else {
-            throw MediaFactoryError.audioFormat
-        }
-        buffer.frameLength = frameCount
-        for index in 0..<Int(frameCount) {
-            let phase = 2 * Double.pi * 440 * Double(index) / sampleRate
-            channel[index] = Float(0.2 * sin(phase))
-        }
-        try file.write(from: buffer)
-    }
-
-    private static func combine(
-        video: URL,
-        audio: URL,
-        into outputURL: URL
-    ) async throws {
-        try? FileManager.default.removeItem(at: outputURL)
-        let composition = AVMutableComposition()
-        let videoAsset = AVURLAsset(url: video)
-        let audioAsset = AVURLAsset(url: audio)
-        let videoSource = try await videoAsset.loadTracks(withMediaType: .video).first
-        let audioSource = try await audioAsset.loadTracks(withMediaType: .audio).first
-        guard let videoSource, let audioSource else {
-            throw MediaFactoryError.missingTrack
-        }
-
-        let videoDuration = try await videoAsset.load(.duration)
-        let audioDuration = try await audioAsset.load(.duration)
-        guard
-            let videoTrack = composition.addMutableTrack(
-                withMediaType: .video,
-                preferredTrackID: kCMPersistentTrackID_Invalid
-            ),
-            let audioTrack = composition.addMutableTrack(
-                withMediaType: .audio,
-                preferredTrackID: kCMPersistentTrackID_Invalid
-            )
-        else {
-            throw MediaFactoryError.compositionTrack
-        }
-        try videoTrack.insertTimeRange(
-            CMTimeRange(start: .zero, duration: videoDuration),
-            of: videoSource,
-            at: .zero
-        )
-        try audioTrack.insertTimeRange(
-            CMTimeRange(
-                start: .zero,
-                duration: CMTimeMinimum(videoDuration, audioDuration)
-            ),
-            of: audioSource,
-            at: .zero
-        )
-        try await export(composition, to: outputURL)
-    }
-
-    private static func export(
-        _ composition: AVMutableComposition,
-        to outputURL: URL
-    ) async throws {
-        guard
-            let session = AVAssetExportSession(
-                asset: composition,
-                presetName: AVAssetExportPresetHighestQuality
-            )
-        else {
-            throw MediaFactoryError.exportSession
-        }
-        session.outputURL = outputURL
-        session.outputFileType = .mov
-        await withCheckedContinuation { continuation in
-            session.exportAsynchronously {
-                continuation.resume()
-            }
-        }
-        guard session.status == .completed else {
-            throw session.error ?? MediaFactoryError.exportFailed
-        }
     }
 }
 

@@ -1,0 +1,215 @@
+import CoreVideo
+import Metal
+import TimelineCore
+
+extension MetalFrameRenderer {
+    func drawVideo(
+        _ layer: MetalFrameLayer,
+        encoder: MTLRenderCommandEncoder,
+        renderSize: CGSize,
+        retainedTextures: inout [CVMetalTexture]
+    ) {
+        guard
+            let texture = makeTexture(from: layer.pixelBuffer),
+            let pipeline = pipelines[layer.blendMode]
+        else {
+            return
+        }
+        retainedTextures.append(texture.wrapper)
+
+        let sourceWidth = CVPixelBufferGetWidth(layer.pixelBuffer)
+        let sourceHeight = CVPixelBufferGetHeight(layer.pixelBuffer)
+        var quad = Self.quad(
+            transform: layer.transform,
+            sourceSize: CGSize(width: sourceWidth, height: sourceHeight),
+            preferredTransform: layer.preferredTransform,
+            renderSize: renderSize
+        )
+        var uniforms = FragmentUniforms(
+            opacity: min(max(layer.opacity, 0), 1),
+            wipeProgress: 0,
+            hasWipe: 0
+        )
+
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBytes(
+            &quad,
+            length: MemoryLayout<QuadUniforms>.stride,
+            index: 0
+        )
+        encoder.setFragmentBytes(
+            &uniforms,
+            length: MemoryLayout<FragmentUniforms>.stride,
+            index: 0
+        )
+        encoder.setFragmentTexture(texture.metal, index: 0)
+        encoder.setFragmentSamplerState(sampler, index: 0)
+        encoder.drawPrimitives(
+            type: .triangleStrip,
+            vertexStart: 0,
+            vertexCount: 4
+        )
+    }
+
+    func drawTransition(
+        _ frame: MetalTransitionFrame,
+        encoder: MTLRenderCommandEncoder,
+        renderSize: CGSize,
+        retainedTextures: inout [CVMetalTexture]
+    ) {
+        guard
+            let fromTexture = makeTexture(from: frame.fromBuffer),
+            let toTexture = makeTexture(from: frame.toBuffer)
+        else {
+            return
+        }
+        retainedTextures.append(fromTexture.wrapper)
+        retainedTextures.append(toTexture.wrapper)
+
+        var quad = QuadUniforms.fullFrame
+        var uniforms = Self.transitionUniforms(
+            frame: frame,
+            renderSize: renderSize
+        )
+
+        encoder.setRenderPipelineState(transitionPipeline)
+        encoder.setVertexBytes(
+            &quad,
+            length: MemoryLayout<QuadUniforms>.stride,
+            index: 0
+        )
+        encoder.setFragmentBytes(
+            &uniforms,
+            length: MemoryLayout<TransitionUniforms>.stride,
+            index: 0
+        )
+        encoder.setFragmentTexture(fromTexture.metal, index: 0)
+        encoder.setFragmentTexture(toTexture.metal, index: 1)
+        encoder.setFragmentSamplerState(sampler, index: 0)
+        encoder.drawPrimitives(
+            type: .triangleStrip,
+            vertexStart: 0,
+            vertexCount: 4
+        )
+    }
+
+    static func transitionUniforms(
+        frame: MetalTransitionFrame,
+        renderSize: CGSize
+    ) -> TransitionUniforms {
+        let fromFit = sourceFit(
+            sourceSize: CGSize(
+                width: CVPixelBufferGetWidth(frame.fromBuffer),
+                height: CVPixelBufferGetHeight(frame.fromBuffer)
+            ),
+            preferred: frame.fromPreferredTransform,
+            renderSize: renderSize
+        )
+        let toFit = sourceFit(
+            sourceSize: CGSize(
+                width: CVPixelBufferGetWidth(frame.toBuffer),
+                height: CVPixelBufferGetHeight(frame.toBuffer)
+            ),
+            preferred: frame.toPreferredTransform,
+            renderSize: renderSize
+        )
+        return TransitionUniforms(
+            progress: min(max(frame.progress, 0), 1),
+            kind: frame.kind.renderIndex,
+            fromScale: fromFit.scale,
+            fromOffset: fromFit.offset,
+            toScale: toFit.scale,
+            toOffset: toFit.offset
+        )
+    }
+
+    static func sourceFit(
+        sourceSize: CGSize,
+        preferred: CGAffineTransform,
+        renderSize: CGSize
+    ) -> (scale: SIMD2<Float>, offset: SIMD2<Float>) {
+        let oriented = CGRect(origin: .zero, size: sourceSize)
+            .applying(preferred)
+        let width = abs(oriented.width)
+        let height = abs(oriented.height)
+        guard
+            width > 0,
+            height > 0,
+            renderSize.width > 0,
+            renderSize.height > 0
+        else {
+            return (SIMD2(1, 1), .zero)
+        }
+        let sourceAspect = width / height
+        let frameAspect = renderSize.width / renderSize.height
+        if sourceAspect > frameAspect {
+            let scaleY = Float(frameAspect / sourceAspect)
+            return (SIMD2(1, scaleY), SIMD2(0, (1 - scaleY) / 2))
+        }
+        let scaleX = Float(sourceAspect / frameAspect)
+        return (SIMD2(scaleX, 1), SIMD2((1 - scaleX) / 2, 0))
+    }
+
+    static func quad(
+        transform: ClipTransform,
+        sourceSize: CGSize,
+        preferredTransform: CGAffineTransform,
+        renderSize: CGSize
+    ) -> QuadUniforms {
+        guard
+            let geometry = QuadGeometry(
+                transform: transform,
+                sourceSize: sourceSize,
+                preferredTransform: preferredTransform,
+                renderSize: renderSize
+            )
+        else {
+            return .zero
+        }
+        return QuadUniforms(
+            corner0: geometry.point(-geometry.width / 2, -geometry.height / 2),
+            corner1: geometry.point(geometry.width / 2, -geometry.height / 2),
+            corner2: geometry.point(-geometry.width / 2, geometry.height / 2),
+            corner3: geometry.point(geometry.width / 2, geometry.height / 2),
+            uv0: geometry.uv(0, 0),
+            uv1: geometry.uv(geometry.orientedWidth, 0),
+            uv2: geometry.uv(0, geometry.orientedHeight),
+            uv3: geometry.uv(geometry.orientedWidth, geometry.orientedHeight)
+        )
+    }
+
+    func makeTexture(
+        from pixelBuffer: CVPixelBuffer,
+        width: Int? = nil,
+        height: Int? = nil
+    ) throws -> (metal: MTLTexture, wrapper: CVMetalTexture) {
+        let pixelWidth = width ?? CVPixelBufferGetWidth(pixelBuffer)
+        let pixelHeight = height ?? CVPixelBufferGetHeight(pixelBuffer)
+        var cacheTexture: CVMetalTexture?
+        let status = CVMetalTextureCacheCreateTextureFromImage(
+            kCFAllocatorDefault,
+            textureCache,
+            pixelBuffer,
+            nil,
+            .bgra8Unorm,
+            pixelWidth,
+            pixelHeight,
+            0,
+            &cacheTexture
+        )
+        guard
+            status == kCVReturnSuccess,
+            let cacheTexture,
+            let texture = CVMetalTextureGetTexture(cacheTexture)
+        else {
+            throw MetalRenderError.textureCreationFailed
+        }
+        return (texture, cacheTexture)
+    }
+
+    func makeTexture(
+        from pixelBuffer: CVPixelBuffer
+    ) -> (metal: MTLTexture, wrapper: CVMetalTexture)? {
+        try? makeTexture(from: pixelBuffer, width: nil, height: nil)
+    }
+}

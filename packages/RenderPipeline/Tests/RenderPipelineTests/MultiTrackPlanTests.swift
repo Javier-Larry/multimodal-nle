@@ -190,6 +190,53 @@ struct MultiTrackPlanTests {
         #expect(plan.videoSegments[0].destRange == (try range(0, 10)))
     }
 
+    @Test("video layers keep track order and per-clip transforms")
+    func keepsLayeredVideoTracks() throws {
+        let topClip = try Clip(
+            assetID: AssetID(),
+            sourceRange: range(0, 4),
+            destRange: range(0, 4),
+            transform: ClipTransform(scale: 0.5),
+            blendMode: .screen
+        )
+        let bottomClip = try Clip(
+            assetID: AssetID(),
+            sourceRange: range(100, 104),
+            destRange: range(0, 4)
+        )
+        let top = try Track(kind: .video, clips: [topClip])
+        let bottom = try Track(kind: .video, clips: [bottomClip])
+        let sequence = try Sequence(name: "Layers", tracks: [top, bottom])
+
+        let plan = try CompositionPlan.make(sequence: sequence)
+
+        #expect(plan.videoTracks.count == 2)
+        #expect(plan.videoTracks[0][0].assetID == topClip.assetID)
+        #expect(plan.videoTracks[1][0].assetID == bottomClip.assetID)
+        #expect(plan.videoTracks[0][0].transform == ClipTransform(scale: 0.5))
+        #expect(plan.videoTracks[0][0].blendMode == .screen)
+    }
+
+    @Test("hidden video tracks are not rendered as layers")
+    func hiddenTrackIsNotALayer() throws {
+        let hidden = try Track(
+            kind: .video,
+            isHidden: true,
+            clips: [clip(source: 100, dest: 0, duration: 2)]
+        )
+        let visible = try Track(
+            kind: .video,
+            clips: [clip(source: 200, dest: 0, duration: 2)]
+        )
+
+        let plan = try CompositionPlan.make(
+            sequence: try Sequence(name: "Hidden layer", tracks: [hidden, visible])
+        )
+
+        #expect(plan.videoTracks.count == 1)
+        #expect(plan.videoTracks[0][0].assetID == visible.clips[0].assetID)
+    }
+
     private func range(_ start: Int64, _ end: Int64) throws -> TimeRange {
         try TimeRange(
             start: RationalTime(num: start, den: 1),

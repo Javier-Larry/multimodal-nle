@@ -1,18 +1,23 @@
 # Render Pipeline (L2) — spec
 
-Status: M4.0 implemented. `CompositionPlan`, multi-track playback, embedded
-video audio, H.264/HEVC/ProRes export, platform presets, and `.mnle` project
-documents work. The Metal `Compositor` is M4.1 and not implemented yet.
+Status: M4.1 implemented. `CompositionPlan`, layered playback, embedded video
+audio, a custom Metal compositor, transforms/opacity/blend modes, transitions,
+H.264/HEVC/ProRes export, platform presets, and `.mnle` project documents work.
+Keyframes, speed changes, color, masks, and text are later milestones.
 
-L2 depends only on L1. It owns media resolution, playback, composition, export,
-and the project-document wrapper. It does not know about Python sidecars or
-agent tools.
+L2 depends only on L1. It owns media resolution, playback, composition,
+rendering, export, and the project-document wrapper. It does not know about
+Python sidecars or agent tools.
 
 ## Composition plan
 
 - `CompositionPlan` is pure data and unit-tested without AVFoundation.
-- Video is flattened to one topmost-wins segment list: the first visible video
-  track covering an interval contributes it. Gaps stay gaps.
+- `videoTracks` keeps one segment list per visible video track, in display order
+  (top first). This is what the Metal compositor draws as layers.
+- `videoSegments` remains the older topmost-wins flattening for compatibility
+  and simple callers; it is not the render path.
+- Each `CompositionSegment` carries the clip transform, blend mode, and
+  `transitionOut` so the render plan needs no second model lookup.
 - `audioTracks` holds one segment list per unmuted audio track.
 - `embeddedAudioTracks` holds one segment list per unmuted video track. A video
   clip contributes its asset audio only when `Clip.audioMode == .embedded`.
@@ -24,8 +29,10 @@ agent tools.
 ## Playback
 
 - `AVCompositionBuilder` builds one `AVMutableComposition` for preview and
-  export. Video uses one composition track; every audio list becomes its own
-  audio track, mixed by AVFoundation.
+  export. Video uses one composition track per visible timeline video track;
+  every audio list becomes its own audio track, mixed by AVFoundation.
+- Video orientation is applied by the Metal compositor from each source track's
+  `preferredTransform`, not by the composition track.
 - The source `AVURLAsset` is kept alive through insertion with
   `withExtendedLifetime`. Tracks do not retain their asset, and a deallocated
   asset makes `insertTimeRange` fail with an opaque `-12780`.
@@ -35,14 +42,43 @@ agent tools.
 - Missing or short audio is skipped; silence is better than failing the whole
   preview.
 - `PlaybackController` owns the `AVPlayer`, drops stale rebuilds with a
-  generation counter, and seeks exactly.
+  generation counter, and seeks exactly. It attaches the same
+  `AVMutableVideoComposition` used by export.
 
-## Export (M4.0 fast path)
+## Metal compositor (M4.1)
 
-`SequenceExporter` uses `AVAssetExportSession` over the same composition as
-playback. This is deliberately not the final renderer: it carries multiple
-tracks, gaps, and embedded audio, but no effects, transitions, keyframes, or
-custom Metal composition.
+- `MetalVideoCompositor` conforms to `AVVideoCompositing` and is set as
+  `customVideoCompositorClass` on the video composition. Preview and export
+  therefore use the same renderer.
+- `RenderPlanBuilder` slices the timeline at every clip and transition
+  boundary and emits one `MetalCompositionInstruction` per interval.
+- Each instruction lists layers bottom-to-top. Layers carry track ID, transform,
+  blend mode, and source orientation. Transitions add a two-source layer.
+- `MetalFrameRenderer` renders into a BGRA `CVPixelBuffer` with a runtime-compiled
+  Metal library. It supports `normal`, `add`, `multiply`, and `screen` blends.
+- `ClipTransform` is applied per clip: aspect-fit, scale, rotation, normalized
+  position, and opacity. Positions are fractions of the render frame; positive
+  Y is down.
+- Transitions use the outgoing clip's handle. The overlay track is placed at the
+  cut, the incoming clip fades in, and the duration is shortened to the available
+  handle. No handle means a hard cut.
+- `crossDissolve`, `wipe`, and `slide` are implemented in one transition shader
+  with two textures.
+
+Known limits:
+
+- Transition geometry assumes full-frame clips; per-clip transforms are ignored
+  during the transition interval.
+- Transition source fitting uses the oriented aspect ratio but does not rotate
+  the texture; portrait clips with a 90° preferred transform need a follow-up.
+- Transitions are visual only; audio stays a hard cut until audio parameters.
+- Keyframes, speed changes, color, masks, and text are not in this renderer yet.
+
+## Export
+
+`SequenceExporter` uses `AVAssetExportSession` over the same composition and
+custom compositor as playback. The export preset still chooses the encoder; the
+frames come from Metal.
 
 ```swift
 let result = try await SequenceExporter().export(
@@ -81,7 +117,7 @@ let result = try await SequenceExporter().export(
 Export behavior:
 
 - The output frame rate is exact; frame duration is `1 / frameRate`.
-- Sources are aspect-fitted and centered with a per-segment transform.
+- Sources are aspect-fitted and centered by the Metal layer transform.
   Landscape into portrait gets pillarbox/letterbox bars, not stretching.
 - Gaps render black for their full duration.
 - When the composition has more than one audio track, the exporter attaches an
@@ -92,13 +128,12 @@ Export behavior:
 - A missing asset or an empty video timeline throws before an output file is
   left behind.
 
-Known limits for M4.0:
+Known limits for export:
 
 - Average bitrate is chosen by the AVFoundation preset; arbitrary bitrate and
   two-pass encoding arrive with the writer-based exporter.
-- Mixed source resolutions use per-segment fit transforms on one composition
-  track. The Metal compositor will replace this with a real render graph.
-- No transitions, color, masks, keyframes, or per-track blend modes yet.
+- The Metal compositor is required. There is no Core Image or built-in
+  compositor fallback.
 
 ## Project document (`.mnle`)
 
@@ -162,6 +197,7 @@ not the agent transport.
 
 - FFmpeg subprocess for DNxHD and GOP-level smartcut; not needed for M4.0.
 - Arbitrary bitrate/two-pass encoding via `AVAssetWriter`.
-- Metal compositor and the final `Compositor` protocol implementation (M4.1).
+- Keyframes, speed changes, and a dedicated `Compositor`/`RenderGraph` protocol.
+- Transition source rotation and audio crossfades.
 - HDR/EDR policy and color-space conversion.
 - Detached audio clips and link groups (声音分离).

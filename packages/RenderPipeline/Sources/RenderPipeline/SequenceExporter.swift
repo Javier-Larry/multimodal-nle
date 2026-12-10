@@ -26,7 +26,7 @@ public final class SequenceExporter {
         settings: ExportSettings,
         progress: (@MainActor (Double) -> Void)? = nil
     ) async throws -> ExportResult {
-        guard !plan.videoSegments.isEmpty else {
+        guard !plan.videoTracks.isEmpty else {
             throw ExportError.emptyTimeline
         }
         isCancelled = false
@@ -71,12 +71,11 @@ public final class SequenceExporter {
         assets: [AssetID: URL],
         settings: ExportSettings
     ) async throws -> AVAssetExportSession {
-        let composition = try await builder.makeComposition(plan: plan, assets: assets)
-        let videoComposition = try await makeVideoComposition(
+        let build = try await builder.makeBuild(plan: plan, assets: assets)
+        let videoComposition = RenderPlanBuilder.makeVideoComposition(
+            build: build,
             plan: plan,
-            composition: composition,
-            assets: assets,
-            settings: settings
+            settings: settings.renderSettings
         )
         try Task.checkCancellation()
         guard !isCancelled else {
@@ -84,7 +83,7 @@ public final class SequenceExporter {
         }
         guard
             let exportSession = AVAssetExportSession(
-                asset: composition,
+                asset: build.composition,
                 presetName: settings.codec.presetName
             )
         else {
@@ -92,7 +91,7 @@ public final class SequenceExporter {
         }
 
         exportSession.videoComposition = videoComposition
-        let audioTracks = composition.tracks(withMediaType: .audio)
+        let audioTracks = build.composition.tracks(withMediaType: .audio)
         if audioTracks.count > 1 {
             exportSession.audioMix = AVCompositionBuilder.unityAudioMix(tracks: audioTracks)
         }

@@ -1,10 +1,10 @@
 # NLE 功能差距计划
 
 对照用户给出的完整 NLE 功能清单，逐项盘点现状、评估难度、给出实现方式。
-仓库现状以 AGENTS.md §0 为准：L1 时间基元 + 模型 v2（多轨、轨道标志、内嵌原声）、四种编辑
-（insert/overwrite/ripple/trim）、剃刀/滑动/滑移、序列标记、undo/redo、L2 AVFoundation
-播放预览、视频导入、H.264/HEVC/ProRes 导出、平台预设、`.mnle` 工程保存/打开已完成；
-Metal Compositor、转场/关键帧/调色、L3/L4、UI/agent 接线未实现。
+仓库现状以 AGENTS.md §0 为准：L1 时间基元 + 模型 v2（多轨、轨道标志、内嵌原声、渲染字段）、
+四种编辑（insert/overwrite/ripple/trim）、剃刀/滑动/滑移、序列标记、undo/redo、L2 分层
+Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台预设、`.mnle` 工程保存/打开、
+变换/透明度/混合模式/转场已完成；关键帧/变速/调色/蒙版、L3/L4、UI/agent 接线未实现。
 代理（Proxy）功能已由人类决定取消，不再排期。
 
 ## 难度标尺
@@ -365,11 +365,11 @@ marker/track）、`expected_timeline_version`、plan 原子回滚、结构化错
 **出口**：真实素材导出 1920×1080/30fps MP4；`.mnle` 可重开；静音素材不产生空音轨；
 缺失素材可报告；全量回归绿。
 
-### M4.1 Compositor + 转场/变换（下一步）
-Metal 自定义合成器（`Compositor` 协议第一个真后端）+ 转场（叠化/闪白/推拉）+ 变换/裁剪/
-背景填充 + 混合模式；预览与导出共用同一渲染图。
-**参考**：MetalPetal/VideoIO、gl-transitions-swift（compositor 接入模式）、zaidbren/SimpleEditor。
-**出口**：能导出一个带空隙、多轨、转场和画中画的 H.264 文件，且与预览逐帧一致（Golden 对比）。
+### M4.1 Compositor + 转场/变换 — ✅ 已完成（2026-12-10）
+分层 Metal `AVVideoCompositing`、每轨一层、变换/透明度/混合模式、叠化/擦除/滑动转场、
+转场按出点 handle 自动截短、预览与导出共用同一渲染图（ADR 0010）。
+**出口**：画中画 + 转场导出通过真实像素断言；预览与导出共用 `MetalVideoCompositor`。
+**未做**：转场中的片段变换、转场源旋转、音频交叉淡化、关键帧/变速。
 
 ### M5 关键帧 + 常速变速 + 音频参数
 2.1 关键帧、2.2 缓动、2.12 常速变速、3.1 增益、3.2 淡化、3.3 音量关键帧。
