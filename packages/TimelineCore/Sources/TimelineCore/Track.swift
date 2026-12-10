@@ -88,6 +88,21 @@ public struct Track: Hashable, Sendable, Codable {
         }
     }
 
+    /// Returns a copy with new clips while preserving name, mute, hide, and
+    /// lock flags. Edit operations use this so they never silently reset
+    /// track state.
+    func replacingClips(_ clips: [Clip]) throws(TimelineModelError) -> Track {
+        try Track(
+            id: id,
+            kind: kind,
+            name: name,
+            isMuted: isMuted,
+            isHidden: isHidden,
+            isLocked: isLocked,
+            clips: clips
+        )
+    }
+
     /// Defaults are omitted so v1-shaped projects stay compact and readable.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)

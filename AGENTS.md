@@ -5,11 +5,11 @@
 
 ## 0. 当前状态与初始化顺序
 
-- 截至 2026-12-09：L1 时间基元、数据模型 v2（多轨道 + 轨道标志 + 标记）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 多轨播放链路、可见预览界面和 **AI headless 工具层** 已完成；导出/合成器未实现。
-  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，155 个测试、行覆盖 97%）、`packages/EditTools`（13 个工具的 typed invocation、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，11 个测试）、`packages/RenderPipeline`（多轨 `CompositionPlan`、`CMTime` 转换、AVFoundation 视频顶层优先合成与多音轨混音、`PlaybackController`，11 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，31 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0008、`tools/` 仓库内工具链。
-  - 未做：导出、Compositor/AssetResolver、项目保存/打开、MCP/HTTP transport、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览和 AI 工具引擎已完成；下一步是 Metal Compositor 与导出，每一步都必须先写不变量测试。
-- v0 范围（暂定）：单序列、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、一个 `trim_clip` tool；transition、CLIP/SAM、任意 effect DAG 后置。
+- 截至 2026-12-10：L1 时间基元、数据模型 v2（多轨道 + 轨道标志 + 标记）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 多轨播放链路、可见预览界面、**AI headless 工具层** 和 **M4.0 导出/工程保存** 已完成；Metal Compositor 未实现。
+  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、v1→v2 JSON 迁移、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，168 个测试、行覆盖 97.7%）、`packages/EditTools`（13 个工具的 typed invocation、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，11 个测试）、`packages/RenderPipeline`（多轨 `CompositionPlan` 含 `embeddedAudioTracks`、`CMTime` 转换、AVFoundation 顶层优先视频合成与多音轨混音、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI，31 个测试）、`packages/AppUI`（深色时间轴演示：NSView 自绘任意数量可调轨道、顶层优先预览、四种编辑、剃刀、滑动/滑移、标记、轨道增删与静音/隐藏/锁定、undo/redo、视频导入与 AVPlayer 预览，31 个模型测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、两个 Python sidecar 空壳（ruff/mypy/pytest 通过）、`docs/spec/` 三份草案、ADR 0001–0009、`tools/` 仓库内工具链。
+  - 未做：Metal Compositor、转场/关键帧/变速/调色/蒙版、素材重链 UI、MCP/HTTP transport、agent 接线与页面重做、Whisper/LanceDB、CI。代理（Proxy）功能已由人类决定取消，不再排期。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v2、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎、M4.0 导出与工程保存已完成；下一步是 M4.1 Metal Compositor，每一步都必须先写不变量测试。
+- v0 范围（暂定）：单序列、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、13 个编辑 tool；transition、关键帧、CLIP/SAM、任意 effect DAG 后置。
 - 未决事项（先问，不要自行发明）：L3/L4 IPC 选型（HTTP vs Unix socket）、Python sidecar 分发/签名/沙盒、是否引入 FFmpeg。
 - 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。
 - §0 与仓库实际不符时，以仓库为准并立即更新 §0。

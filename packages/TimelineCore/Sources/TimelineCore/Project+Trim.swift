@@ -30,13 +30,10 @@ extension Project {
                 id: clip.id,
                 assetID: clip.assetID,
                 sourceRange: sourceRange,
-                destRange: destRange
+                destRange: destRange,
+                audioMode: clip.audioMode
             )
-            tracks[location.trackIndex] = try Track(
-                id: track.id,
-                kind: track.kind,
-                clips: clips
-            )
+            tracks[location.trackIndex] = try track.replacingClips(clips)
             sequences[location.sequenceIndex] = try Sequence(
                 id: sequence.id,
                 name: sequence.name,

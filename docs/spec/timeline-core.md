@@ -81,6 +81,7 @@ Clip
   assetID: AssetID
   sourceRange: TimeRange        // range inside the asset
   destRange: TimeRange          // range on the sequence timeline
+  audioMode: embedded | muted   // embedded by default, omitted in JSON
 
 Marker
   id: MarkerID
@@ -104,6 +105,20 @@ is no public path that constructs an invalid model value.
 - v0 reuses `RationalTime` as the exact rational value (for example
   `{ "num": 30000, "den": 1001 }`). A dedicated `FrameRate` type can replace it
   later with a migration.
+
+### Embedded audio
+
+- A video clip keeps the audio that came with its asset by default
+  (`audioMode: embedded`). Importing a video therefore keeps its sound.
+- `audioMode: muted` drops the asset's audio for that clip; the picture is
+  unaffected. The field is omitted when it is `embedded`, so v1/v2 documents
+  decode unchanged.
+- Audio clips on audio tracks stay independent; there is no link ID in v2.
+  Moving or trimming a video clip moves its embedded audio automatically.
+- A video track's `isMuted` flag mutes the embedded audio of all its clips.
+  `isHidden` only hides the picture.
+- Track name, mute, hide, and lock flags survive every clip edit. Rebuilding a
+  track must never reset them.
 
 ## Edit semantics
 
@@ -293,7 +308,8 @@ defaults (`name == ""`, flags `false`).
               "destRange": {
                 "start": { "num": 0, "den": 1 },
                 "end": { "num": 5, "den": 1 }
-              }
+              },
+              "audioMode": "muted"
             }
           ]
         }
@@ -318,6 +334,7 @@ defaults (`name == ""`, flags `false`).
 ## Open questions
 
 - Transition handle negotiation (v1): reject vs. shorten automatically.
-- Whether audio and video clips share a link ID in v1.
+- Detached audio clips (声音分离) and link groups are deferred; video clips
+  carry their embedded audio for now.
 - Whether `FrameRate` should become a distinct type instead of `RationalTime`.
 - Where the persistent asset registry lives; v0 keeps it outside L1.

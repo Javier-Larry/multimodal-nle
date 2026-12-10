@@ -11,7 +11,8 @@ extension Project {
         at destination: RationalTime,
         in sequenceID: SequenceID,
         track trackID: TrackID,
-        id: ClipID = ClipID()
+        id: ClipID = ClipID(),
+        audioMode: ClipAudioMode = .embedded
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -26,7 +27,8 @@ extension Project {
                 id: id,
                 assetID: assetID,
                 sourceRange: sourceRange,
-                destRange: TimeRange(start: destination, end: destination + duration)
+                destRange: TimeRange(start: destination, end: destination + duration),
+                audioMode: audioMode
             )
 
             var clips: [Clip] = []
@@ -59,7 +61,7 @@ extension Project {
                 clips.append(newClip)
             }
 
-            let newTrack = try Track(id: track.id, kind: track.kind, clips: clips)
+            let newTrack = try track.replacingClips(clips)
             return try replacingTrack(at: location, with: newTrack)
         } catch {
             throw mapEditError(error)
@@ -77,7 +79,8 @@ extension Project {
         destRange: TimeRange,
         in sequenceID: SequenceID,
         track trackID: TrackID,
-        id: ClipID = ClipID()
+        id: ClipID = ClipID(),
+        audioMode: ClipAudioMode = .embedded
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -91,7 +94,8 @@ extension Project {
                 id: id,
                 assetID: assetID,
                 sourceRange: sourceRange,
-                destRange: destRange
+                destRange: destRange,
+                audioMode: audioMode
             )
 
             var clips: [Clip] = []
@@ -125,7 +129,7 @@ extension Project {
                 ?? clips.endIndex
             clips.insert(newClip, at: insertionIndex)
 
-            let newTrack = try Track(id: track.id, kind: track.kind, clips: clips)
+            let newTrack = try track.replacingClips(clips)
             return try replacingTrack(at: location, with: newTrack)
         } catch {
             throw mapEditError(error)
@@ -180,7 +184,7 @@ extension Project {
                 }
             }
 
-            let newTrack = try Track(id: track.id, kind: track.kind, clips: clips)
+            let newTrack = try track.replacingClips(clips)
             return try replacingTrack(at: location, with: newTrack)
         } catch {
             throw mapEditError(error)
@@ -250,7 +254,8 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
         destRange: TimeRange(
             start: clip.destRange.start + delta,
             end: clip.destRange.end + delta
-        )
+        ),
+        audioMode: clip.audioMode
     )
 }
 
@@ -261,7 +266,8 @@ func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
         id: clip.id,
         assetID: clip.assetID,
         sourceRange: TimeRange(start: clip.sourceRange.start, end: sourceEnd),
-        destRange: TimeRange(start: clip.destRange.start, end: end)
+        destRange: TimeRange(start: clip.destRange.start, end: end),
+        audioMode: clip.audioMode
     )
 }
 
@@ -276,6 +282,7 @@ func rightRemainder(
         id: id,
         assetID: clip.assetID,
         sourceRange: TimeRange(start: sourceStart, end: clip.sourceRange.end),
-        destRange: TimeRange(start: start, end: clip.destRange.end)
+        destRange: TimeRange(start: start, end: clip.destRange.end),
+        audioMode: clip.audioMode
     )
 }

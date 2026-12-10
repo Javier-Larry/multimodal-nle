@@ -122,7 +122,7 @@ extension TimelineDemoModel {
             previewMessage = previewDescription(error)
             return
         }
-        let hasAudio = plan.audioTracks.contains { !$0.isEmpty }
+        let hasAudio = plan.allAudioTracks.contains { !$0.isEmpty }
         guard !plan.videoSegments.isEmpty || hasAudio else {
             playback.stop()
             return

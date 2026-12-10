@@ -33,23 +33,36 @@ public struct CompositionSegment: Hashable, Sendable {
 public struct CompositionPlan: Hashable, Sendable {
     public let videoSegments: [CompositionSegment]
     public let audioTracks: [[CompositionSegment]]
+    /// Audio carried by video clips, one segment list per video track.
+    ///
+    /// Kept separate from `audioTracks` so callers can tell music/voice-over
+    /// tracks apart from the sound that came with the picture. A video track's
+    /// mute flag controls this audio; hiding the track only hides its picture.
+    public let embeddedAudioTracks: [[CompositionSegment]]
     public let duration: RationalTime
 
     /// Single-track compatibility accessor.
     public var segments: [CompositionSegment] { videoSegments }
 
+    /// Every audio list that must be mixed, in a stable order.
+    public var allAudioTracks: [[CompositionSegment]] {
+        audioTracks + embeddedAudioTracks
+    }
+
     public init(
         videoSegments: [CompositionSegment],
         audioTracks: [[CompositionSegment]] = [],
+        embeddedAudioTracks: [[CompositionSegment]] = [],
         duration: RationalTime
     ) {
         self.videoSegments = videoSegments
         self.audioTracks = audioTracks
+        self.embeddedAudioTracks = embeddedAudioTracks
         self.duration = duration
     }
 
     public init(segments: [CompositionSegment], duration: RationalTime) {
-        self.init(videoSegments: segments, audioTracks: [], duration: duration)
+        self.init(videoSegments: segments, duration: duration)
     }
 
     /// Clips are already ordered and non-overlapping in L1, so building the
@@ -77,6 +90,18 @@ public struct CompositionPlan: Hashable, Sendable {
             .filter { $0.kind == .audio && !$0.isMuted }
             .map { $0.clips.map(segment) }
 
+        // Video clips keep the sound they were shot with. Hiding a video track
+        // only hides the picture; muting it is the explicit way to drop its
+        // embedded audio. This mirrors how editors separate "hide" and "mute".
+        let embeddedAudioTracks = sequence.tracks
+            .filter { $0.kind == .video && !$0.isMuted }
+            .map { track in
+                track.clips
+                    .filter { $0.audioMode == .embedded }
+                    .map(segment)
+            }
+            .filter { !$0.isEmpty }
+
         let duration = sequence.tracks
             .flatMap(\.clips)
             .map(\.destRange.end)
@@ -85,6 +110,7 @@ public struct CompositionPlan: Hashable, Sendable {
         return CompositionPlan(
             videoSegments: videoSegments,
             audioTracks: audioTracks,
+            embeddedAudioTracks: embeddedAudioTracks,
             duration: duration
         )
     }

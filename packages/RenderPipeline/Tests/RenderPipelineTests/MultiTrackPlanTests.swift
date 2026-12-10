@@ -105,7 +105,69 @@ struct MultiTrackPlanTests {
 
         #expect(plan.videoSegments.isEmpty)
         #expect(plan.audioTracks.isEmpty)
+        #expect(plan.embeddedAudioTracks.isEmpty)
         #expect(plan.duration == .zero)
+    }
+
+    @Test("video clips contribute their embedded audio by default")
+    func videoClipsContributeAudio() throws {
+        let video = try Track(
+            kind: .video,
+            clips: [
+                clip(source: 100, dest: 0, duration: 3),
+                clip(source: 200, dest: 5, duration: 2)
+            ]
+        )
+
+        let plan = try CompositionPlan.make(
+            sequence: try Sequence(name: "Embedded", tracks: [video])
+        )
+
+        #expect(plan.embeddedAudioTracks.count == 1)
+        #expect(plan.embeddedAudioTracks[0].count == 2)
+        #expect(plan.embeddedAudioTracks[0][0].destRange == (try range(0, 3)))
+        #expect(plan.embeddedAudioTracks[0][1].destRange == (try range(5, 7)))
+    }
+
+    @Test("muted clips and muted video tracks drop embedded audio")
+    func mutedSourcesDropEmbeddedAudio() throws {
+        let mixed = try Track(
+            kind: .video,
+            clips: [
+                clip(source: 100, dest: 0, duration: 2),
+                clip(source: 200, dest: 2, duration: 2, audioMode: .muted)
+            ]
+        )
+        let mutedTrack = try Track(
+            kind: .video,
+            isMuted: true,
+            clips: [clip(source: 300, dest: 0, duration: 2)]
+        )
+
+        let plan = try CompositionPlan.make(
+            sequence: try Sequence(name: "Muted", tracks: [mixed, mutedTrack])
+        )
+
+        #expect(plan.embeddedAudioTracks.count == 1)
+        #expect(plan.embeddedAudioTracks[0].count == 1)
+        #expect(plan.embeddedAudioTracks[0][0].assetID == mixed.clips[0].assetID)
+    }
+
+    @Test("hiding a video track keeps its embedded audio")
+    func hiddenTrackKeepsAudio() throws {
+        let hidden = try Track(
+            kind: .video,
+            isHidden: true,
+            clips: [clip(source: 100, dest: 0, duration: 4)]
+        )
+
+        let plan = try CompositionPlan.make(
+            sequence: try Sequence(name: "Hidden", tracks: [hidden])
+        )
+
+        #expect(plan.videoSegments.isEmpty)
+        #expect(plan.embeddedAudioTracks.count == 1)
+        #expect(plan.embeddedAudioTracks[0][0].destRange == (try range(0, 4)))
     }
 
     @Test("adjacent segments from the same asset merge")
@@ -135,11 +197,17 @@ struct MultiTrackPlanTests {
         )
     }
 
-    private func clip(source: Int64, dest: Int64, duration: Int64) throws -> Clip {
+    private func clip(
+        source: Int64,
+        dest: Int64,
+        duration: Int64,
+        audioMode: ClipAudioMode = .embedded
+    ) throws -> Clip {
         try Clip(
             assetID: AssetID(),
             sourceRange: range(source, source + duration),
-            destRange: range(dest, dest + duration)
+            destRange: range(dest, dest + duration),
+            audioMode: audioMode
         )
     }
 }

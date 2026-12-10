@@ -4,7 +4,9 @@ A macOS-native, agent-operable multimodal video editor. This repository is in
 early implementation: the L1 timeline model supports multi-track sequences with
 razor/slide/slip/markers and JSON v2 migration; the app imports local video,
 plays an AVFoundation preview of the layered timeline, and supports undo/redo;
-export and agent tooling do not.
+L2 exports H.264/HEVC/ProRes and saves `.mnle` project documents. The AI tool
+engine exists as a headless library; transport, agent wiring, and the new UI are
+deliberately later.
 
 ## Quick start
 
@@ -17,8 +19,14 @@ swift test --package-path packages/TimelineCore
 # Headless AI tool engine
 swift test --package-path packages/EditTools
 
-# L2 composition/playback tests
+# L2 composition/playback/export tests
 swift test --package-path packages/RenderPipeline
+
+# Headless export smoke test (writes an MP4 and a .mnle document)
+swift run --package-path packages/RenderPipeline nle-export \
+  --input tools/.cache/sample.mp4 \
+  --output tools/.cache/m4-demo.mp4 \
+  --preset youtube --fps 30
 
 # AppUI model tests
 swift test --package-path packages/AppUI
@@ -42,16 +50,19 @@ swiftlint --strict
 
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
   `TimeRange`, UUID IDs, the v2 Project/Sequence/Track/Clip model with markers,
-  track flags, validated JSON and v1→v2 migration, and trim/insert/overwrite/
-  ripple, razor split, slide, slip, marker, and track edits; 155 tests and 97%
-  line coverage.
+  track flags, embedded-audio mode, validated JSON and v1→v2 migration, and
+  trim/insert/overwrite/ripple, razor split, slide, slip, marker, and track
+  edits; 168 tests and 97.7% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 13 typed tool
   invocations, `expected_timeline_version`, atomic plans with rollback,
   structured error codes, generated-ID results, and JSON in/out; 11 tests.
   The contract is `docs/spec/agent-tools.yaml` (v2).
 - `packages/RenderPipeline`: pure multi-track `CompositionPlan` (topmost-wins
-  video, per-track audio), exact `CMTime` conversion, an AVFoundation builder
-  that layers video and mixes audio tracks, and a `PlaybackController`; 11 tests.
+  video, per-track audio, embedded video audio), exact `CMTime` conversion, an
+  AVFoundation builder that layers video and mixes audio tracks, a
+  `PlaybackController`, H.264/HEVC/ProRes export with platform presets and
+  progress/cancel, `.mnle` project documents with security-scoped bookmarks,
+  and a headless `nle-export` smoke command; 31 tests.
 - `packages/AppUI`: dark timeline demo with an AVPlayer preview. The canvas is
   an NSView drawing a ruler, any number of resizable tracks, clips, markers, and
   a draggable edit line; buttons run insert, overwrite, ripple delete, and trim,
@@ -65,16 +76,16 @@ swiftlint --strict
 
 ## Not implemented yet
 
-- Project persistence to disk (the model serializes; save/open is not wired).
-- Export, the `Compositor` protocol backend, bookmarks, and Golden tests.
+- Metal `Compositor`, transitions, keyframes, speed changes, color, masks.
+- Media relinking UI and autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine; per-launch auth.
 - Whisper/MLX, LanceDB, CLIP/SAM.
-- MCP server and the LLM tool loop.
+- Agent wiring, the LLM tool loop, and the redesigned pages.
+- Golden-file comparison for export.
 
-The next implementation step is the Metal compositor plus export, then wiring the
-tool engine to a local transport, following `docs/spec/timeline-core.md` and
-`docs/spec/agent-tools.yaml` test-first. Do not start L4 before the L1 tool
-surface is stable.
+The next implementation step is M4.1: the Metal compositor, using the same
+`CompositionPlan` and export settings, following `docs/spec/render-pipeline.md`
+test-first. UI and agent wiring stay last per the owner's ordering.
 
 ## Toolchain
 
@@ -95,7 +106,7 @@ Python 3.12.10 installed by ADR 0003.
 apps/MultimodalNLE/          SwiftUI app entrypoint
 packages/TimelineCore/       L1, pure Swift, no UI/AV dependencies
 packages/EditTools/          AI tool engine, depends only on L1
-packages/RenderPipeline/     L2, AVFoundation/Metal later
+packages/RenderPipeline/     L2 playback/export, Metal compositor later
 packages/AppUI/              SwiftUI views
 services/semantic/           L3 Python sidecar (ML later)
 services/agent/              L4 Python/MCP sidecar (LLM later)

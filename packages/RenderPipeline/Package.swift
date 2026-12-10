@@ -20,6 +20,13 @@ let package = Package(
         .testTarget(
             name: "RenderPipelineTests",
             dependencies: ["RenderPipeline"]
+        ),
+        .executableTarget(
+            name: "nle-export",
+            dependencies: [
+                "RenderPipeline",
+                .product(name: "TimelineCore", package: "TimelineCore")
+            ]
         )
     ],
     swiftLanguageModes: [.v6]

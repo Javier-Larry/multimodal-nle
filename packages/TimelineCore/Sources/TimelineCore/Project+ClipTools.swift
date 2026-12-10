@@ -87,7 +87,8 @@ extension Project {
                 id: clip.id,
                 assetID: clip.assetID,
                 sourceRange: TimeRange(start: start, end: end),
-                destRange: clip.destRange
+                destRange: clip.destRange,
+                audioMode: clip.audioMode
             )
             var clips = trackClips(at: location)
             clips[location.clipIndex] = slipped
@@ -183,11 +184,7 @@ extension Project {
             let sequence = sequences[location.sequenceIndex]
             var tracks = sequence.tracks
             let track = tracks[location.trackIndex]
-            tracks[location.trackIndex] = try Track(
-                id: track.id,
-                kind: track.kind,
-                clips: clips
-            )
+            tracks[location.trackIndex] = try track.replacingClips(clips)
             sequences[location.sequenceIndex] = try Sequence(
                 id: sequence.id,
                 name: sequence.name,
