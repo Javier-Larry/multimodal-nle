@@ -25,6 +25,10 @@ public struct Clip: Hashable, Sendable, Codable {
     public let transitionOut: Transition?
     public let animation: ClipAnimation?
     public let audio: ClipAudioSettings
+    public let color: ClipColorGrade
+    public let lut: ClipLUT?
+    public let chromaKey: ClipChromaKey?
+    public let masks: [ClipMask]
 
     public init(
         id: ClipID = ClipID(),
@@ -37,24 +41,24 @@ public struct Clip: Hashable, Sendable, Codable {
         blendMode: ClipBlendMode = .normal,
         transitionOut: Transition? = nil,
         animation: ClipAnimation? = nil,
-        audio: ClipAudioSettings = .unity
+        audio: ClipAudioSettings = .unity,
+        color: ClipColorGrade = .identity,
+        lut: ClipLUT? = nil,
+        chromaKey: ClipChromaKey? = nil,
+        masks: [ClipMask] = []
     ) throws(TimelineModelError) {
-        guard sourceRange.duration > .zero else {
-            throw .emptySourceRange
-        }
-        let expectedDuration = try speed.destinationDuration(forSource: sourceRange.duration)
-        guard destRange.duration == expectedDuration else {
-            throw .clipDurationMismatch
-        }
-        guard transform.isValid else {
-            throw .invalidTransform
-        }
-        guard animation?.isValid(for: destRange.duration) ?? true else {
-            throw .invalidAnimation
-        }
-        guard audio.isValid(for: destRange.duration) else {
-            throw .invalidAudio
-        }
+        try Self.validateTiming(
+            sourceRange: sourceRange,
+            destRange: destRange,
+            speed: speed
+        )
+        try Self.validateEffects(
+            transform: transform,
+            animation: animation,
+            audio: audio,
+            masks: masks,
+            duration: destRange.duration
+        )
 
         self.id = id
         self.assetID = assetID
@@ -67,6 +71,50 @@ public struct Clip: Hashable, Sendable, Codable {
         self.transitionOut = transitionOut
         self.animation = animation
         self.audio = audio
+        self.color = color
+        self.lut = lut
+        self.chromaKey = chromaKey
+        self.masks = masks
+    }
+
+    private static func validateTiming(
+        sourceRange: TimeRange,
+        destRange: TimeRange,
+        speed: ClipSpeed
+    ) throws(TimelineModelError) {
+        guard sourceRange.duration > .zero else {
+            throw .emptySourceRange
+        }
+        let expectedDuration = try speed.destinationDuration(
+            forSource: sourceRange.duration
+        )
+        guard destRange.duration == expectedDuration else {
+            throw .clipDurationMismatch
+        }
+    }
+
+    private static func validateEffects(
+        transform: ClipTransform,
+        animation: ClipAnimation?,
+        audio: ClipAudioSettings,
+        masks: [ClipMask],
+        duration: RationalTime
+    ) throws(TimelineModelError) {
+        guard transform.isValid else {
+            throw .invalidTransform
+        }
+        guard animation?.isValid(for: duration) ?? true else {
+            throw .invalidAnimation
+        }
+        guard audio.isValid(for: duration) else {
+            throw .invalidAudio
+        }
+        guard
+            masks.count <= 16,
+            Set(masks.map(\.id)).count == masks.count
+        else {
+            throw .invalidMask
+        }
     }
 
     /// Evaluates the keyframed transform at a clip-local destination time.
@@ -89,6 +137,10 @@ public struct Clip: Hashable, Sendable, Codable {
         case transitionOut
         case animation
         case audio
+        case color
+        case lut
+        case chromaKey
+        case masks
     }
 
     public init(from decoder: Decoder) throws {
@@ -115,9 +167,7 @@ public struct Clip: Hashable, Sendable, Codable {
         let animation = try container.decodeIfPresent(
             ClipAnimation.self, forKey: .animation
         )
-        let audio = try container.decode(
-            ClipAudioSettings.self, forKey: .audio, default: .unity
-        )
+        let effects = try Self.decodeEffects(from: container)
 
         do {
             try self.init(
@@ -131,7 +181,11 @@ public struct Clip: Hashable, Sendable, Codable {
                 blendMode: blendMode,
                 transitionOut: transitionOut,
                 animation: animation,
-                audio: audio
+                audio: effects.audio,
+                color: effects.color,
+                lut: effects.lut,
+                chromaKey: effects.chromaKey,
+                masks: effects.masks
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -140,6 +194,35 @@ public struct Clip: Hashable, Sendable, Codable {
                 debugDescription: "Invalid clip: \(error)"
             )
         }
+    }
+
+    private struct Effects {
+        let audio: ClipAudioSettings
+        let color: ClipColorGrade
+        let lut: ClipLUT?
+        let chromaKey: ClipChromaKey?
+        let masks: [ClipMask]
+    }
+
+    private static func decodeEffects(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> Effects {
+        Effects(
+            audio: try container.decode(
+                ClipAudioSettings.self, forKey: .audio, default: .unity
+            ),
+            color: try container.decode(
+                ClipColorGrade.self, forKey: .color, default: .identity
+            ),
+            lut: try container.decodeIfPresent(ClipLUT.self, forKey: .lut),
+            chromaKey: try container.decodeIfPresent(
+                ClipChromaKey.self,
+                forKey: .chromaKey
+            ),
+            masks: try container.decode(
+                [ClipMask].self, forKey: .masks, default: []
+            )
+        )
     }
 
     /// Defaults are omitted so v2 projects stay compact and v1-shaped clips
@@ -166,6 +249,14 @@ public struct Clip: Hashable, Sendable, Codable {
         try container.encodeIfPresent(animation, forKey: .animation)
         if !audio.isUnity {
             try container.encode(audio, forKey: .audio)
+        }
+        if !color.isIdentity {
+            try container.encode(color, forKey: .color)
+        }
+        try container.encodeIfPresent(lut, forKey: .lut)
+        try container.encodeIfPresent(chromaKey, forKey: .chromaKey)
+        if !masks.isEmpty {
+            try container.encode(masks, forKey: .masks)
         }
     }
 }

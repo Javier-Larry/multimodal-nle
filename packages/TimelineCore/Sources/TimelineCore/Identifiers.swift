@@ -84,6 +84,27 @@ public struct ClipID: Hashable, Sendable, Codable, CustomStringConvertible {
     }
 }
 
+/// Stable identity for a mask attached to a clip.
+public struct MaskID: Hashable, Sendable, Codable, CustomStringConvertible {
+    public let rawValue: UUID
+
+    public init(rawValue: UUID = UUID()) {
+        self.rawValue = rawValue
+    }
+
+    public var description: String {
+        rawValue.uuidString.lowercased()
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.rawValue = try UUIDCoding.decode(from: decoder)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try UUIDCoding.encode(rawValue, to: encoder)
+    }
+}
+
 /// Stable identity for a marker.
 public struct MarkerID: Hashable, Sendable, Codable, CustomStringConvertible {
     public let rawValue: UUID

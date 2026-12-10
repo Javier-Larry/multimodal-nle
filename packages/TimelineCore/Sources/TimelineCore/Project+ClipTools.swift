@@ -94,7 +94,11 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: clip.transitionOut,
                 animation: clip.animation,
-                audio: clip.audio
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
             )
             var clips = trackClips(at: location)
             clips[location.clipIndex] = slipped

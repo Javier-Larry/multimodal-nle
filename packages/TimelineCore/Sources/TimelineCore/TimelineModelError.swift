@@ -14,4 +14,8 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case invalidSpeed
     case invalidAnimation
     case invalidAudio
+    case invalidColor
+    case invalidLUT
+    case invalidChromaKey
+    case invalidMask
 }

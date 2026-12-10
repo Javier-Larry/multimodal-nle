@@ -17,7 +17,11 @@ extension Project {
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
         animation: ClipAnimation? = nil,
-        audio: ClipAudioSettings = .unity
+        audio: ClipAudioSettings = .unity,
+        color: ClipColorGrade = .identity,
+        lut: ClipLUT? = nil,
+        chromaKey: ClipChromaKey? = nil,
+        masks: [ClipMask] = []
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -38,7 +42,11 @@ extension Project {
                 transform: transform,
                 blendMode: blendMode,
                 animation: animation,
-                audio: audio
+                audio: audio,
+                color: color,
+                lut: lut,
+                chromaKey: chromaKey,
+                masks: masks
             )
 
             let clips = try inserted(
@@ -71,7 +79,11 @@ extension Project {
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
         animation: ClipAnimation? = nil,
-        audio: ClipAudioSettings = .unity
+        audio: ClipAudioSettings = .unity,
+        color: ClipColorGrade = .identity,
+        lut: ClipLUT? = nil,
+        chromaKey: ClipChromaKey? = nil,
+        masks: [ClipMask] = []
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -91,7 +103,11 @@ extension Project {
                 transform: transform,
                 blendMode: blendMode,
                 animation: animation,
-                audio: audio
+                audio: audio,
+                color: color,
+                lut: lut,
+                chromaKey: chromaKey,
+                masks: masks
             )
 
             let clips = try overwritten(
@@ -306,7 +322,11 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
         blendMode: clip.blendMode,
         transitionOut: clip.transitionOut,
         animation: clip.animation,
-        audio: clip.audio
+        audio: clip.audio,
+        color: clip.color,
+        lut: clip.lut,
+        chromaKey: clip.chromaKey,
+        masks: clip.masks
     )
 }
 
@@ -325,7 +345,11 @@ func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
         transform: clip.transform,
         blendMode: clip.blendMode,
         animation: try clip.animation?.windowed(window),
-        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration)
+        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration),
+        color: clip.color,
+        lut: clip.lut,
+        chromaKey: clip.chromaKey,
+        masks: clip.masks
     )
 }
 
@@ -349,6 +373,10 @@ func rightRemainder(
         blendMode: clip.blendMode,
         transitionOut: clip.transitionOut,
         animation: try clip.animation?.windowed(window),
-        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration)
+        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration),
+        color: clip.color,
+        lut: clip.lut,
+        chromaKey: clip.chromaKey,
+        masks: clip.masks
     )
 }

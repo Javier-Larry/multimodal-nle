@@ -75,7 +75,11 @@ extension Project {
             audio: try clip.audio.windowed(
                 window,
                 oldDuration: clip.destRange.duration
-            )
+            ),
+            color: clip.color,
+            lut: clip.lut,
+            chromaKey: clip.chromaKey,
+            masks: clip.masks
         )
     }
 

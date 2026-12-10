@@ -31,7 +31,11 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: clip.transitionOut,
                 animation: try clip.animation?.mappingTimes(mapTime),
-                audio: try clip.audio.mappingTimes(mapTime)
+                audio: try clip.audio.mappingTimes(mapTime),
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
             )
         }
     }
@@ -52,7 +56,11 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: clip.transitionOut,
                 animation: clip.animation,
-                audio: clip.audio
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
             )
         }
     }
@@ -73,7 +81,11 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: clip.transitionOut,
                 animation: animation,
-                audio: clip.audio
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
             )
         }
     }
@@ -94,7 +106,111 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: clip.transitionOut,
                 animation: clip.animation,
-                audio: audio
+                audio: audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
+    public func settingClipColor(
+        _ clipID: ClipID,
+        color: ClipColorGrade
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
+    public func settingClipLUT(
+        _ clipID: ClipID,
+        lut: ClipLUT?
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
+    public func settingClipChromaKey(
+        _ clipID: ClipID,
+        chromaKey: ClipChromaKey?
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
+    public func settingClipMasks(
+        _ clipID: ClipID,
+        masks: [ClipMask]
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: masks
             )
         }
     }
@@ -115,7 +231,11 @@ extension Project {
                 blendMode: clip.blendMode,
                 transitionOut: transition,
                 animation: clip.animation,
-                audio: clip.audio
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
             )
         }
     }
