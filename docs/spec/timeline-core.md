@@ -1,10 +1,12 @@
 # Timeline Core (L1) — v0 spec
 
-Status: M5 implemented, schema v2. `RationalTime`, `TimeRange`, the
+Status: M6 implemented, schema v2. `RationalTime`, `TimeRange`, the
 `Project`/`Sequence`/`Track`/`Clip`/`Marker` model, constant speed, transform
-keyframes, audio gain/fades/automation, trim/insert/overwrite/ripple,
-razor split, slide, slip, markers, multi-track ordering, track flags, and undo
-are implemented. Effects, keyframes, and the agent tool layer are not.
+keyframes, audio gain/fades/automation, color grade, `.cube` LUT references,
+chroma key, polygon masks, trim/insert/overwrite/ripple, razor split, slide,
+slip, markers, multi-track ordering, track flags, and undo are implemented.
+Text, arbitrary effect graphs, secondary grading, and the agent tool surface for
+the M4–M6 fields are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -89,6 +91,10 @@ Clip
   transitionOut: Transition?    // at the cut after this clip
   animation: ClipAnimation?     // transform keyframes, omitted when nil
   audio: ClipAudioSettings      // unity by default, omitted at unity
+  color: ClipColorGrade         // identity by default, omitted in JSON
+  lut: ClipLUT?                 // external .cube reference, omitted when nil
+  chromaKey: ClipChromaKey?     // omitted when absent
+  masks: [ClipMask]             // empty by default, omitted in JSON
 
 ClipSpeed
   num: Int64 > 0
@@ -124,6 +130,39 @@ AudioKeyframe
   gain: Double                  // 0...1 linear
   easing: linear | easeIn | easeOut | easeInOut
 
+ClipColorGrade
+  exposure: Double = 0          // -4...4 stops
+  contrast: Double = 0          // -1...1
+  saturation: Double = 1        // 0...2
+  temperature: Double = 0       // -1...1, positive warms
+  tint: Double = 0              // -1...1
+
+ClipLUT
+  path: String                  // absolute path to a .cube file
+  gridSize: Int                 // 2...64; must match LUT_3D_SIZE
+  strength: Double = 1          // 0...1 blend against the graded picture
+
+ClipColorRGB
+  red: Double                   // 0...1
+  green: Double                 // 0...1
+  blue: Double                  // 0...1
+
+ClipChromaKey
+  keyColor: ClipColorRGB = green
+  tolerance: Double = 0.2       // 0...1 Cb/Cr distance that is fully keyed
+  softness: Double = 0.1        // 0...1 width of the matte transition
+  spill: Double = 0.5           // 0...1 despill strength
+
+ClipMask
+  id: MaskID
+  points: [MaskPoint]           // 3...256; closed, straight-line polygon
+  feather: Double = 0           // 0...0.5 normalized edge width
+  isInverted: Bool = false
+
+MaskPoint
+  x: Double                     // 0...1 normalized clip coordinate
+  y: Double                     // 0...1, top-down
+
 Transition
   kind: crossDissolve | wipe | slide
   duration: RationalTime        // > 0, <= both adjacent destination durations
@@ -136,9 +175,10 @@ Marker
 ```
 
 Deferred until the first feature that needs them: `Bin`/asset registry,
-arbitrary effect node graphs, color/mask/text animation, and speed ramps.
-L1 stores only `AssetID`; the App/L2 asset resolver owns file URLs, bookmarks,
-and media metadata.
+arbitrary effect node graphs, secondary grading, animated mask paths, bezier
+handles, text, and speed ramps. L1 stores only `AssetID`; the App/L2 asset
+resolver owns file URLs, bookmarks, and media metadata. A LUT stays a path plus
+a grid size because L1 must not read files.
 
 Public initializers and JSON decoders both validate the invariants below. There
 is no public path that constructs an invalid model value.
@@ -369,6 +409,14 @@ They never mutate the original project.
     appends. Removing a track with clips is rejected.
 12. A locked track rejects every clip edit with `trackLocked(TrackID)`.
     Locking is per track and does not affect markers.
+13. Color, LUT, chroma-key, and mask values are validated by their initializers
+    and decoders. A clip holds at most 16 masks, mask IDs are unique on the
+    clip, and every `MaskPoint` is finite and inside `0...1`.
+14. Masks are straight-line polygons in normalized clip coordinates. Feather is
+    a normalized edge width, not a pixel value, so preview and export rasterize
+    the same coverage at any resolution.
+15. Color and key fields are additive: a clip without them encodes exactly like
+    a pre-M6 clip and decodes without a migration.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 
@@ -390,9 +438,10 @@ They never mutate the original project.
   `invariant_violation`, or `internal_error`; input is never silently corrected.
 - `ToolEngine` is transport-agnostic. MCP/HTTP transport and per-launch auth are
   still open; the engine accepts and returns JSON at the boundary.
-- M5 model fields (`speed`, `animation`, `audio`, `transform`, `transitionOut`)
-  are not exposed as tools yet. Adding them requires the schema update,
-  implementation, tests, and prompt update required by `AGENTS.md` §4.
+- M4–M6 model fields (`speed`, `animation`, `audio`, `transform`,
+  `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are not exposed as tools
+  yet. Adding them requires the schema update, implementation, tests, and prompt
+  update required by `AGENTS.md` §4.
 
 ## JSON sketch (v2)
 
@@ -466,7 +515,33 @@ defaults (`name == ""`, flags `false`).
                     "gain": 0.5
                   }
                 ]
-              }
+              },
+              "color": {
+                "exposure": 0.2,
+                "saturation": 1.1
+              },
+              "lut": {
+                "path": "/Users/me/LUTs/warm.cube",
+                "gridSize": 17,
+                "strength": 0.6
+              },
+              "chromaKey": {
+                "keyColor": { "red": 0, "green": 1, "blue": 0 },
+                "tolerance": 0.22,
+                "softness": 0.12,
+                "spill": 0.8
+              },
+              "masks": [
+                {
+                  "id": "6b1f0c3e-9a4d-4f62-8e37-1d2c3b4a5f60",
+                  "points": [
+                    { "x": 0.1, "y": 0.1 },
+                    { "x": 0.9, "y": 0.1 },
+                    { "x": 0.5, "y": 0.9 }
+                  ],
+                  "feather": 0.02
+                }
+              ]
             }
           ]
         }
@@ -479,8 +554,9 @@ defaults (`name == ""`, flags `false`).
 ## Out of scope for v0
 
 - Bins and the asset registry.
-- Arbitrary effect graphs; M5 only animates `ClipTransform` properties.
-- Color, masks, and text keyframes.
+- Arbitrary effect graphs; M4.1–M6 use one linear grade/key/mask chain.
+- Animated color, mask, or text keyframes; M5 only animates `ClipTransform`.
+- Secondary grading (qualifiers/windows), camera matching, motion tracking.
 - Speed ramps, reverse, freeze frames.
 - Audio filters, EQ, compression, and positive dB gain.
 - Nested sequences and multicam.

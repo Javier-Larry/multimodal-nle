@@ -98,13 +98,13 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
 |---|---|---|---|
 | 2.1 | 关键帧动画（位置/缩放/旋转/不透明度） | ✅ `Clip.animation` + 逐帧 Metal 求值 | — |
 | 2.2 | 贝塞尔缓动曲线 | ✅ 预设 linear/easeIn/easeOut/easeInOut；自由手柄后置 | — |
-| 2.3 | 基础调色（色轮/曲线/色相-饱和曲线） | ❌ | ★★★ |
-| 2.4 | LUT 导入 | ❌ | ★★（依赖 2.3） |
-| 2.5 | 示波器（波形/矢量图） | ❌ | ★★★（依赖 2.3） |
+| 2.3 | 基础调色（色轮/曲线/色相-饱和曲线） | ✅ `ClipColorGrade` + Metal 色彩链；色轮/曲线 UI 后置 | — |
+| 2.4 | LUT 导入 | ✅ 自写 `.cube` 解析 + Metal 3D 纹理 | — |
+| 2.5 | 示波器（波形/矢量图） | ✅ headless `ScopeAnalyzer`；绘制 UI 后置 | — |
 | 2.6 | 二级调色（限定区域） | ❌ | ★★★★★ |
 | 2.7 | 镜头匹配 | ❌ | ★★★（依赖 2.3） |
-| 2.8 | 绿幕/蓝幕抠像 | ❌ | ★★★ |
-| 2.9 | 遮罩 Mask | ❌ | ★★★★ |
+| 2.8 | 绿幕/蓝幕抠像 | ✅ Cb/Cr 色度键 + despill | — |
+| 2.9 | 遮罩 Mask | ✅ 归一化多边形 + 羽化/反转；bezier 与路径关键帧后置 | — |
 | 2.10 | 运动跟踪 | ❌ | ★★★★ |
 | 2.11 | AI 动态抠像 | ❌ | ★★★★★ |
 | 2.12 | 常速变速 | ✅ `Clip.speed` 精确分数 + `scaleTimeRange` | — |
@@ -124,23 +124,22 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
 - **实现**：`KeyframeEasing` 提供 linear/easeIn/easeOut/easeInOut，缓动属于区间起点关键帧。
   自由贝塞尔控制点后置；音频 ramp 用 16 段线性细分近似曲线。
 
-### 2.3 基础调色 ★★★
-- **实现**：效果链 v1 第二条线性链：`ColorEffect { exposure, contrast, saturation,
-  temperature, tint }`。两个后端：
-  - 快路径：Core Image（`CIExposureAdjust` 等）直接可用，先跑通；
-  - 正路径：一个自写 Metal 色彩 kernel（最终要统一到一个 kernel，避免 CI 与 Metal 双实现漂移）。
-- 数据流：Compositor 每帧输出 CVPixelBuffer → 色彩 kernel → 输出。参数全部走 2.1 的关键帧。
-- **UI**：简单检查器：滑杆组（色轮后置，色轮 UI 本身工作量不小）。
+### 2.3 基础调色 ★★★ — ✅ M6
+- **实现**：不做双后端。调色直接进现有 fragment shader（grade → LUT → key → mask），
+  避免 Core Image 与 Metal 两套实现漂移。参数是 `ClipColorGrade`：
+  exposure/contrast/saturation/temperature/tint，全部有界校验。
+- 数据流：Compositor 每帧采样源纹理后先调色，再做 LUT 与抠像。
+- **UI**：滑杆组与色轮留到 UI pass；AI 工具入口走 `set_clip_color`（待加）。
 
-### 2.4 LUT 导入 ★★
-- **实现**：`.cube` 解析器（纯文本格式，自写 ~200 行，不引第三方）→ `CIColorCube` /
-  Metal 3D 纹理。L1 只存 LUT 文件路径 + 校验 size（防注入：限制文件大小与网格维度）。
-  应用在色彩链末端（或作为独立节点）。UI：拖 .cube 到片段。
+### 2.4 LUT 导入 ★★ — ✅ M6
+- **实现**：自写 `.cube` 解析器（`LUTLoader`，文件上限 8 MB、网格 2…64、仅 0…1 domain），
+  一次 build 载入一张 3D 纹理，渲染器按 `LUTTable.id` 缓存。L1 只存路径、网格大小与
+  强度（防注入）。应用在调色之后、抠像之前。
+- UI：拖 .cube 到片段留在 UI pass。
 
-### 2.5 示波器 ★★★
-- **实现**：从预览管线取当前帧 → Metal compute kernel 按列下采样累计亮度分布（波形图）/
-  UV 色度分布（矢量图）→ MTKView 自绘。挂在预览旁边，开关控制。纯读取，不动模型。
-- **参考**：Harbeth（eerimoq）里有现成 Metal 直方图 kernel 思路可借鉴。
+### 2.5 示波器 ★★★ — ✅ M6（分析 API）
+- **实现**：`ScopeAnalyzer` 从 BGRA 帧生成逐列亮度波形、Cb/Cr 矢量图与 luma 统计，
+  纯 CPU、单帧、可测试。预览旁边的 MTKView 绘制留到 UI pass；渲染管线不动。
 
 ### 2.6 二级调色 ★★★★★
 - **实现**：三步：限定器（HSL picker 生成色彩 mask）+ 形状窗口（2.9 的 bezier mask）+
@@ -152,20 +151,18 @@ Metal 合成、播放预览、视频导入、H.264/HEVC/ProRes 导出、平台�
   规格化/Reinhard 色彩迁移），生成一组 2.3 参数写进目标片段。后续 L3 可用 embedding 做
   "自动找相似镜头"。放 M8，等 2.3 稳定。
 
-### 2.8 绿幕/蓝幕抠像 ★★★
-- **实现**：
-  1. v1：自写 Metal chroma keyer（UV 平面里算色度距离 → alpha 软阈值 → despill 收边），
-     Apple 官方有 "Applying a Chroma Key Effect"（CoreImage）可做对照验证；Harbeth 的
-     `C7ChromaKey` 是参考实现。
-  2. 参数：key 色、容差、边缘软化、spill 抑制强度；吸管取色。
-  3. 后置：AI 抠像（2.11）做复杂背景。
-- **UI**：效果检查器页 + 预览叠 alpha 通道开关。
+### 2.8 绿幕/蓝幕抠像 ★★★ — ✅ M6
+- **实现**：自写 Metal chroma keyer，在 Cb/Cr 平面算色度距离 → `smoothstep` 软阈值 →
+  despill 把 key 色向其余通道压低。参数：key 色、tolerance、softness、spill，全部有界。
+- 转场两侧各自应用自己的 key；没有 garbage matte，用 2.9 的 mask 收边。
+- **UI**：吸管取色与 alpha 预览留到 UI pass；2.11 AI 抠像仍在后置清单。
 
-### 2.9 遮罩 Mask ★★★★
-- **实现**：L1 模型：`Mask { bezier 路径点集（归一化坐标）, 羽化, 反转 }`，挂在 Clip 上，
-  支持多个。路径坐标可打关键帧（2.1 基建直接复用）。Compositor：路径 → Metal/CI 生成
-  alpha mask → 与色度 key 或上一级 alpha 相乘。
-- UI：预览区叠加可拖锚点的编辑层（CanvasKit 式自绘，工作量主要在 UI）。
+### 2.9 遮罩 Mask ★★★★ — ✅ M6（v1）
+- **实现**：`ClipMask` 是归一化坐标的闭合直线多边形（3…256 点）+ 羽化 + 反转，一个 clip
+  最多 16 个、ID 唯一。L2 用 `MaskRasterizer` 在 build 时 CPU 栅格化成 512² coverage，
+  多个 mask 相乘（交集），GPU 只采样一张 `r8Unorm`。
+- mask 在源 UV 空间采样，因此跟随 clip transform；羽化按归一化宽度，预览/导出分辨率无关。
+- **后置**：bezier 手柄、路径关键帧、mask 布尔模式、可拖锚点 UI（工作量主要在 UI）。
 
 ### 2.10 运动跟踪 ★★★★
 - **实现**：Vision 框架 `VNTrackObjectRequest` 逐帧跟踪矩形/点 → 输出关键帧序列 → 写成
@@ -386,6 +383,12 @@ M5 字段的 AI tool 入口。
 ### M6 调色与抠像
 2.3 色彩链、2.4 LUT、2.5 示波器、2.8 色键、2.9 遮罩。
 **出口**：绿幕合成 + 基础调色在预览和导出中一致。
+**结果**：`ClipColorGrade`/`ClipLUT`/`ClipChromaKey`/`ClipMask` 落地为 schema v2 的
+加法字段；一条 Metal 链（grade → LUT → key → mask）同时服务预览与导出；`.cube`
+自写解析；多边形遮罩 CPU 栅格化；`ScopeAnalyzer` headless 波形/矢量图；演示
+`tools/.cache/m6-demo.mp4`（1080p，4s）验证白卡、红卡、遮罩琥珀块与 LUT 后的蓝底。
+**测试**：L1 235、L2 78、EditTools 11、AppUI 33；L1 行覆盖 96.0%；SwiftLint 0 违规。
+**未做**：色轮/曲线 UI、示波器绘制、bezier 遮罩与路径关键帧、二级调色、HDR 策略。
 
 ### M7 嵌套（代理已取消）
 1.9 嵌套（plan 递归）。

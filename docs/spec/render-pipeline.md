@@ -1,10 +1,11 @@
 # Render Pipeline (L2) — spec
 
-Status: M5 implemented. `CompositionPlan`, layered playback, embedded video
+Status: M6 implemented. `CompositionPlan`, layered playback, embedded video
 audio, a custom Metal compositor, transforms/opacity/blend modes, transitions,
-constant speed, transform keyframes, audio gain/fades/volume automation,
-H.264/HEVC/ProRes export, platform presets, and `.mnle` project documents work.
-Color, masks, text, and speed ramps are later milestones.
+constant speed, transform keyframes, audio gain/fades/volume automation, color
+grading, `.cube` LUTs, chroma key, polygon masks, H.264/HEVC/ProRes export,
+platform presets, `.mnle` project documents, and a headless scope analyzer work.
+Text, secondary grading, and speed ramps are later milestones.
 
 L2 depends only on L1. It owns media resolution, playback, composition,
 rendering, export, and the project-document wrapper. It does not know about
@@ -18,8 +19,8 @@ Python sidecars or agent tools.
 - `videoSegments` remains the older topmost-wins flattening for compatibility
   and simple callers; it is not the render path.
 - Each `CompositionSegment` carries the clip transform, blend mode,
-  `transitionOut`, speed, animation, and audio settings so the render plan needs
-  no second model lookup.
+  `transitionOut`, speed, animation, audio, color grade, LUT reference, chroma
+  key, and masks so the render plan needs no second model lookup.
 - `sourceRange` is mapped from destination time through `speed` when a lower
   layer's cut fragments an upper clip; contiguous slices merge back into one
   segment only when all render fields match.
@@ -84,6 +85,36 @@ Python sidecars or agent tools.
 - `crossDissolve`, `wipe`, and `slide` are implemented in one transition shader
   with two textures.
 
+## Color, LUT, chroma key, and masks (M6)
+
+- There is exactly one effect path: grade → LUT → chroma key → mask alpha, all
+  inside the same fragment shader. No Core Image fallback exists, so preview
+  and export cannot drift.
+- The grade is exposure in stops, contrast, saturation, temperature, and tint.
+  It mirrors `ClipColorGrade` and runs before the LUT.
+- `LUTLoader` parses `.cube` files itself. It caps the file at 8 MB, requires
+  `LUT_3D_SIZE` to match `ClipLUT.gridSize` (2…64), and accepts only the 0…1
+  domain. Entries copy straight into a 3D texture in red-fastest order, which is
+  both the `.cube` and Metal layout.
+- LUTs load once per build into `CompositionBuild.luts`; the renderer caches the
+  `MTLTexture` by `LUTTable.id` and drops the cache after 32 entries. Per-clip
+  strength blends between the graded and LUT-mapped color.
+- Chroma key converts the key color and each pixel to BT.709 Cb/Cr, so shadows
+  and highlights on a green screen key the same. `tolerance` is the fully
+  transparent radius, `softness` widens the edge, and `spill` pulls the key hue
+  toward the red/blue floor on partially transparent pixels.
+- Masks are rasterized on the CPU once per build (`MaskRasterizer`) into a
+  512² single-channel `MaskCoverage`. Multiple masks multiply, each mask can be
+  inverted, and feather is measured in normalized coordinates so resolution
+  does not change the shape. The renderer uploads coverage as `r8Unorm` and
+  caches it by coverage ID.
+- Masks sample in source UV space, so they follow the clip's transform and stay
+  aligned with the picture. Transitions apply each side's key and mask with its
+  own uniforms and coverage texture.
+- `ScopeAnalyzer` is headless: it produces a per-column luma waveform and a
+  Cb/Cr vectorscope from a BGRA `CVPixelBuffer`, plus min/max/mean luma and a
+  clipping helper. Drawing scopes waits for the UI pass.
+
 Known limits:
 
 - Transition geometry assumes full-frame clips; per-clip transforms are ignored
@@ -93,8 +124,10 @@ Known limits:
 - Transitions are visual only; audio stays a hard cut.
 - A keyframe curve split by a razor is re-eased over the shortened interval;
   exact cubic subdivision is not implemented.
-- Color, masks, text, speed ramps, reverse, and freeze are not in this renderer
-  yet.
+- Masks are single straight-line polygons; bezier handles, animated paths, and
+  boolean mask modes are future additive work. Secondary grading (qualifiers,
+  shaped windows) and text are not in this renderer yet.
+- Chroma key has no garbage matte or edge-shrink control; use a mask for that.
 
 ## Export
 
@@ -211,6 +244,13 @@ swift run --package-path packages/RenderPipeline nle-export \
   --project tools/.cache/m5-demo.mnle \
   --output tools/.cache/m5-demo.mp4 \
   --preset youtube --fps 30
+
+# M6: green-screen foreground over a graded, LUT-mapped background, plus a
+# masked accent layer. The document points at local demo media in tools/.cache.
+swift run --package-path packages/RenderPipeline nle-export \
+  --project tools/.cache/m6-demo.mnle \
+  --output tools/.cache/m6-demo.mp4 \
+  --preset youtube --fps 30
 ```
 
 The input mode writes the exported file and a sibling `.mnle` document. The
@@ -228,10 +268,11 @@ composition path as the app. It is a smoke tool, not the agent transport.
 
 - FFmpeg subprocess for DNxHD and GOP-level smartcut; not needed for M4.0.
 - Arbitrary bitrate/two-pass encoding via `AVAssetWriter`.
-- A dedicated `Compositor`/`RenderGraph` protocol; M5 still drives
+- A dedicated `Compositor`/`RenderGraph` protocol; M6 still drives
   `AVMutableVideoComposition` directly.
 - Transition source rotation, transition-time clip transforms, and audio
   crossfades.
 - Speed ramps, reverse, and freeze frames.
+- Secondary grading, animated masks, and bezier mask handles.
 - HDR/EDR policy and color-space conversion.
 - Detached audio clips and link groups (声音分离).
