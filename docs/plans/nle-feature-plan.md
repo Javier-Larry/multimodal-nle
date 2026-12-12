@@ -478,10 +478,22 @@ L1 242、L2 84、AppUI 63 测试；SwiftLint 0；xcodebuild app test 通过。
 6 秒）；L1 259、L2 92、AppUI 70、EditTools 31；SwiftLint 0；xcodebuild app test 通过。
 **未做**：嵌套片段本身的组变换/转场、嵌套序列工具 API（等 L3/L4 agent 设计）。
 
+### P1 自动踩点混剪（AutoEdit）— ✅ 已完成（2026-12-12）
+工具层之后补上规划层与评估层：`CreativeBrief` 参数化创意，`EditPlan` 只描述选段/顺序/节奏，
+由确定性编译器落成工程；评估器只读时间线与节拍网格，输出带版本号的 `EditScore`
+（技术硬 gate + 节拍对齐 + 按风格条件化的节奏拟合），搜索循环做候选 → 评分 → 精炼。
+节拍检测用 AVFoundation + vDSP（直接周期/相位搜索），不引 librosa、不下载模型。
+**出口**：`tools/.cache/p1-demo.mp4`（128 BPM、15 秒、1920×1080；4 个候选，对齐 1.00，
+节奏拟合 0.99，2 次合并精炼；导出探测时长为 15.0s、抽样帧非黑）；同时产出
+`p1-demo.mnle`（V1 蒙太奇 + A1 音乐 + 21 个切点标记）与 `p1-demo-report.json`。
+L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuild app test 通过。
+**未做**：语义评分/转写驱动/B-roll 检索（P2）、LLM planner 与应用内入口（P3）、
+把计划应用到已有时间线（需要 `create_sequence` 工具）、变速/自由节拍。
+
 ### M8 L3 语义层：字幕与智能素材
 4.2 转写（mlx-whisper）、4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。
-**前置决策**：L3 IPC 选型（HTTP vs Unix socket）——宪法未决事项，需人类拍板。
+**前置决策**：L3 IPC 已定（ADR 0014，Unix domain socket）；whisper-small 已获准下载。
 **出口**：导入 → 自动转写 → 一键上字幕全链路。
 
 ### M9 高级项（按需排序）
