@@ -15,14 +15,7 @@ extension TimelineCanvasNSView {
         frameRate = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
         assetURLs = model.assetURLs
         snappingEnabled = model.snappingEnabled
-        model.timelineVisibleSeconds = max(
-            Double(bounds.width - CanvasLayout.headerWidth - CanvasLayout.rightPadding)
-                / max(pixelsPerSecond, 1),
-            1
-        )
-        MediaPreviewCache.shared.onChange = { [weak self] in
-            self?.needsDisplay = true
-        }
+        updateVisibleSeconds(for: model)
 
         let toolChanged = tool != model.tool
         tool = model.tool
@@ -68,4 +61,27 @@ extension TimelineCanvasNSView {
             frameDuration: 1 / max(frameRate, 1)
         )
     }
+
+    private func updateVisibleSeconds(for model: TimelineDemoModel) {
+        let visibleSeconds = max(
+            Double(bounds.width - CanvasLayout.headerWidth - CanvasLayout.rightPadding)
+                / max(pixelsPerSecond, 1),
+            1
+        )
+        if abs(model.timelineVisibleSeconds - visibleSeconds) > 0.5 {
+            // Publishing while SwiftUI is updating its representable would
+            // start another update pass. Defer it and ignore tiny changes.
+            Task { @MainActor [weak model] in
+                guard let model else { return }
+                if abs(model.timelineVisibleSeconds - visibleSeconds) > 0.5 {
+                    model.timelineVisibleSeconds = visibleSeconds
+                }
+            }
+        }
+        MediaPreviewCache.shared.onChange = { [weak self] in
+            self?.needsDisplay = true
+        }
+
+    }
+
 }
