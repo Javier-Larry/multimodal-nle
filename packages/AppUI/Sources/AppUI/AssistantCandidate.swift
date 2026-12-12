@@ -72,3 +72,20 @@ public struct AssistantRequest: Sendable {
         self.apiKey = apiKey
     }
 }
+
+public struct AssistantChatMessage: Identifiable, Hashable, Sendable {
+    public enum Role: String, Hashable, Sendable {
+        case user
+        case assistant
+    }
+
+    public let id: UUID
+    public let role: Role
+    public let text: String
+
+    public init(id: UUID = UUID(), role: Role, text: String) {
+        self.id = id
+        self.role = role
+        self.text = text
+    }
+}

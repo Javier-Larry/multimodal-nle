@@ -67,6 +67,8 @@ public struct TimelineDemoView: View {
             ColorPage(model: model)
         case .deliver:
             DeliverPage(model: model)
+        case .assistant:
+            AssistantPage(model: model)
         }
     }
 

@@ -66,10 +66,9 @@ struct EditorToolbar: View {
             EditorIconButton(
                 icon: "sparkles",
                 title: "AI",
-                isActive: model.showsAssistant
+                isActive: model.page == .assistant
             ) {
-                model.page = .edit
-                model.showsAssistant.toggle()
+                model.page = .assistant
             }
             EditorProminentButton(title: "导出", icon: "square.and.arrow.up") {
                 model.page = .deliver

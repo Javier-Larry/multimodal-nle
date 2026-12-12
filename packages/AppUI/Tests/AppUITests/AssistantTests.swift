@@ -84,6 +84,27 @@ struct AssistantTests {
         )
     }
 
+    @Test("conversation page exists and replies with the candidate")
+    func conversation() throws {
+        #expect(EditorPage.allCases.contains(.assistant))
+        #expect(EditorPage.assistant.title == "AI 对话")
+        #expect(!EditorPage.assistant.icon.isEmpty)
+        let model = TimelineDemoModel()
+        let before = model.assistantMessages.count
+        model.appendAssistantMessage(.user, "做一条测评")
+        #expect(model.assistantMessages.count == before + 1)
+        model.appendAssistantMessage(
+            .assistant,
+            "先导入素材，我来剪。"
+        )
+        guard let candidate = try makeGeneratedCandidate() else { return }
+        model.assistantCandidate = candidate
+        model.appendAssistantGenerationReply()
+        let last = try #require(model.assistantMessages.last)
+        #expect(last.role == .assistant)
+        #expect(last.text.contains(candidate.summary))
+    }
+
     @Test("applying a candidate is one undoable sequence")
     func applyCandidate() throws {
         let model = TimelineDemoModel()

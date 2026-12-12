@@ -77,6 +77,33 @@ extension TimelineDemoModel {
         }
     }
 
+    public func appendAssistantMessage(
+        _ role: AssistantChatMessage.Role,
+        _ text: String
+    ) {
+        assistantMessages.append(
+            AssistantChatMessage(role: role, text: text)
+        )
+    }
+
+    public func appendAssistantGenerationReply() {
+        if let candidate = assistantCandidate {
+            appendAssistantMessage(
+                .assistant,
+                "已经生成「\(candidate.plan.name)」：\(candidate.summary)，"
+                    + "使用 \(candidate.provider) / \(candidate.model)。"
+                    + (candidate.gateFailures.isEmpty
+                        ? "结构检查通过，预览后可以应用。"
+                        : "但结构检查未通过："
+                            + candidate.gateFailures.joined(separator: "；"))
+            )
+        } else if let error = assistantError {
+            appendAssistantMessage(.assistant, "这次没有生成成功：\(error)")
+        } else {
+            appendAssistantMessage(.assistant, "没有产生候选，换个说法再试一次。")
+        }
+    }
+
     public func applyAssistantCandidate() {
         guard let candidate = assistantCandidate else { return }
         let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)

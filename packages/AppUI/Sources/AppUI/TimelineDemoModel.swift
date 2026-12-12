@@ -53,6 +53,12 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantStage: String?
     @Published public internal(set) var assistantError: String?
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
+    @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
+        AssistantChatMessage(
+            role: .assistant,
+            text: "把素材导入媒体池，然后告诉我要做什么。我可以用本地模型先出初剪，也可以走你自己的云端 key。"
+        )
+    ]
 
     /// Parent sequences captured when diving into a nested clip. The last
     /// entry is the direct parent; empty means the root timeline.

@@ -6,6 +6,7 @@ public enum EditorPage: String, CaseIterable, Identifiable, Sendable {
     case audio
     case color
     case deliver
+    case assistant
 
     public var id: String { rawValue }
 
@@ -19,6 +20,8 @@ public enum EditorPage: String, CaseIterable, Identifiable, Sendable {
             "调色"
         case .deliver:
             "交付"
+        case .assistant:
+            "AI 对话"
         }
     }
 
@@ -32,6 +35,8 @@ public enum EditorPage: String, CaseIterable, Identifiable, Sendable {
             "circle.grid.cross"
         case .deliver:
             "square.and.arrow.up"
+        case .assistant:
+            "bubble.left.and.bubble.right"
         }
     }
 }
