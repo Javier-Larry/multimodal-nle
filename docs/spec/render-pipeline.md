@@ -115,7 +115,14 @@ Python sidecars or agent tools.
   Cb/Cr vectorscope from a BGRA `CVPixelBuffer`, plus min/max/mean luma and a
   clipping helper.
 - `FrameSampler` renders one BGRA frame at a requested time through the same
-  composition and Metal compositor. The color page feeds that frame to
+  composition and Metal compositor.
+- Image clips are loaded once per build as `CGImage` (alpha preserved). Text
+  clips are rasterized with CoreText at the render size. Both become ordinary
+  Metal layers, so transform keyframes, color, LUT, key, and masks apply.
+- AVFoundation needs a video track with real frames. L2 generates a cached
+  one-second black 320×180 H.264 asset and inserts it as a base track covering
+  the timeline; compositor instructions always require it. Stills-only projects
+  therefore preview and export without generating per-image videos. The color page feeds that frame to
   `ScopeAnalyzer`, so scopes show graded/keyed pixels rather than raw source.
 
 Known limits:

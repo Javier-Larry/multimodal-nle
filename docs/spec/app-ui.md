@@ -84,6 +84,16 @@ effects libraries, and node graphs are intentionally absent.
 - Sliders use a local draft and commit on release: one gesture, one undo entry.
 - Numeric fields and reset actions use the same L1 setters as the agent tools.
 
+## Stills, text, and stickers
+
+- Import accepts movies and images. Images and stickers become 3-second still
+  clips with a three-second default; trimming an edge can extend them freely.
+- Text is created from the top toolbar. Content, font, size, color, alignment,
+  stroke, and background stay editable in the 文字 inspector tab.
+- The built-in sticker panel bundles a small Twemoji subset (CC-BY 4.0) and can
+  import PNGs.
+- Image and text layers keep transform keyframes, color, LUT, key, and masks.
+
 ## Audio page
 
 - Track list with mute and add-track actions; video tracks that carry embedded

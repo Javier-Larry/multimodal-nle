@@ -82,7 +82,9 @@ Track
 Clip
   id: ClipID
   assetID: AssetID
-  sourceRange: TimeRange        // range inside the asset
+  sourceKind: video | image | text // video by default, omitted in JSON
+  text: ClipText?               // only for text sources
+  sourceRange: TimeRange        // range inside the asset; stills mirror duration
   destRange: TimeRange          // range on the sequence timeline
   audioMode: embedded | muted   // embedded by default, omitted in JSON
   speed: ClipSpeed = 1          // exact positive rational, omitted at 1
@@ -129,6 +131,17 @@ AudioKeyframe
   time: RationalTime >= 0       // clip-local destination time
   gain: Double                  // 0...1 linear
   easing: linear | easeIn | easeOut | easeInOut
+
+ClipText
+  content: String               // 1...2000 characters
+  fontName: String?             // nil = Helvetica
+  fontSize: Double              // 0.02...0.4 of render height
+  color: ClipColorRGB
+  alignment: left | center | right
+  strokeWidth: Double           // 0...0.1
+  strokeColor: ClipColorRGB
+  backgroundColor: ClipColorRGB?
+  backgroundOpacity: Double     // 0...1
 
 ClipColorGrade
   exposure: Double = 0          // -4...4 stops
@@ -417,6 +430,10 @@ They never mutate the original project.
     the same coverage at any resolution.
 15. Color and key fields are additive: a clip without them encodes exactly like
     a pre-M6 clip and decodes without a migration.
+16. `sourceKind` is additive and defaults to `video`. A `text` clip must carry
+    `ClipText`; image/text clips use normal speed only. Still/text durations may
+    be extended by mirroring `sourceRange` to `destRange`; there is no asset
+    bound to exhaust.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 

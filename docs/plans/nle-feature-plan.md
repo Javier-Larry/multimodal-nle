@@ -441,6 +441,18 @@ xcodebuild app test 通过；ADR 0013（UI 架构）、ADR 0014（Unix socket + 
 **出口**：AppUI 57 测试、L1 237 测试、SwiftLint 0、xcodebuild app test 通过。
 **未做**：文字/贴纸（需要 generator clip 模型与文字渲染）、真实音频电平表、
 持久渲染队列。
+
+### 图片 / 贴纸 / 可编辑文字 — ✅ 已完成（2026-12-12）
+- L1 新增 `ClipSourceKind`（video/image/text）与 `ClipText`（内容/字体/字号/颜色/
+  对齐/描边/背景），schema v2 加法字段，无迁移。
+- L2 新增静态图层：图片一次载入 CGImage（保留 alpha），文字用 CoreText 按渲染尺寸
+  栅格化；两者复用同一 Metal 调色/键控/遮罩/关键帧链路。AVFoundation 需要视频轨，
+  因此自动生成并缓存 1 秒黑色基底轨覆盖整条时间轴（ADR 0015）。
+- 图片/贴纸默认 3 秒，可拖边缘任意延长；文字插入后仍可改内容/样式。
+- 内置 Twemoji 贴纸子集（CC-BY 4.0，约 0.4 MB）+ 导入 PNG。
+**出口**：图片-only 导出、透明 PNG alpha、文字导出、方向性像素测试通过；
+L1 242、L2 84、AppUI 63 测试；SwiftLint 0；xcodebuild app test 通过。
+**未做**：转场不支持静帧之间、标题模板/特效库、逐字动画。
 **未做**：MCP/HTTP transport、agent 的 LLM 工具循环接线、UI 检查器。
 
 ### M7 嵌套（代理已取消）

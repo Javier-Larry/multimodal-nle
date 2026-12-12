@@ -81,7 +81,7 @@ swiftlint --strict
   validated JSON and v1→v2 migration, trim/insert/overwrite/ripple, razor
   split, slide, slip, marker, and track edits, constant rational speed, transform
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, and normalized polygon masks; 237 tests and
+  references, Cb/Cr chroma keys, still-image/text sources, and normalized polygon masks; 242 tests and
   96.0% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 23 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
@@ -99,8 +99,9 @@ swiftlint --strict
   waveform and Cb/Cr vectorscope analyzer, a `FrameSampler` for stills/scopes,
   a `PlaybackController` that shares the export renderer, H.264/HEVC/ProRes
   export with platform presets and progress/cancel, `.mnle` project documents
-  with security-scoped bookmarks, and a headless `nle-export` command that can
-  wrap a file or replay a saved project; 79 tests.
+  with security-scoped bookmarks, still/text layers with a generated base track,
+  and a headless `nle-export` command that can wrap a file or replay a saved
+  project; 84 tests.
 - `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
   (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
@@ -115,7 +116,9 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 57 tests.
+  feature; 63 tests. Photos and transparent PNGs import as 3-second still clips
+  that can be extended indefinitely; text is an editable model object; a built-in
+  Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -145,7 +148,8 @@ contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
 
 ## Not implemented yet
 
-- Nested sequences (M7), text/titles/stickers, secondary grading, lift/gamma/gain wheels,
+- Nested sequences (M7), title templates/effects libraries, secondary grading,
+  lift/gamma/gain wheels,
   animated/bezier masks, speed ramps, reverse, and freeze.
 - Persistent render queue, real audio meters, keyframe curve editing, and
   media relinking UI.
