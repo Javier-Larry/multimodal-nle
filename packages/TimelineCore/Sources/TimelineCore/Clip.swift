@@ -16,6 +16,8 @@ public enum ClipAudioMode: String, Hashable, Sendable, Codable {
 public struct Clip: Hashable, Sendable, Codable {
     public let id: ClipID
     public let assetID: AssetID
+    public let sourceKind: ClipSourceKind
+    public let text: ClipText?
     public let sourceRange: TimeRange
     public let destRange: TimeRange
     public let audioMode: ClipAudioMode
@@ -33,6 +35,8 @@ public struct Clip: Hashable, Sendable, Codable {
     public init(
         id: ClipID = ClipID(),
         assetID: AssetID,
+        sourceKind: ClipSourceKind = .video,
+        text: ClipText? = nil,
         sourceRange: TimeRange,
         destRange: TimeRange,
         audioMode: ClipAudioMode = .embedded,
@@ -47,9 +51,15 @@ public struct Clip: Hashable, Sendable, Codable {
         chromaKey: ClipChromaKey? = nil,
         masks: [ClipMask] = []
     ) throws(TimelineModelError) {
+        // Explicit validation keeps every model error typed and local.
         try Self.validateTiming(
             sourceRange: sourceRange,
             destRange: destRange,
+            speed: speed
+        )
+        try Self.validateSource(
+            sourceKind: sourceKind,
+            text: text,
             speed: speed
         )
         try Self.validateEffects(
@@ -62,6 +72,8 @@ public struct Clip: Hashable, Sendable, Codable {
 
         self.id = id
         self.assetID = assetID
+        self.sourceKind = sourceKind
+        self.text = text
         self.sourceRange = sourceRange
         self.destRange = destRange
         self.audioMode = audioMode
@@ -77,46 +89,6 @@ public struct Clip: Hashable, Sendable, Codable {
         self.masks = masks
     }
 
-    private static func validateTiming(
-        sourceRange: TimeRange,
-        destRange: TimeRange,
-        speed: ClipSpeed
-    ) throws(TimelineModelError) {
-        guard sourceRange.duration > .zero else {
-            throw .emptySourceRange
-        }
-        let expectedDuration = try speed.destinationDuration(
-            forSource: sourceRange.duration
-        )
-        guard destRange.duration == expectedDuration else {
-            throw .clipDurationMismatch
-        }
-    }
-
-    private static func validateEffects(
-        transform: ClipTransform,
-        animation: ClipAnimation?,
-        audio: ClipAudioSettings,
-        masks: [ClipMask],
-        duration: RationalTime
-    ) throws(TimelineModelError) {
-        guard transform.isValid else {
-            throw .invalidTransform
-        }
-        guard animation?.isValid(for: duration) ?? true else {
-            throw .invalidAnimation
-        }
-        guard audio.isValid(for: duration) else {
-            throw .invalidAudio
-        }
-        guard
-            masks.count <= 16,
-            Set(masks.map(\.id)).count == masks.count
-        else {
-            throw .invalidMask
-        }
-    }
-
     /// Evaluates the keyframed transform at a clip-local destination time.
     public func transform(atLocalTime time: RationalTime) -> ClipTransform {
         guard let animation else {
@@ -128,6 +100,8 @@ public struct Clip: Hashable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id
         case assetID
+        case sourceKind
+        case text
         case sourceRange
         case destRange
         case audioMode
@@ -143,10 +117,18 @@ public struct Clip: Hashable, Sendable, Codable {
         case masks
     }
 
+    // swiftlint:disable:next function_body_length
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let id = try container.decode(ClipID.self, forKey: .id)
         let assetID = try container.decode(AssetID.self, forKey: .assetID)
+        let sourceKind = try container.decode(
+            ClipSourceKind.self, forKey: .sourceKind, default: .video
+        )
+        let text = try container.decodeIfPresent(
+            ClipText.self,
+            forKey: .text
+        )
         let sourceRange = try container.decode(TimeRange.self, forKey: .sourceRange)
         let destRange = try container.decode(TimeRange.self, forKey: .destRange)
         let audioMode = try container.decode(
@@ -173,6 +155,8 @@ public struct Clip: Hashable, Sendable, Codable {
             try self.init(
                 id: id,
                 assetID: assetID,
+                sourceKind: sourceKind,
+                text: text,
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
@@ -231,6 +215,10 @@ public struct Clip: Hashable, Sendable, Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(assetID, forKey: .assetID)
+        if sourceKind != .video {
+            try container.encode(sourceKind, forKey: .sourceKind)
+        }
+        try container.encodeIfPresent(text, forKey: .text)
         try container.encode(sourceRange, forKey: .sourceRange)
         try container.encode(destRange, forKey: .destRange)
         if audioMode != .embedded {

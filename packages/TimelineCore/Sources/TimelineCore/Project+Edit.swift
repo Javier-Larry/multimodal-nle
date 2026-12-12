@@ -13,6 +13,8 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID(),
         audioMode: ClipAudioMode = .embedded,
+        sourceKind: ClipSourceKind = .video,
+        text: ClipText? = nil,
         speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
@@ -35,6 +37,8 @@ extension Project {
             let newClip = try Clip(
                 id: id,
                 assetID: assetID,
+                sourceKind: sourceKind,
+                text: text,
                 sourceRange: sourceRange,
                 destRange: TimeRange(start: destination, end: destination + duration),
                 audioMode: audioMode,
@@ -75,6 +79,8 @@ extension Project {
         track trackID: TrackID,
         id: ClipID = ClipID(),
         audioMode: ClipAudioMode = .embedded,
+        sourceKind: ClipSourceKind = .video,
+        text: ClipText? = nil,
         speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
@@ -96,6 +102,8 @@ extension Project {
             let newClip = try Clip(
                 id: id,
                 assetID: assetID,
+                sourceKind: sourceKind,
+                text: text,
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
@@ -311,6 +319,8 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
     try Clip(
         id: clip.id,
         assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
         sourceRange: clip.sourceRange,
         destRange: TimeRange(
             start: clip.destRange.start + delta,
@@ -338,6 +348,8 @@ func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
     return try Clip(
         id: clip.id,
         assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
         sourceRange: TimeRange(start: clip.sourceRange.start, end: sourceEnd),
         destRange: TimeRange(start: clip.destRange.start, end: end),
         audioMode: clip.audioMode,
@@ -365,6 +377,8 @@ func rightRemainder(
     return try Clip(
         id: id,
         assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
         sourceRange: TimeRange(start: sourceStart, end: clip.sourceRange.end),
         destRange: TimeRange(start: start, end: clip.destRange.end),
         audioMode: clip.audioMode,

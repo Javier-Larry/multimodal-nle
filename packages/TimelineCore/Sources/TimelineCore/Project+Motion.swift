@@ -23,6 +23,8 @@ extension Project {
             return try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: newDestRange,
                 audioMode: clip.audioMode,
@@ -48,6 +50,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -73,6 +77,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -98,6 +104,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -123,6 +131,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -148,6 +158,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -173,6 +185,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -198,6 +212,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -215,6 +231,33 @@ extension Project {
         }
     }
 
+    public func settingClipText(
+        _ clipID: ClipID,
+        text: ClipText?
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: text,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                masks: clip.masks
+            )
+        }
+    }
+
     public func settingClipAudioMode(
         _ clipID: ClipID,
         audioMode: ClipAudioMode
@@ -223,6 +266,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: audioMode,
@@ -248,6 +293,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
@@ -273,6 +320,8 @@ extension Project {
             try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: clip.sourceRange,
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,

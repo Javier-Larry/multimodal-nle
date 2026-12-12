@@ -18,4 +18,5 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case invalidLUT
     case invalidChromaKey
     case invalidMask
+    case invalidText
 }

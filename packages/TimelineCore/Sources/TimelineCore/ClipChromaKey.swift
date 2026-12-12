@@ -17,6 +17,16 @@ public struct ClipColorRGB: Hashable, Sendable, Codable {
         green: 0,
         blue: 1
     )
+    public static let white = ClipColorRGB(
+        uncheckedRed: 1,
+        green: 1,
+        blue: 1
+    )
+    public static let black = ClipColorRGB(
+        uncheckedRed: 0,
+        green: 0,
+        blue: 0
+    )
 
     public init(
         red: Double,
@@ -34,7 +44,7 @@ public struct ClipColorRGB: Hashable, Sendable, Codable {
         self.init(uncheckedRed: red, green: green, blue: blue)
     }
 
-    private init(uncheckedRed red: Double, green: Double, blue: Double) {
+    init(uncheckedRed red: Double, green: Double, blue: Double) {
         self.red = red
         self.green = green
         self.blue = blue

@@ -86,6 +86,8 @@ extension Project {
             let slipped = try Clip(
                 id: clip.id,
                 assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
                 sourceRange: TimeRange(start: start, end: end),
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,

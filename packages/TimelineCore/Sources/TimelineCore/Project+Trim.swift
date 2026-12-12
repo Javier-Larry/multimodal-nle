@@ -64,6 +64,8 @@ extension Project {
         return try Clip(
             id: clip.id,
             assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
             sourceRange: sourceRange,
             destRange: destRange,
             audioMode: clip.audioMode,
