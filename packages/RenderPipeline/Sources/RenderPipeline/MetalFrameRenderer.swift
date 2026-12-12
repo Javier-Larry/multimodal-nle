@@ -11,7 +11,9 @@ enum MetalRenderError: Error {
 }
 
 struct MetalFrameLayer {
-    let pixelBuffer: CVPixelBuffer
+    let pixelBuffer: CVPixelBuffer?
+    let stillImage: CGImage?
+    let imageKey: String?
     let transform: ClipTransform
     let preferredTransform: CGAffineTransform
     let opacity: Float
@@ -35,6 +37,35 @@ struct MetalFrameLayer {
         mask: MaskCoverage? = nil
     ) {
         self.pixelBuffer = pixelBuffer
+        self.stillImage = nil
+        self.imageKey = nil
+        self.transform = transform
+        self.preferredTransform = preferredTransform
+        self.opacity = opacity
+        self.blendMode = blendMode
+        self.color = color
+        self.lut = lut
+        self.lutStrength = lutStrength
+        self.chromaKey = chromaKey
+        self.mask = mask
+    }
+
+    init(
+        stillImage: CGImage,
+        imageKey: String?,
+        transform: ClipTransform,
+        preferredTransform: CGAffineTransform,
+        opacity: Float,
+        blendMode: ClipBlendMode,
+        color: ClipColorGrade = .identity,
+        lut: LUTTable? = nil,
+        lutStrength: Float = 1,
+        chromaKey: ClipChromaKey? = nil,
+        mask: MaskCoverage? = nil
+    ) {
+        self.pixelBuffer = nil
+        self.stillImage = stillImage
+        self.imageKey = imageKey
         self.transform = transform
         self.preferredTransform = preferredTransform
         self.opacity = opacity
@@ -133,6 +164,7 @@ final class MetalFrameRenderer {
     let textureCache: CVMetalTextureCache
     var lutTextures: [UUID: MTLTexture] = [:]
     var maskTextures: [UUID: MTLTexture] = [:]
+    var stillTextures: [String: MTLTexture] = [:]
 
     init() throws {
         guard

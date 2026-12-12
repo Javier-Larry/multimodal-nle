@@ -19,21 +19,24 @@ enum RenderPlanBuilder {
         videoComposition.customVideoCompositorClass = MetalVideoCompositor.self
         videoComposition.instructions = makeInstructions(
             build: build,
-            duration: plan.duration
+            duration: plan.duration,
+            settings: settings
         )
         return videoComposition
     }
 
     static func makeInstructions(
         build: CompositionBuild,
-        duration: RationalTime
+        duration: RationalTime,
+        settings: RenderSettings
     ) -> [AVVideoCompositionInstructionProtocol] {
         let boundaries = boundaries(build: build, duration: duration)
         return (0..<(boundaries.count - 1)).compactMap { index in
             makeInstruction(
                 build: build,
                 start: boundaries[index],
-                end: boundaries[index + 1]
+                end: boundaries[index + 1],
+                settings: settings
             )
         }
     }
@@ -61,7 +64,8 @@ enum RenderPlanBuilder {
     private static func makeInstruction(
         build: CompositionBuild,
         start: RationalTime,
-        end: RationalTime
+        end: RationalTime,
+        settings: RenderSettings
     ) -> MetalCompositionInstruction? {
         guard start < end, let interval = try? end - start else {
             return nil
@@ -81,8 +85,10 @@ enum RenderPlanBuilder {
                 build: build,
                 start: start,
                 end: end,
-                activeTransition: transition
-            )
+                activeTransition: transition,
+                settings: settings
+            ),
+            baseTrackID: build.baseTrackID
         )
     }
 
@@ -91,7 +97,8 @@ enum RenderPlanBuilder {
         build: CompositionBuild,
         start: RationalTime,
         end: RationalTime,
-        activeTransition: TransitionBuild?
+        activeTransition: TransitionBuild?,
+        settings: RenderSettings
     ) -> [MetalInstructionLayer] {
         var layers: [MetalInstructionLayer] = []
         for track in build.videoTracks.reversed() {
@@ -109,27 +116,65 @@ enum RenderPlanBuilder {
             else {
                 continue
             }
-            layers.append(
-                .video(
-                    MetalRenderLayer(
-                        trackID: track.trackID,
-                        transform: built.segment.transform,
-                        blendMode: built.segment.blendMode,
-                        preferredTransform: built.preferredTransform,
-                        animation: built.segment.animation,
-                        clipStart: MediaTime.cmTime(built.segment.destRange.start),
-                        color: built.segment.color,
-                        lut: built.segment.lut.flatMap { build.luts[$0.path] },
-                        lutStrength: Float(built.segment.lut?.strength ?? 1),
-                        chromaKey: built.segment.chromaKey,
-                        mask: MaskRasterizer.coverage(
-                            masks: built.segment.masks
-                        )
-                    )
-                )
-            )
+            if let layer = renderLayer(
+                built: built,
+                trackID: track.trackID,
+                build: build,
+                settings: settings
+            ) {
+                layers.append(.video(layer))
+            }
         }
         return layers
+    }
+
+    private static func renderLayer(
+        built: VideoSegmentBuild,
+        trackID: CMPersistentTrackID?,
+        build: CompositionBuild,
+        settings: RenderSettings
+    ) -> MetalRenderLayer? {
+        let segment = built.segment
+        var stillImage: CGImage?
+        var imageKey: String?
+        switch segment.sourceKind {
+        case .video:
+            guard trackID != nil else { return nil }
+        case .image:
+            guard let image = build.images[segment.assetID] else { return nil }
+            stillImage = image
+            imageKey = "image-\(segment.assetID)"
+        case .text:
+            guard
+                let text = segment.text,
+                let image = TextRasterizer.image(
+                    text: text,
+                    size: CGSize(
+                        width: settings.width,
+                        height: settings.height
+                    )
+                )
+            else {
+                return nil
+            }
+            stillImage = image
+            imageKey = "text-\(text.hashValue)-\(settings.width)x\(settings.height)"
+        }
+        return MetalRenderLayer(
+            trackID: trackID,
+            stillImage: stillImage,
+            imageKey: imageKey,
+            transform: segment.transform,
+            blendMode: segment.blendMode,
+            preferredTransform: built.preferredTransform,
+            animation: segment.animation,
+            clipStart: MediaTime.cmTime(segment.destRange.start),
+            color: segment.color,
+            lut: segment.lut.flatMap { build.luts[$0.path] },
+            lutStrength: Float(segment.lut?.strength ?? 1),
+            chromaKey: segment.chromaKey,
+            mask: MaskRasterizer.coverage(masks: segment.masks)
+        )
     }
 
     private static func transitionLayer(

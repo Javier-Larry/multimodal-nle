@@ -5,7 +5,9 @@ import Foundation
 import TimelineCore
 
 struct MetalRenderLayer: Sendable {
-    let trackID: CMPersistentTrackID
+    let trackID: CMPersistentTrackID?
+    let stillImage: CGImage?
+    let imageKey: String?
     let transform: ClipTransform
     let blendMode: ClipBlendMode
     let preferredTransform: CGAffineTransform
@@ -146,10 +148,30 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         _ layer: MetalRenderLayer,
         request: AVAsynchronousVideoCompositionRequest
     ) -> MetalDraw? {
-        guard let buffer = request.sourceFrame(byTrackID: layer.trackID) else {
+        let transform = layer.evaluatedTransform(at: request.compositionTime)
+        if let image = layer.stillImage {
+            return .video(
+                MetalFrameLayer(
+                    stillImage: image,
+                    imageKey: layer.imageKey,
+                    transform: transform,
+                    preferredTransform: layer.preferredTransform,
+                    opacity: Float(transform.opacity),
+                    blendMode: layer.blendMode,
+                    color: layer.color,
+                    lut: layer.lut,
+                    lutStrength: layer.lutStrength,
+                    chromaKey: layer.chromaKey,
+                    mask: layer.mask
+                )
+            )
+        }
+        guard
+            let trackID = layer.trackID,
+            let buffer = request.sourceFrame(byTrackID: trackID)
+        else {
             return nil
         }
-        let transform = layer.evaluatedTransform(at: request.compositionTime)
         return .video(
             MetalFrameLayer(
                 pixelBuffer: buffer,
@@ -219,7 +241,11 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
     let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
     let layers: [MetalInstructionLayer]
 
-    init(timeRange: CMTimeRange, layers: [MetalInstructionLayer]) {
+    init(
+        timeRange: CMTimeRange,
+        layers: [MetalInstructionLayer],
+        baseTrackID: CMPersistentTrackID?
+    ) {
         self.timeRange = timeRange
         self.layers = layers
         self.containsTweening = layers.contains { layer in
@@ -230,10 +256,10 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
                 return video.animation != nil
             }
         }
-        self.requiredSourceTrackIDs = layers.flatMap { layer -> [NSValue] in
+        var sourceIDs: [NSValue] = layers.flatMap { layer -> [NSValue] in
             switch layer {
             case let .video(video):
-                [NSNumber(value: video.trackID)]
+                video.trackID.map { [NSNumber(value: $0)] } ?? []
             case let .transition(transition):
                 [
                     NSNumber(value: transition.fromTrackID),
@@ -241,6 +267,10 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
                 ]
             }
         }
+        if let baseTrackID {
+            sourceIDs.append(NSNumber(value: baseTrackID))
+        }
+        self.requiredSourceTrackIDs = sourceIDs
         super.init()
     }
 }

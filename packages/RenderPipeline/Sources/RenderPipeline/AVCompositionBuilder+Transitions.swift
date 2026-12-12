@@ -7,14 +7,18 @@ extension AVCompositionBuilder {
         into composition: AVMutableComposition,
         assets: [AssetID: URL]
     ) async throws -> [TransitionBuild] {
-        guard track.segments.count > 1 else {
+        guard track.segments.count > 1, let trackID = track.trackID else {
             return []
         }
         var transitions: [TransitionBuild] = []
         for index in 0..<(track.segments.count - 1) {
             let current = track.segments[index]
             let next = track.segments[index + 1]
-            guard let transition = current.segment.transitionOut else {
+            guard
+                current.segment.sourceKind == .video,
+                next.segment.sourceKind == .video,
+                let transition = current.segment.transitionOut
+            else {
                 continue
             }
             guard
@@ -42,7 +46,7 @@ extension AVCompositionBuilder {
                     trackID: overlayTrack,
                     fromSegment: current.segment,
                     fromPreferredTransform: current.preferredTransform,
-                    toTrackID: track.trackID,
+                    toTrackID: trackID,
                     toSegment: next.segment,
                     toPreferredTransform: next.preferredTransform,
                     kind: transition.kind,

@@ -10,17 +10,23 @@ extension MetalFrameRenderer {
         retainedTextures: inout [CVMetalTexture]
     ) {
         guard
-            let texture = makeTexture(from: layer.pixelBuffer),
+            let source = sourceTexture(
+                for: layer,
+                retainedTextures: &retainedTextures
+            ),
             let pipeline = pipelines[layer.blendMode]
         else {
             return
         }
-        retainedTextures.append(texture.wrapper)
-        var state = Self.videoState(layer: layer, renderSize: renderSize)
+        var state = Self.videoState(
+            layer: layer,
+            sourceSize: source.size,
+            renderSize: renderSize
+        )
         encodeVideo(
             layer: layer,
             pipeline: pipeline,
-            source: texture.metal,
+            source: source.texture,
             state: &state,
             encoder: encoder
         )
@@ -74,14 +80,13 @@ extension MetalFrameRenderer {
 
     private static func videoState(
         layer: MetalFrameLayer,
+        sourceSize: CGSize,
         renderSize: CGSize
     ) -> VideoDrawState {
-        let sourceWidth = CVPixelBufferGetWidth(layer.pixelBuffer)
-        let sourceHeight = CVPixelBufferGetHeight(layer.pixelBuffer)
-        return VideoDrawState(
+        VideoDrawState(
             quad: quad(
                 transform: layer.transform,
-                sourceSize: CGSize(width: sourceWidth, height: sourceHeight),
+                sourceSize: sourceSize,
                 preferredTransform: layer.preferredTransform,
                 renderSize: renderSize
             ),
@@ -98,6 +103,38 @@ extension MetalFrameRenderer {
                 chromaKey: layer.chromaKey
             )
         )
+    }
+
+    private func sourceTexture(
+        for layer: MetalFrameLayer,
+        retainedTextures: inout [CVMetalTexture]
+    ) -> (texture: MTLTexture, size: CGSize)? {
+        if let buffer = layer.pixelBuffer {
+            guard let made = makeTexture(from: buffer) else { return nil }
+            retainedTextures.append(made.wrapper)
+            return (
+                made.metal,
+                CGSize(
+                    width: CVPixelBufferGetWidth(buffer),
+                    height: CVPixelBufferGetHeight(buffer)
+                )
+            )
+        }
+        if let image = layer.stillImage {
+            guard
+                let texture = stillTexture(
+                    for: layer.imageKey ?? "still-image",
+                    image: image
+                )
+            else {
+                return nil
+            }
+            return (
+                texture,
+                CGSize(width: image.width, height: image.height)
+            )
+        }
+        return nil
     }
 
     func drawTransition(

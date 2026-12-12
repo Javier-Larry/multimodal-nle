@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreGraphics
 import TimelineCore
 
 /// A built composition plus the video layers the Metal compositor must draw.
@@ -10,10 +11,14 @@ struct CompositionBuild {
     /// Parsed LUT tables keyed by the path stored on the clip. Loading happens
     /// once per build so the render callback never touches the filesystem.
     let luts: [String: LUTTable]
+    /// Still images loaded once per build; alpha is preserved.
+    let images: [AssetID: CGImage]
+    /// Frames for compositor instructions that have no video source.
+    let baseTrackID: CMPersistentTrackID?
 }
 
 struct VideoTrackBuild {
-    let trackID: CMPersistentTrackID
+    let trackID: CMPersistentTrackID?
     let segments: [VideoSegmentBuild]
 }
 
@@ -107,12 +112,18 @@ final class AVCompositionBuilder {
             }
         }
 
+        let baseTrackID = try await insertBaseTrack(
+            into: composition,
+            duration: plan.duration
+        )
         return CompositionBuild(
             composition: composition,
             videoTracks: videoTracks,
             transitions: transitions,
             audioTracks: audioTracks,
-            luts: try loadLUTs(for: plan)
+            luts: try loadLUTs(for: plan),
+            images: try loadImages(for: plan, assets: assets),
+            baseTrackID: baseTrackID
         )
     }
 
@@ -147,52 +158,72 @@ final class AVCompositionBuilder {
         into composition: AVMutableComposition,
         assets: [AssetID: URL]
     ) async throws -> VideoTrackBuild {
-        guard
-            let videoTrack = composition.addMutableTrack(
-                withMediaType: .video,
-                preferredTrackID: kCMPersistentTrackID_Invalid
-            )
-        else {
-            throw RenderPipelineError.compositionTrackUnavailable
-        }
-        // Orientation is applied by the Metal compositor from the source
-        // track's preferred transform, not by the composition track.
-        videoTrack.preferredTransform = .identity
-
+        var videoTrack: AVMutableCompositionTrack?
         var builtSegments: [VideoSegmentBuild] = []
         builtSegments.reserveCapacity(segments.count)
-        for segment in segments {
-            let source = try await loadSources(for: segment.assetID, assets: assets)
-            guard let videoSource = source.video.first else {
-                throw RenderPipelineError.noVideoTrack(segment.assetID)
+        for segment in segments where segment.sourceKind == .video {
+            if videoTrack == nil {
+                guard
+                    let track = composition.addMutableTrack(
+                        withMediaType: .video,
+                        preferredTrackID: kCMPersistentTrackID_Invalid
+                    )
+                else {
+                    throw RenderPipelineError.compositionTrackUnavailable
+                }
+                track.preferredTransform = .identity
+                videoTrack = track
             }
-
-            let start = MediaTime.cmTime(segment.destRange.start)
-            try withExtendedLifetime(source.asset) {
-                try videoTrack.insertTimeRange(
-                    MediaTime.cmTimeRange(segment.sourceRange),
-                    of: videoSource,
-                    at: start
+            guard let videoTrack else {
+                throw RenderPipelineError.compositionTrackUnavailable
+            }
+            builtSegments.append(
+                try await appendVideoSegment(
+                    segment,
+                    to: videoTrack,
+                    assets: assets
                 )
-            }
-            scale(
-                track: videoTrack,
-                at: segment.destRange.start,
-                from: segment.sourceRange.duration,
-                to: segment.destRange.duration
             )
-            let preferredTransform = try await videoSource.load(.preferredTransform)
+        }
+        for segment in segments where segment.sourceKind != .video {
             builtSegments.append(
                 VideoSegmentBuild(
                     segment: segment,
-                    preferredTransform: preferredTransform
+                    preferredTransform: .identity
                 )
             )
         }
+        builtSegments.sort { $0.segment.destRange.start < $1.segment.destRange.start }
+        return VideoTrackBuild(trackID: videoTrack?.trackID, segments: builtSegments)
+    }
 
-        return VideoTrackBuild(
-            trackID: videoTrack.trackID,
-            segments: builtSegments
+    private func appendVideoSegment(
+        _ segment: CompositionSegment,
+        to videoTrack: AVMutableCompositionTrack,
+        assets: [AssetID: URL]
+    ) async throws -> VideoSegmentBuild {
+        let source = try await loadSources(for: segment.assetID, assets: assets)
+        guard let videoSource = source.video.first else {
+            throw RenderPipelineError.noVideoTrack(segment.assetID)
+        }
+        let start = MediaTime.cmTime(segment.destRange.start)
+        try withExtendedLifetime(source.asset) {
+            try videoTrack.insertTimeRange(
+                MediaTime.cmTimeRange(segment.sourceRange),
+                of: videoSource,
+                at: start
+            )
+        }
+        scale(
+            track: videoTrack,
+            at: segment.destRange.start,
+            from: segment.sourceRange.duration,
+            to: segment.destRange.duration
+        )
+        let preferredTransform = try await videoSource.load(.preferredTransform)
+        return VideoSegmentBuild(
+            segment: segment,
+            preferredTransform: preferredTransform
         )
     }
 

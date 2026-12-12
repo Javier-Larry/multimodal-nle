@@ -9,6 +9,7 @@ public enum RenderPipelineError: Error, Equatable, Sendable {
     case compositionTrackUnavailable
     case invalidRenderSettings
     case lutInvalid(path: String, reason: String)
+    case imageInvalid(AssetID)
 }
 
 /// One clip placed into composition time.
@@ -17,6 +18,8 @@ public enum RenderPipelineError: Error, Equatable, Sendable {
 /// sequence. The plan is pure data so it can be tested without AVFoundation.
 public struct CompositionSegment: Hashable, Sendable {
     public let assetID: AssetID
+    public let sourceKind: ClipSourceKind
+    public let text: ClipText?
     public let sourceRange: TimeRange
     public let destRange: TimeRange
     public let transform: ClipTransform
@@ -32,6 +35,8 @@ public struct CompositionSegment: Hashable, Sendable {
 
     public init(
         assetID: AssetID,
+        sourceKind: ClipSourceKind = .video,
+        text: ClipText? = nil,
         sourceRange: TimeRange,
         destRange: TimeRange,
         transform: ClipTransform = .identity,
@@ -46,6 +51,8 @@ public struct CompositionSegment: Hashable, Sendable {
         masks: [ClipMask] = []
     ) {
         self.assetID = assetID
+        self.sourceKind = sourceKind
+        self.text = text
         self.sourceRange = sourceRange
         self.destRange = destRange
         self.transform = transform
@@ -143,7 +150,7 @@ public struct CompositionPlan: Hashable, Sendable {
             .filter { $0.kind == .video && !$0.isMuted }
             .map { track in
                 track.clips
-                    .filter { $0.audioMode == .embedded }
+                    .filter { $0.sourceKind == .video && $0.audioMode == .embedded }
                     .map(segment)
             }
             .filter { !$0.isEmpty }
@@ -197,6 +204,8 @@ public struct CompositionPlan: Hashable, Sendable {
                 try append(
                     CompositionSegment(
                         assetID: clip.assetID,
+                        sourceKind: clip.sourceKind,
+                        text: clip.text,
                         sourceRange: TimeRange(start: sourceStart, end: sourceEnd),
                         destRange: TimeRange(start: start, end: end),
                         transform: clip.transform,
@@ -226,6 +235,8 @@ public struct CompositionPlan: Hashable, Sendable {
             return
         }
         let isContiguous = last.assetID == segment.assetID
+            && last.sourceKind == segment.sourceKind
+            && last.text == segment.text
             && last.destRange.end == segment.destRange.start
             && last.sourceRange.end == segment.sourceRange.start
             && last.transform == segment.transform
@@ -243,6 +254,8 @@ public struct CompositionPlan: Hashable, Sendable {
         }
         segments[segments.count - 1] = try CompositionSegment(
             assetID: last.assetID,
+            sourceKind: last.sourceKind,
+            text: last.text,
             sourceRange: TimeRange(
                 start: last.sourceRange.start,
                 end: segment.sourceRange.end
@@ -263,6 +276,8 @@ public struct CompositionPlan: Hashable, Sendable {
     private static func segment(_ clip: Clip) -> CompositionSegment {
         CompositionSegment(
             assetID: clip.assetID,
+            sourceKind: clip.sourceKind,
+            text: clip.text,
             sourceRange: clip.sourceRange,
             destRange: clip.destRange,
             transform: clip.transform,
