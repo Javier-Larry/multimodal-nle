@@ -15,7 +15,7 @@ def schema_tool_names() -> list[str]:
 def test_prompt_lists_every_schema_tool() -> None:
     prompt = PROMPT.read_text(encoding="utf-8")
     tools = schema_tool_names()
-    assert len(tools) == 23
+    assert len(tools) == 26
     missing = [tool for tool in tools if tool not in prompt]
     assert missing == []
 

@@ -26,6 +26,9 @@ public enum ToolInvocation: Sendable {
     case setClipLUT(SetClipLUTArgs)
     case setClipChromaKey(SetClipChromaKeyArgs)
     case setClipMasks(SetClipMasksArgs)
+    case insertStillClip(InsertStillClipArgs)
+    case insertTextClip(InsertTextClipArgs)
+    case setClipText(SetClipTextArgs)
 
     static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
         if let invocation = try placementTool(tool, arguments) {
@@ -38,6 +41,9 @@ public enum ToolInvocation: Sendable {
             return invocation
         }
         if let invocation = try gradeTool(tool, arguments) {
+            return invocation
+        }
+        if let invocation = try stillTool(tool, arguments) {
             return invocation
         }
         if let invocation = try markerTool(tool, arguments) {
@@ -139,6 +145,28 @@ public enum ToolInvocation: Sendable {
         case "set_clip_masks":
             return .setClipMasks(
                 try decode(SetClipMasksArgs.self, from: arguments)
+            )
+        default:
+            return nil
+        }
+    }
+
+    private static func stillTool(
+        _ tool: String,
+        _ arguments: JSONValue
+    ) throws -> ToolInvocation? {
+        switch tool {
+        case "insert_still_clip":
+            return .insertStillClip(
+                try decode(InsertStillClipArgs.self, from: arguments)
+            )
+        case "insert_text_clip":
+            return .insertTextClip(
+                try decode(InsertTextClipArgs.self, from: arguments)
+            )
+        case "set_clip_text":
+            return .setClipText(
+                try decode(SetClipTextArgs.self, from: arguments)
             )
         default:
             return nil

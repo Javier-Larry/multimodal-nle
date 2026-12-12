@@ -1,7 +1,7 @@
 # Python sidecar: agent layer (v0 scaffold)
 
 This service hosts the future LLM tool loop and MCP server. The tool contract
-already lives in `docs/spec/agent-tools.yaml` (v3, 23 tools).
+already lives in `docs/spec/agent-tools.yaml` (v4, 26 tools).
 
 v0 scope:
 

@@ -51,6 +51,9 @@ Look and sound (per clip):
 - `set_clip_lut` — attach or clear a `.cube` LUT (path, grid size, strength).
 - `set_clip_chroma_key` — key color, tolerance, softness, spill; `null` clears.
 - `set_clip_masks` — replace polygon masks; `[]` clears them.
+- `insert_still_clip` — insert an imported image as a still clip (3s default).
+- `insert_text_clip` — insert editable text with style.
+- `set_clip_text` — edit a text clip's content/style.
 
 Markers and tracks:
 

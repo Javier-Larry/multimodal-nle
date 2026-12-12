@@ -5,7 +5,7 @@ description: >-
   Machine-readable tool contract. This file is authoritative; Markdown docs are
   generated from it. Every mutation checks expected_timeline_version, is atomic,
   and returns a structured error instead of silently correcting input.
-version: 3
+version: 4
 
 $defs:
   rational:
@@ -622,6 +622,90 @@ $defs:
           $ref: "#/$defs/mask"
         description: "Replaces the clip's masks; [] clears them."
 
+  clip_text:
+    type: object
+    additionalProperties: false
+    required: [content]
+    properties:
+      content:
+        type: string
+        minLength: 1
+        maxLength: 2000
+      font_name:
+        type: string
+        maxLength: 200
+      font_size:
+        type: number
+        minimum: 0.02
+        maximum: 0.4
+        description: "Fraction of render height."
+      color:
+        $ref: "#/$defs/color_rgb"
+      alignment:
+        type: string
+        enum: [left, center, right]
+      stroke_width:
+        type: number
+        minimum: 0
+        maximum: 0.1
+      stroke_color:
+        $ref: "#/$defs/color_rgb"
+      background_color:
+        $ref: "#/$defs/color_rgb"
+      background_opacity:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  insert_still_clip_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id, asset_id, destination]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      asset_id:
+        type: string
+        description: "Imported image asset; the host resolves it to a file."
+      destination:
+        $ref: "#/$defs/rational"
+      duration:
+        $ref: "#/$defs/rational"
+        description: "Defaults to 3 seconds; stills can be extended."
+      clip_id:
+        type: string
+
+  insert_text_clip_args:
+    type: object
+    additionalProperties: false
+    required: [sequence_id, track_id, destination, text]
+    properties:
+      sequence_id:
+        type: string
+      track_id:
+        type: string
+      destination:
+        $ref: "#/$defs/rational"
+      duration:
+        $ref: "#/$defs/rational"
+        description: "Defaults to 3 seconds."
+      text:
+        $ref: "#/$defs/clip_text"
+      clip_id:
+        type: string
+
+  set_clip_text_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, text]
+    properties:
+      clip_id:
+        type: string
+      text:
+        $ref: "#/$defs/clip_text"
+
 tools:
   get_timeline:
     description: >-
@@ -956,6 +1040,49 @@ tools:
               const: set_clip_masks
             arguments:
               $ref: "#/$defs/set_clip_masks_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  insert_still_clip:
+    description: >-
+      Insert an imported image as a still clip. Defaults to three seconds; still
+      clips may be extended by trimming. result.clip_ids reports the new clip.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: insert_still_clip
+            arguments:
+              $ref: "#/$defs/insert_still_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  insert_text_clip:
+    description: >-
+      Insert an editable text clip. Text style is stored on the clip, so later
+      set_clip_text calls can change it without re-creating the clip.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: insert_text_clip
+            arguments:
+              $ref: "#/$defs/insert_text_clip_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_text:
+    description: "Replace the text content/style of a text clip."
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_text
+            arguments:
+              $ref: "#/$defs/set_clip_text_args"
     output:
       $ref: "#/$defs/tool_result"
 
