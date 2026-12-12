@@ -8,7 +8,7 @@ plays a preview of the layered timeline, and supports undo/redo; L2 uses a
 custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
 shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
-exports H.264/HEVC/ProRes, and saves `.mnle` project documents. A headless auto-edit loop analyzes music, plans seeded beat-montage candidates, scores them with a deterministic structural evaluator, refines the winner, and exports a probed MP4 plus a `.mnle` proposal and JSON report. The app now uses
+exports H.264/HEVC/ProRes, and saves `.mnle` project documents. A headless auto-edit loop analyzes music, plans seeded beat-montage candidates, scores them with a deterministic structural evaluator, refines the winner, and exports a probed MP4 plus a `.mnle` proposal and JSON report. A local semantic sidecar transcribes talking-head audio with whisper-small, detects shots, embeds frames with Chinese-CLIP, and drives a transcript/B-roll rough cut. The app now uses
 a Resolve-style four-page shell (剪辑 / 音频 / 调色 / 交付) with a CapCut-style action
 strip: icon + Chinese-label buttons, direct preview manipulation
 (move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
@@ -30,6 +30,9 @@ swift test --package-path packages/EditTools
 
 # P1 auto-edit loop (music + media -> scored candidates -> MP4)
 swift test --package-path packages/AutoEdit
+
+# P2 semantic sidecar tests (protocol, index, scene math; no model download)
+(cd services/semantic && uv run pytest)
 
 # L2 composition/playback/export tests
 swift test --package-path packages/RenderPipeline
@@ -95,12 +98,14 @@ swiftlint --strict
   fit); 42 tests. The contract is `docs/spec/agent-tools.yaml` (v4); the agent
   system prompt lives in `services/agent/prompts/system.md` and is drift-checked
   against the schema.
-- `packages/AutoEdit`: P1 auto-edit orchestration. `CreativeBrief` (style,
+- `packages/AutoEdit`: auto-edit orchestration. P1: `CreativeBrief` (style,
   pacing, music, target duration, platform, must-include media, seed),
-  `EditPlan` data plus a deterministic compiler into a validated project,
-  seeded beat-montage candidate generation, a bounded score-refine loop
-  (slide/merge/split cuts), Accelerate/vDSP beat analysis, an export probe,
-  and the `nle-autocut` CLI; 24 tests. No model download and no network call.
+  `EditPlan` plus a deterministic compiler, seeded beat-montage candidates, a
+  bounded score-refine loop (slide/merge/split cuts), Accelerate/vDSP beat
+  analysis, export probe, and the `nle-autocut` CLI. P2: Unix-socket
+  `SemanticClient`/`SemanticSidecar`, transcript-driven cuts with filler/pause
+  removal, Chinese-CLIP B-roll retrieval, `nle-narrative`, and narrative scores
+  (coverage, relevance); 33 tests. P1 is model-free; P2 uses local models only.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -131,8 +136,13 @@ swiftlint --strict
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
-- `services/semantic` and `services/agent`: Python 3.12 projects with smoke
-  tests, ruff, and mypy strict.
+- `services/semantic`: Python 3.12 sidecar. PyAV decoding, faster-whisper
+  `small` (CTranslate2 int8, VAD, word timestamps), histogram shot detection,
+  Chinese-CLIP ViT-B/16 embeddings, a fingerprint cache, brute-force cosine
+  search, and a Unix-domain-socket JSON-lines server; 13 pytest tests plus
+  ruff/mypy strict. Weights live in `tools/.cache/semantic`.
+- `services/agent`: Python 3.12 scaffold with smoke tests, ruff, and mypy
+  strict.
 - `project.yml` -> XcodeGen project; app builds and tests on macOS.
 
 ## AI tool surface
@@ -159,9 +169,10 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 
 ## Not implemented yet
 
-- Auto-edit P1 limits: no transcript/B-roll semantic scoring, no LLM planner,
-  no in-app button, constant-tempo grid only (80...180 BPM), and a fresh
-  sequence is written rather than editing an existing timeline.
+- Auto-edit limits: no LLM planner or in-app auto-edit button yet; constant
+  tempo only (80...180 BPM), no subtitle burn-in, one talking asset per run,
+  and a fresh sequence is written rather than editing an existing timeline.
+- LanceDB (the v0 index is JSON/npz + brute-force cosine), CLIP/SAM. 
 - Group transforms, ramps, and transitions on the nested clip itself; nested
   placement is not in the agent tool schema yet.
 - Title templates/effects libraries, secondary grading, lift/gamma/gain wheels,
@@ -171,14 +182,13 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
   loop wiring.
-- Whisper/MLX, LanceDB, CLIP/SAM.
 - Golden-file comparison for export.
 
-The next implementation step is P2: local `whisper-small` transcription,
-B-roll retrieval, and semantic scores feeding the same candidate loop. P3 then
-adds the user-keyed cloud LLM planner and the in-app auto-edit entry point over
-the Unix-domain-socket transport. The tool schema for nested-sequence placement
-will be designed together with that layer.
+The next implementation step is P3: a vendor-preset settings panel (keys in
+Keychain, never in the repo), an LLM planner that can receive storyboard frames
+from vision-capable models, and the in-app auto-edit entry point over the
+existing Unix-domain-socket transport. The tool schema for nested-sequence
+placement will be designed together with that layer.
 
 ## Toolchain
 

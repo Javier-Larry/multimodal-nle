@@ -1,9 +1,10 @@
 # Auto edit (P1) — spec
 
-Status: P1 implemented. Deterministic beat-montage planning, structural scoring,
-candidate refinement, and a headless `nle-autocut` CLI. No model and no network
-call is involved. Semantic scoring (transcription/B-roll relevance) and the
-LLM planner are P2/P3 and not implemented.
+Status: P1 implemented; P2 narrative mode implemented. Deterministic
+beat-montage planning, structural scoring, candidate refinement, and a headless
+`nle-autocut` CLI. No model and no network call is involved in P1. The transcript
+/ B-roll narrative cut (`nle-narrative`) lives in
+`docs/spec/semantic-sidecar.md`. The LLM planner is P3 and not implemented.
 
 This document is the contract for `packages/AutoEdit` and the evaluation types
 in `packages/EditTools`. It does not change `docs/spec/agent-tools.yaml`: the
@@ -207,8 +208,9 @@ alignment 1.00 and pacing fit ≥ 0.85 after two merges.
 
 ## Limits
 
-- P1 is restricted creativity: music + a media pool → a beat montage. There is
-  no automatic B-roll retrieval, no transcript-driven cut, and no LLM planner.
+- P1 is restricted creativity: music + a media pool → a beat montage. P2 adds
+  transcript-driven cuts and B-roll retrieval in a separate CLI; there is still
+  no LLM planner.
 - Semantic and aesthetic scoring do not exist. Scopes and probes measure
   technical quality, not taste.
 - The tempo grid is constant; 80...180 BPM is the supported range.

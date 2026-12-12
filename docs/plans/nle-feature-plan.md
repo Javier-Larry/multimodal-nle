@@ -490,8 +490,24 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
 **未做**：语义评分/转写驱动/B-roll 检索（P2）、LLM planner 与应用内入口（P3）、
 把计划应用到已有时间线（需要 `create_sequence` 工具）、变速/自由节拍。
 
+### P2 语义层（口播粗剪 + B-roll）— ✅ 已完成（2026-12-12）
+- L3 `services/semantic`：PyAV 解码、faster-whisper small（VAD + 词级时间戳）、
+  直方图场景检测、Chinese-CLIP ViT-B/16 图像/文本嵌入、按指纹缓存、暴力余弦检索、
+  Unix domain socket JSON 行协议；模型权重放在 `tools/.cache/semantic`。
+- 镜头替换说明：SigLIP2 官方 checkpoint 是卷积 patch embedding，transformers 4.50
+  的 `Siglip2Model` 是线性层，加载会静默重初始化视觉塔；改用中文检索更强的
+  Chinese-CLIP（ADR 0018）。
+- AutoEdit：`SemanticClient`/`SemanticSidecar`、`NarrativePlanner`（按标点和停顿切句、
+  去废词、窗口裁剪、B-roll 居中覆盖）、`NarrativeCompiler`（V2 B-roll 叠在 V1 口播上）、
+  `NarrativeScore`（转写覆盖率 / 视觉相关度）、`nle-narrative` CLI。
+- **出口**：`tools/.cache/p2-demo.mp4`（19.3s 口播 → 13.9s 成片；8 个口播镜头、7 个
+  B-roll，覆盖率 1.00、相关度 0.70、cos 0.39；导出探测通过）。色词查询命中对应
+  p1 颜色片段；工程 `p2-demo.mnle` 与报告 `p2-demo-report.json`。
+  AutoEdit 33、semantic 13、EditTools 42、L1 259、L2 92、AppUI 70；SwiftLint 0。
+- **未做**：字幕 burn-in、面向 LLM 的画面抽帧、应用内入口、LanceDB、多人/多口播素材。
+
 ### M8 L3 语义层：字幕与智能素材
-4.2 转写（mlx-whisper）、4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG。
+4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。
 **前置决策**：L3 IPC 已定（ADR 0014，Unix domain socket）；whisper-small 已获准下载。
 **出口**：导入 → 自动转写 → 一键上字幕全链路。

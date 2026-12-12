@@ -169,3 +169,10 @@ effects libraries, and node graphs are intentionally absent.
 - Node graph until an effect DAG exists.
 - Lift/gamma/gain wheels until L1 grows a zoned grade model.
 - Persistent render queue and real audio meters.
+
+
+## Auto edit
+
+P1/P2 are headless (`nle-autocut`, `nle-narrative`). The app does not expose an
+auto-edit button yet; the AI panel stays a disabled shell so no click pretends
+to start a model. P3 wires the vendor-preset key panel and the in-app entry.
