@@ -139,12 +139,21 @@ Demo results (2026-12-12):
 
 ## AI surface
 
-The app has a dedicated **AI 对话** page (fifth page; toolbar AI button opens it)
-with chat messages, provider settings, stage feedback, candidate summary, and an
-apply button. Local mode runs without a key; cloud mode uses the provider/key
-from Keychain. Applying is one undo step. The current page drives the P3
-theme/cloud planner; template selection inside the conversation is the next
-increment.
+The app has a dedicated **AI 对话** page (fifth page; toolbar AI button opens
+it). It offers two modes:
+
+- **模板**: pick 测评 or Vlog, pick the talking-head asset for review, set title,
+  host name, style, pacing, duration, then generate. The page calls
+  `TemplatePlanner`/`TemplateCompiler` through `TimelineDemoModel`, shows the
+  `TemplateScore` (coverage, intro/outro, B-roll count, warnings), and applies
+  the result as one undo step.
+- **自由主题**: the P3 theme planner / cloud planner with provider settings and
+  Keychain key.
+
+Template generation is local and needs no key. The app path was verified end to
+end: 5 photos + 3 camera clips + a 19 s talking-head asset produced an 18 s
+review (coverage 1.00) and exported `tools/.cache/p4-app-demo.mp4` with video
+and audio tracks.
 
 ## Limits
 
@@ -153,5 +162,7 @@ increment.
 - Photos are full-frame by default; per-photo fit/fill toggle is not exposed.
 - Vlog uses catalog order; theme-ranked ordering and music import in the app are
   future work.
+- The AI page's template mode is deterministic retrieval + templates; cloud
+  models are used by the free-theme mode, not to generate template shots.
 - Templates are code-level planners; user-editable template configuration comes
   after the two templates stabilize.

@@ -110,8 +110,9 @@ swiftlint --strict
   `LLMPlanCompiler`, and the `nle-agent` CLI. P4: `TemplatePlanner`/
   `TemplateCompiler` for camera-review and vlog templates, first-class photos
   with fill/Ken Burns, animated text and intro/outro, and the `nle-template`
-  CLI; 42 tests. P1 is model-free; P2 uses local models only; P3/P4 cloud mode
-  needs the user's key.
+  CLI; 42 tests. The AI conversation page selects 测评/Vlog templates and a
+  talking asset, shows TemplateScore, and applies the cut. P1 is model-free; P2
+  uses local models only; P3/P4 cloud mode needs the user's key.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -138,7 +139,7 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 73 tests. Photos and transparent PNGs import as 3-second still clips
+  feature; 75 tests. Photos and transparent PNGs import as 3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
@@ -178,7 +179,7 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 
 ## Not implemented yet
 
-- Auto-edit limits: template selection inside the chat, tutorials/interviews,
+- Auto-edit limits: tutorials/interviews templates, music import in the app,
   subtitle burn-in, streaming/token accounting, constant tempo only
   (80...180 BPM), one talking asset per review, and a fresh sequence is written
   rather than editing an existing timeline.
@@ -194,9 +195,9 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
   loop wiring.
 - Golden-file comparison for export.
 
-The next step is P5: pick and switch templates inside the AI conversation,
-add tutorial/interview templates, conversational re-cutting of a selected
-segment, and style transfer. Applying a plan to an existing timeline still
+The next step is P5: add tutorial/interview templates, conversational
+re-cutting of a selected segment, style transfer, and separate music import in
+the app. Applying a plan to an existing timeline still
 needs `create_sequence`/nested tools; subtitle tools and a persistent render
 queue remain open. The tool schema for nested-sequence placement will be
 designed together with that layer.

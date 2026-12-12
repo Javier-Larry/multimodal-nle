@@ -166,23 +166,10 @@ effects libraries, and node graphs are intentionally absent.
   style, pacing, duration, media count.
 - Local mode works without a key; cloud mode is disabled until Keychain has a
   key. Errors are shown verbatim; nothing is applied without the button.
-- Template selection inside the conversation is the next increment; the P4
-  template engine is available through `nle-template`.
-
-## Assistant panel
-
-- Toggled from the toolbar; replaces the inspector on the edit page.
-- Provider picker (本地 / OpenAI / Anthropic / DeepSeek / Gemini / 自定义),
-  theme, style, pacing, duration slider, generate, candidate summary, apply.
-- Gear opens the settings sheet: model, base URL, include-images toggle, and the
-  API key. Keys are stored per provider in Keychain; the app shows configured /
-  missing and can clear them. The local provider needs no key and is enabled
-  immediately.
-- Cloud generate is disabled without a model name and key; errors from the
-  provider, plan validation, or gates are shown verbatim.
-- Applying a candidate appends its sequence to the project, switches to it, and
-  is one undo step. Nothing is applied without the button.
-- Placement details live in `docs/spec/agent-sidecar.md`.
+- Template mode: pick 测评/Vlog, pick the talking-head asset for review, set
+  title/host/style/pacing/duration, generate, inspect TemplateScore, apply.
+  Free-theme mode keeps the provider/key planner. Template generation is local
+  and needs no key; applying is one undo step.
 
 ## Non-goals
 

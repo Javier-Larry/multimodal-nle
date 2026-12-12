@@ -49,8 +49,9 @@ conversation.
   reusable for tutorials/interviews later.
 - No L1 schema migration, no new third-party dependency, and the 26-tool schema
   is untouched.
-- The conversation surface exists and is real; template selection inside the
-  conversation still drives the P3 planner, not the new templates yet.
+- The conversation page now has a template mode: 测评/Vlog selection, talking
+  asset picker, generate, TemplateScore candidate, and one-step apply. The app
+  route was verified with a real review export (18 s, coverage 1.00).
 
 ## Explicit limits
 
@@ -60,5 +61,5 @@ conversation.
   editor for template output.
 - Photos default to fill; a per-photo fit toggle is not exposed yet.
 - Vlog uses catalog order and needs music for the beat-synced path; the app
-  still lacks music import and template selection in the chat.
+  still lacks a separate music import, so its Vlog mode uses fixed pacing.
 - Templates are code planners; user-editable template configuration is later.
