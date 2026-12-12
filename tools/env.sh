@@ -27,6 +27,15 @@ export PIP_CACHE_DIR="$ROOT/tools/.cache/pip"
 export PIP_REQUIRE_VIRTUALENV=true
 export PYTHONPYCACHEPREFIX="$ROOT/tools/.cache/pycache"
 
+# Model caches: Hugging Face / PyTorch weights stay inside the repository.
+export HF_HOME="$ROOT/tools/.cache/huggingface"
+export HF_HUB_CACHE="$HF_HOME/hub"
+export TORCH_HOME="$ROOT/tools/.cache/torch"
+export HF_HUB_DISABLE_TELEMETRY=1
+# huggingface.co is unreachable from this network; the mirror serves the same
+# files. Override with HF_ENDPOINT if a direct connection works.
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+
 # Tool caches.
 export XDG_CACHE_HOME="$ROOT/tools/.cache/xdg"
 export XDG_DATA_HOME="$ROOT/tools/.share"

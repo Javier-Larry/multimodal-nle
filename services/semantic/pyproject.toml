@@ -1,9 +1,17 @@
 [project]
 name = "multimodal-semantic"
 version = "0.1.0"
-description = "Semantic sidecar scaffold for Multimodal NLE"
+description = "Local transcription, shot detection, and Chinese-CLIP retrieval sidecar"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+  "av>=13.1",
+  "faster-whisper>=1.1",
+  "numpy>=1.26",
+  "pillow>=10.4",
+  "pydantic>=2.9",
+  "torch>=2.4",
+  "transformers==4.50.0",
+]
 
 [dependency-groups]
 dev = [
@@ -27,6 +35,10 @@ python_version = "3.12"
 strict = true
 files = ["src", "tests"]
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["faster_whisper", "faster_whisper.*", "transformers", "transformers.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
