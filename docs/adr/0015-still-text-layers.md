@@ -33,13 +33,15 @@ also has to stay editable after insertion.
 
 ## Explicit limits
 
-- Transitions between still/text clips are not rendered; the UI disables the
-  transition controls for non-video sources.
+- Transitions between still/text/video clips are supported by rendering each
+  side through the existing transition shader (images are sampled as textures).
+  Per-clip transforms are still ignored during the transition interval, matching
+  the existing video transition limitation.
 - Text supports basic typography (font, size, color, alignment, stroke,
   background) but no title templates or per-character animation. Transform
   keyframes still animate the whole text layer.
-- Still/text clips use normal speed only; speed ramps and reverse remain video
-  features.
+- Still/text clips accept the same constant speed field as video; speed ramps
+  and reverse remain video features.
 - The black base track is an implementation detail and never appears as a
   user-visible track.
 

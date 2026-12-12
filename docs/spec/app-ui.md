@@ -12,7 +12,7 @@ with snapshot undo and rebuilds the preview.
 
 | Page | Layout | Purpose |
 |---|---|---|
-| 剪辑 | media pool / viewer + timeline / inspector | assemble and trim |
+| 剪辑 | media pool + viewer + inspector on top, full-width timeline below | assemble and trim |
 | 音频 | audio tracks / viewer / mixer + full-width timeline | gain, fades, original audio |
 | 调色 | clips / viewer / effect chain, bottom primaries + scopes | grade and key |
 | 交付 | render settings / summary / export history | render H.264/HEVC/ProRes |
@@ -71,7 +71,8 @@ effects libraries, and node graphs are intentionally absent.
 ## Timeline direct manipulation
 
 - Selected clips show trim handles at both edges; dragging an edge trims while
-  keeping the speed ratio and asset bounds.
+  keeping the speed ratio and asset bounds. Stills/text have no asset bound and
+  can be extended; the timeline toolbar also has a 延长 (+60s) action.
 - Dragging the clip body slides it; Shift/Option drag slips its source window.
 - Media pool cards drag into a video track with a drop indicator; the clip is
   inserted at the drop time.

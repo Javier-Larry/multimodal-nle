@@ -83,12 +83,12 @@ swiftlint --strict
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
   references, Cb/Cr chroma keys, still-image/text sources, and normalized polygon masks; 242 tests and
   96.0% line coverage.
-- `packages/EditTools`: transport-agnostic AI tool engine. 23 typed tool
+- `packages/EditTools`: transport-agnostic AI tool engine. 26 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
   transform/blend/transition/speed/animation/audio/color/LUT/chroma-key/masks),
   `expected_timeline_version`, atomic plans with rollback, structured error
-  codes, generated-ID results, and JSON in/out; 26 tests. The contract is
-  `docs/spec/agent-tools.yaml` (v3); the agent system prompt lives in
+  codes, generated-ID results, and JSON in/out; 31 tests. The contract is
+  `docs/spec/agent-tools.yaml` (v4); the agent system prompt lives in
   `services/agent/prompts/system.md` and is drift-checked against the schema.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
@@ -101,7 +101,7 @@ swiftlint --strict
   export with platform presets and progress/cancel, `.mnle` project documents
   with security-scoped bookmarks, still/text layers with a generated base track,
   and a headless `nle-export` command that can wrap a file or replay a saved
-  project; 84 tests.
+  project; 85 tests.
 - `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
   (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
@@ -143,7 +143,7 @@ render field. One call looks like this:
 
 `transition`, `animation`, `lut`, and `chroma_key` accept `null` to clear;
 `masks` accepts `[]`. Multi-step edits belong in one atomic plan. The full
-contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
+contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 `services/agent/prompts/system.md`.
 
 ## Not implemented yet

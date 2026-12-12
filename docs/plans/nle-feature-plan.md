@@ -453,6 +453,15 @@ xcodebuild app test 通过；ADR 0013（UI 架构）、ADR 0014（Unix socket + 
 **出口**：图片-only 导出、透明 PNG alpha、文字导出、方向性像素测试通过；
 L1 242、L2 84、AppUI 63 测试；SwiftLint 0；xcodebuild app test 通过。
 **未做**：转场不支持静帧之间、标题模板/特效库、逐字动画。
+
+### 静帧转场 / 静帧变速 / 工具链 v4 — ✅ 已完成（2026-12-12）
+- 剪辑页布局改为“上排媒体池+监视器+属性，下排通栏时间轴”，媒体池不再占满整列。
+- 静帧/文字支持转场（两侧都可走现有 Metal transition shader，图片作为纹理）；
+  支持常速变速；时间轴工具条新增「延长 +60s」。
+- `agent-tools.yaml` 升到 v4，新增 `insert_still_clip`、`insert_text_clip`、
+  `set_clip_text`；prompt 同步 26 个工具。
+**出口**：静帧 crossDissolve 像素测试通过；EditTools 31 测试；L2 85；AppUI 63。
+**未做**：转场期间的片段变换、标题模板/逐字动画、持久渲染队列。
 **未做**：MCP/HTTP transport、agent 的 LLM 工具循环接线、UI 检查器。
 
 ### M7 嵌套（代理已取消）
