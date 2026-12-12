@@ -1,0 +1,160 @@
+import EditTools
+import Foundation
+import TimelineCore
+
+/// Compiles a template plan into ordinary timeline clips: V3 text, V2 B-roll,
+/// V1 speech/visuals, A1 music. Motion and entrances are plain keyframes, so a
+/// user can edit them like any hand-made animation.
+public struct CompiledTemplate: Sendable {
+    public let plan: TemplatePlan
+    public let project: Project
+    public let sequence: Sequence
+    public let assets: [AssetID: URL]
+    public let durations: [AssetID: RationalTime]
+
+    public init(
+        plan: TemplatePlan,
+        project: Project,
+        sequence: Sequence,
+        assets: [AssetID: URL],
+        durations: [AssetID: RationalTime]
+    ) {
+        self.plan = plan
+        self.project = project
+        self.sequence = sequence
+        self.assets = assets
+        self.durations = durations
+    }
+}
+
+public enum TemplateCompiler {
+    public static func compile(
+        plan: TemplatePlan,
+        catalog: MediaCatalog,
+        frameRate: RationalTime,
+        sequenceName: String? = nil
+    ) throws -> CompiledTemplate {
+        let speechClips = try plan.speech
+            .sorted { $0.destRange.start < $1.destRange.start }
+            .map { try makeVisual($0, muted: $0.muted) }
+        let overlayClips = try plan.overlays
+            .sorted { $0.destRange.start < $1.destRange.start }
+            .map { try makeVisual($0, muted: true) }
+        guard !speechClips.isEmpty || !overlayClips.isEmpty || !plan.texts.isEmpty else {
+            throw NarrativeError.emptyPlan
+        }
+        var tracks: [Track] = []
+        tracks.append(contentsOf: try textTracks(plan.texts))
+        if !overlayClips.isEmpty {
+            tracks.append(
+                try Track(kind: .video, name: "V2 · B-roll", clips: overlayClips)
+            )
+        }
+        if !speechClips.isEmpty {
+            tracks.append(
+                try Track(
+                    kind: .video,
+                    name: plan.template == .review ? "V1 · 口播" : "V1 · 画面",
+                    clips: speechClips
+                )
+            )
+        }
+        if let music = try musicTrack(plan: plan, catalog: catalog) {
+            tracks.append(music)
+        }
+        let markers = plan.texts.map {
+            Marker(time: $0.destRange.start, name: $0.role.rawValue)
+        }
+        let sequence = try Sequence(
+            name: sequenceName ?? plan.title,
+            tracks: tracks,
+            markers: markers
+        )
+        let project = try Project(frameRate: frameRate, sequences: [sequence])
+        return CompiledTemplate(
+            plan: plan,
+            project: project,
+            sequence: sequence,
+            assets: catalog.urls,
+            durations: catalog.durations
+        )
+    }
+
+    /// Text roles live on separate tracks: a title and a name card overlap in
+    /// time by design, and a track may not contain overlapping clips.
+    private static func textTracks(
+        _ texts: [TemplateTextClip]
+    ) throws -> [Track] {
+        let order: [TemplateTextRole] = [.title, .nameCard, .chapter, .outro]
+        var tracks: [Track] = []
+        for role in order {
+            let clips = try texts
+                .filter { $0.role == role }
+                .sorted { $0.destRange.start < $1.destRange.start }
+                .map { try makeText($0) }
+            guard !clips.isEmpty else { continue }
+            tracks.append(
+                try Track(
+                    kind: .video,
+                    name: "文字 · \(role.rawValue)",
+                    clips: clips
+                )
+            )
+        }
+        return tracks
+    }
+
+    private static func makeVisual(
+        _ source: TemplateClip,
+        muted: Bool
+    ) throws -> Clip {
+        let isImage = source.kind == .image
+        let sourceRange = isImage
+            ? try TimeRange(start: .zero, end: source.destRange.duration)
+            : source.sourceRange
+        return try Clip(
+            assetID: source.assetID,
+            sourceKind: source.kind,
+            sourceRange: sourceRange,
+            destRange: source.destRange,
+            audioMode: muted ? .muted : .embedded,
+            transform: ClipTransform(scale: source.baseScale),
+            animation: try animation(for: source)
+        )
+    }
+
+    private static func makeText(_ source: TemplateTextClip) throws -> Clip {
+        let text = try ClipText(
+            content: source.content,
+            fontName: "PingFangSC-Semibold",
+            fontSize: fontSize(for: source.role),
+            color: .white,
+            alignment: .center,
+            strokeWidth: source.role == .nameCard ? 0 : 0.012,
+            strokeColor: .black,
+            backgroundColor: source.role == .nameCard ? .black : nil,
+            backgroundOpacity: 0.55
+        )
+        return try Clip(
+            assetID: AssetID(),
+            sourceKind: .text,
+            text: text,
+            sourceRange: try TimeRange(
+                start: .zero,
+                end: source.destRange.duration
+            ),
+            destRange: source.destRange,
+            transform: ClipTransform(positionY: source.positionY),
+            animation: try textAnimation(for: source)
+        )
+    }
+
+    private static func fontSize(for role: TemplateTextRole) -> Double {
+        switch role {
+        case .title: 0.13
+        case .nameCard: 0.055
+        case .outro: 0.1
+        case .chapter: 0.08
+        }
+    }
+}

@@ -46,7 +46,10 @@ public struct NarrativePlanner: Sendable {
     ) throws -> NarrativePlan {
         let targetSeconds = request.targetDuration.map(EditTime.seconds)
         let cuts = trimmed(
-            speechCuts(from: request.analysis.transcript),
+            SpeechCutter.cuts(
+                from: request.analysis.transcript,
+                minimumSeconds: minimumSpeechSeconds
+            ),
             targetSeconds: targetSeconds
         )
         guard !cuts.isEmpty else {
@@ -86,101 +89,12 @@ public struct NarrativePlanner: Sendable {
 
     // MARK: - Transcript
 
-    private func speechCuts(
-        from segments: [SemanticTranscriptSegment]
-    ) -> [KeepCut] {
-        var raw: [KeepCut] = []
-        for segment in segments {
-            raw.append(contentsOf: phraseCuts(for: segment))
-        }
-        var cuts: [KeepCut] = []
-        var cursor = 0.0
-        for cut in raw {
-            guard !isFiller(cut.text) else { continue }
-            var start = max(0, cut.start)
-            if cursor > 0 {
-                start = max(start, cursor + 0.02)
-            }
-            guard cut.end - start >= minimumSpeechSeconds else { continue }
-            cuts.append(KeepCut(start: start, end: cut.end, text: cut.text))
-            cursor = cut.end
-        }
-        return cuts
-    }
-
-    /// Whisper often returns one long segment for continuous speech. Split it
-    /// into phrases at sentence punctuation or a real pause so each sentence
-    /// can get its own B-roll.
-    private func phraseCuts(
-        for segment: SemanticTranscriptSegment
-    ) -> [KeepCut] {
-        let words = segment.words
-        guard !words.isEmpty else {
-            return [
-                KeepCut(
-                    start: segment.start,
-                    end: segment.end,
-                    text: simplified(segment.text)
-                )
-            ]
-        }
-        var cuts: [KeepCut] = []
-        var current: [SemanticWord] = []
-        var previousEnd = words[0].start
-        for word in words {
-            if !current.isEmpty, word.start - previousEnd > 0.35 {
-                cuts.append(cut(from: current))
-                current = []
-            }
-            current.append(word)
-            if endsSentence(word.text) {
-                cuts.append(cut(from: current))
-                current = []
-            }
-            previousEnd = word.end
-        }
-        if !current.isEmpty {
-            cuts.append(cut(from: current))
-        }
-        return cuts
-    }
-
-    private func cut(from words: [SemanticWord]) -> KeepCut {
-        let start = (words.first?.start ?? 0) - 0.05
-        let end = (words.last?.end ?? 0) + 0.08
-        let text = simplified(words.map(\.text).joined())
-        return KeepCut(start: max(0, start), end: end, text: text)
-    }
-
-    /// Whisper-small often emits Traditional Chinese for Mandarin audio. The
-    /// UI and the CLIP text encoder both prefer Simplified, so normalize here
-    /// with the built-in ICU transform instead of adding a converter dependency.
-    private func simplified(_ text: String) -> String {
-        let transform = StringTransform("Traditional-Simplified")
-        return text.applyingTransform(transform, reverse: false) ?? text
-    }
-
-    private func endsSentence(_ text: String) -> Bool {
-        text.contains { "。！？!?；;".contains($0) }
-    }
-
-    private func isFiller(_ text: String) -> Bool {
-        let meaningful = text.filter { character in
-            !character.isWhitespace
-                && !character.isPunctuation
-                && !character.isSymbol
-        }
-        let fillerOnly = Set("嗯啊呃额哦呀吧呢嘛")
-        let remainder = meaningful.filter { !fillerOnly.contains($0) }
-        return remainder.isEmpty
-    }
-
     private func trimmed(
-        _ cuts: [KeepCut],
+        _ cuts: [SpeechSegment],
         targetSeconds: Double?
-    ) -> [KeepCut] {
+    ) -> [SpeechSegment] {
         guard let targetSeconds, targetSeconds > 0 else { return cuts }
-        var kept: [KeepCut] = []
+        var kept: [SpeechSegment] = []
         var total = 0.0
         for cut in cuts {
             let available = targetSeconds - total
@@ -192,7 +106,7 @@ public struct NarrativePlanner: Sendable {
                 continue
             }
             kept.append(
-                KeepCut(
+                SpeechSegment(
                     start: cut.start,
                     end: cut.start + available,
                     text: cut.text
@@ -204,7 +118,7 @@ public struct NarrativePlanner: Sendable {
     }
 
     private func speechClips(
-        cuts: [KeepCut],
+        cuts: [SpeechSegment],
         assetID: AssetID
     ) throws -> [NarrativeClip] {
         var clips: [NarrativeClip] = []
@@ -241,10 +155,4 @@ public struct NarrativePlanner: Sendable {
             throw NarrativeError.invalidTime
         }
     }
-}
-
-struct KeepCut {
-    let start: Double
-    let end: Double
-    let text: String
 }

@@ -1,5 +1,8 @@
 import AVFoundation
+import CoreGraphics
+import EditTools
 import Foundation
+import ImageIO
 import TimelineCore
 
 public enum MediaCatalogError: Error, Equatable, Sendable {
@@ -8,26 +11,48 @@ public enum MediaCatalogError: Error, Equatable, Sendable {
     case duplicateAsset(AssetID)
 }
 
+public enum MediaAssetKind: String, Codable, Hashable, Sendable {
+    case video
+    case image
+    case audio
+}
+
 /// One media file the planner may use, with its measured duration.
 ///
 /// Durations come from AVFoundation once and are stored as `RationalTime`, so
-/// candidate generation never rounds against floating-point seconds.
+/// candidate generation never rounds against floating-point seconds. Images
+/// get a nominal duration (they can be shown for any length) and their pixel
+/// size, which the template compiler uses to fill the frame without bars.
 public struct MediaAsset: Codable, Hashable, Sendable {
     public let id: AssetID
     public let url: URL
     public let duration: RationalTime
     public let displayName: String
+    public let kind: MediaAssetKind
+    public let pixelSize: CGSize?
 
     public init(
         id: AssetID = AssetID(),
         url: URL,
         duration: RationalTime,
-        displayName: String? = nil
+        displayName: String? = nil,
+        kind: MediaAssetKind = .video,
+        pixelSize: CGSize? = nil
     ) {
         self.id = id
         self.url = url
         self.duration = duration
         self.displayName = displayName ?? url.lastPathComponent
+        self.kind = kind
+        self.pixelSize = pixelSize
+    }
+
+    public static let imageExtensions: Set<String> = [
+        "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "webp", "bmp"
+    ]
+
+    public static func isImageURL(_ url: URL) -> Bool {
+        imageExtensions.contains(url.pathExtension.lowercased())
     }
 }
 
@@ -62,6 +87,20 @@ public struct MediaCatalog: Codable, Hashable, Sendable {
     public static func load(urls: [URL]) async throws -> MediaCatalog {
         var assets: [MediaAsset] = []
         for url in urls {
+            if MediaAsset.isImageURL(url) {
+                guard let duration = EditTime.time(seconds: 30) else {
+                    throw MediaCatalogError.invalidDuration(url)
+                }
+                assets.append(
+                    MediaAsset(
+                        url: url,
+                        duration: duration,
+                        kind: .image,
+                        pixelSize: imagePixelSize(url)
+                    )
+                )
+                continue
+            }
             let avAsset = AVURLAsset(url: url)
             let duration: CMTime
             do {
@@ -81,5 +120,24 @@ public struct MediaCatalog: Codable, Hashable, Sendable {
             assets.append(MediaAsset(url: url, duration: time))
         }
         return try MediaCatalog(assets: assets)
+    }
+
+    private static func imagePixelSize(_ url: URL) -> CGSize? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(
+                  source,
+                  0,
+                  nil
+              ) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+              width.doubleValue > 0,
+              height.doubleValue > 0 else {
+            return nil
+        }
+        return CGSize(
+            width: width.doubleValue,
+            height: height.doubleValue
+        )
     }
 }

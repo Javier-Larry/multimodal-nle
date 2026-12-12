@@ -8,7 +8,8 @@ let package = Package(
         .library(name: "AutoEdit", targets: ["AutoEdit"]),
         .executable(name: "nle-autocut", targets: ["nle-autocut"]),
         .executable(name: "nle-narrative", targets: ["nle-narrative"]),
-        .executable(name: "nle-agent", targets: ["nle-agent"])
+        .executable(name: "nle-agent", targets: ["nle-agent"]),
+        .executable(name: "nle-template", targets: ["nle-template"])
     ],
     dependencies: [
         .package(path: "../TimelineCore"),
@@ -42,6 +43,14 @@ let package = Package(
         ),
         .executableTarget(
             name: "nle-agent",
+            dependencies: [
+                "AutoEdit",
+                .product(name: "TimelineCore", package: "TimelineCore"),
+                .product(name: "RenderPipeline", package: "RenderPipeline")
+            ]
+        ),
+        .executableTarget(
+            name: "nle-template",
             dependencies: [
                 "AutoEdit",
                 .product(name: "TimelineCore", package: "TimelineCore"),
