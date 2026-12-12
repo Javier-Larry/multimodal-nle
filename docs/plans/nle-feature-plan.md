@@ -506,6 +506,23 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
   AutoEdit 33、semantic 13、EditTools 42、L1 259、L2 92、AppUI 70；SwiftLint 0。
 - **未做**：字幕 burn-in、面向 LLM 的画面抽帧、应用内入口、LanceDB、多人/多口播素材。
 
+### P3 规划层（厂商预设 + 云 planner + App AI 面板）— ✅ 已完成（2026-12-12）
+- `services/agent`：Unix socket JSON；OpenAI / Anthropic / DeepSeek / Gemini /
+  自定义兼容端点；模型与 base URL 可改；key 按请求传入、不落盘。
+- 视觉：sidecar 自己用 PyAV 抽 storyboard 帧（不外传帧），按厂商格式内联给视觉模型；
+  可关闭图片走纯文本端点。
+- 计划契约：严格 JSON（asset_id / source_in_seconds / duration_seconds / music），
+  校验素材存在、源区间、总时长；失败重试一次，再失败明确报错。
+- 本地 fallback：`ThemeMontagePlanner` 用 Chinese-CLIP 按主题选镜头，无 key 可用。
+- App：AI 面板选择厂商、填主题/风格/节奏/时长 → 生成 → 显示候选评分 → 应用到时间轴；
+  设置页厂商预设 + Keychain key；应用是一步 undo，不静默落盘。
+- **出口**：`tools/.cache/p3-demo.mp4`（本地主题规划，15s、20 镜、pacing 0.93、gate/探测通过）；
+  `p3-demo.mnle` + `p3-demo-report.json`。云端链路用本地假 OpenAI 端点验证：
+  storyboard 2 帧、计划返回、编译导出、pacing gate 正常拦截坏计划。
+  AutoEdit 39、AppUI 72、agent pytest 23；SwiftLint 0；xcodebuild app test 通过。
+- **未做**：流式输出、token 统计、把计划应用到已有时间线（缺 `create_sequence` 工具）、
+  多候选搜索、字幕 burn-in。
+
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。

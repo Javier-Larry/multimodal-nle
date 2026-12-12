@@ -160,8 +160,17 @@ effects libraries, and node graphs are intentionally absent.
 ## Assistant panel
 
 - Toggled from the toolbar; replaces the inspector on the edit page.
-- States plainly that L4 is not connected and keeps send disabled. The transport
-  decision is recorded in ADR 0014 (Unix domain socket).
+- Provider picker (本地 / OpenAI / Anthropic / DeepSeek / Gemini / 自定义),
+  theme, style, pacing, duration slider, generate, candidate summary, apply.
+- Gear opens the settings sheet: model, base URL, include-images toggle, and the
+  API key. Keys are stored per provider in Keychain; the app shows configured /
+  missing and can clear them. The local provider needs no key and is enabled
+  immediately.
+- Cloud generate is disabled without a model name and key; errors from the
+  provider, plan validation, or gates are shown verbatim.
+- Applying a candidate appends its sequence to the project, switches to it, and
+  is one undo step. Nothing is applied without the button.
+- Placement details live in `docs/spec/agent-sidecar.md`.
 
 ## Non-goals
 
@@ -173,6 +182,6 @@ effects libraries, and node graphs are intentionally absent.
 
 ## Auto edit
 
-P1/P2 are headless (`nle-autocut`, `nle-narrative`). The app does not expose an
-auto-edit button yet; the AI panel stays a disabled shell so no click pretends
-to start a model. P3 wires the vendor-preset key panel and the in-app entry.
+P1/P2 also have headless CLIs (`nle-autocut`, `nle-narrative`) for reproducible
+runs. P3 adds the in-app entry described above; it writes a new sequence, not an
+edit of the sequence you are currently inside.
