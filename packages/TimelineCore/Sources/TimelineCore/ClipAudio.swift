@@ -134,7 +134,7 @@ public struct ClipAudioSettings: Hashable, Sendable, Codable {
         return min(max(result, 0), 1)
     }
 
-    func windowed(_ range: TimeRange, oldDuration: RationalTime) throws -> ClipAudioSettings {
+    public func windowed(_ range: TimeRange, oldDuration: RationalTime) throws -> ClipAudioSettings {
         let keyframes = try windowedKeyframes(range)
         let headRemoved = range.start
         let tailRemoved = try oldDuration - range.end

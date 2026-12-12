@@ -247,7 +247,7 @@ public struct ClipAnimation: Hashable, Sendable, Codable {
         }
     }
 
-    func windowed(_ range: TimeRange) throws -> ClipAnimation {
+    public func windowed(_ range: TimeRange) throws -> ClipAnimation {
         try ClipAnimation(tracks: tracks.map { try $0.windowed(range) })
     }
 

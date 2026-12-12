@@ -66,6 +66,7 @@ extension Project {
             assetID: clip.assetID,
                 sourceKind: clip.sourceKind,
                 text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
             sourceRange: sourceRange,
             destRange: destRange,
             audioMode: clip.audioMode,

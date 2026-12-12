@@ -4,7 +4,11 @@
 /// are unique across the whole project so an agent can address any clip with
 /// its ID alone.
 public struct Project: Hashable, Sendable, Codable {
-    public static let currentSchemaVersion = 2
+    public static let currentSchemaVersion = 3
+
+    /// Deep nesting multiplies render work on every frame, so the model caps
+    /// how many sequence hops one composition may take.
+    public static let maxNestingDepth = 8
 
     public let schemaVersion: Int
     public let frameRate: RationalTime
@@ -37,13 +41,83 @@ public struct Project: Hashable, Sendable, Codable {
             }
         }
 
+        try Self.validateNesting(sequences)
+
         self.schemaVersion = schemaVersion
         self.frameRate = frameRate
         self.sequences = sequences
     }
 
+    /// Nested clips are project-wide references, so only the root can verify
+    /// that targets exist, do not form cycles, and stay inside the child.
+    private static func validateNesting(
+        _ sequences: [Sequence]
+    ) throws(TimelineModelError) {
+        var byID: [SequenceID: Sequence] = [:]
+        for sequence in sequences {
+            byID[sequence.id] = sequence
+        }
+        let durations = Dictionary(
+            uniqueKeysWithValues: sequences.map { ($0.id, $0.duration) }
+        )
+
+        enum VisitState {
+            case visiting
+            case done
+        }
+        var state: [SequenceID: VisitState] = [:]
+
+        func visit(_ sequenceID: SequenceID, depth: Int) throws(TimelineModelError) {
+            if state[sequenceID] == .visiting {
+                throw .nestedSequenceCycle
+            }
+            if state[sequenceID] == .done {
+                return
+            }
+            guard depth <= maxNestingDepth else {
+                throw .nestedSequenceTooDeep
+            }
+            guard let sequence = byID[sequenceID] else {
+                throw .sequenceReferenceMissing
+            }
+            state[sequenceID] = .visiting
+            for clip in sequence.tracks.flatMap(\.clips) where clip.sourceKind == .sequence {
+                guard
+                    let childID = clip.nestedSequenceID,
+                    let childDuration = durations[childID]
+                else {
+                    throw .sequenceReferenceMissing
+                }
+                guard
+                    clip.sourceRange.start >= .zero,
+                    clip.sourceRange.end <= childDuration
+                else {
+                    throw .nestedSequenceWindowOutOfRange
+                }
+                try visit(childID, depth: depth + 1)
+            }
+            state[sequenceID] = .done
+        }
+
+        for sequence in sequences {
+            try visit(sequence.id, depth: 0)
+        }
+    }
+
     public func effectiveFrameRate(for sequence: Sequence) -> RationalTime {
         sequence.frameRate ?? frameRate
+    }
+
+    /// The first sequence that no clip references. Opening a project should
+    /// land here rather than on a child that happens to be stored first.
+    public var rootSequenceID: SequenceID? {
+        let referenced = Set(
+            sequences
+                .flatMap(\.tracks)
+                .flatMap(\.clips)
+                .compactMap(\.nestedSequenceID)
+        )
+        return sequences.first { !referenced.contains($0.id) }?.id
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -60,7 +134,9 @@ public struct Project: Hashable, Sendable, Codable {
 
         // v1 lacked track names/flags. Decoding with defaults upgrades it in
         // memory; re-encoding writes v2.
-        guard schemaVersion == 1 || schemaVersion == Self.currentSchemaVersion else {
+        // v3 only adds nested-sequence fields, so older documents upgrade in
+        // memory the same way v1 did.
+        guard (1...Self.currentSchemaVersion).contains(schemaVersion) else {
             throw DecodingError.dataCorruptedError(
                 forKey: .schemaVersion,
                 in: container,

@@ -18,6 +18,9 @@ public struct Clip: Hashable, Sendable, Codable {
     public let assetID: AssetID
     public let sourceKind: ClipSourceKind
     public let text: ClipText?
+    /// Set only for `.sequence` source clips; the placement window lives in
+    /// `sourceRange`, so trimming a nested clip never edits the child sequence.
+    public let nestedSequenceID: SequenceID?
     public let sourceRange: TimeRange
     public let destRange: TimeRange
     public let audioMode: ClipAudioMode
@@ -37,6 +40,7 @@ public struct Clip: Hashable, Sendable, Codable {
         assetID: AssetID,
         sourceKind: ClipSourceKind = .video,
         text: ClipText? = nil,
+        nestedSequenceID: SequenceID? = nil,
         sourceRange: TimeRange,
         destRange: TimeRange,
         audioMode: ClipAudioMode = .embedded,
@@ -57,9 +61,22 @@ public struct Clip: Hashable, Sendable, Codable {
             destRange: destRange,
             speed: speed
         )
-        try Self.validateSource(
+        try Self.validateSourceFields(
             sourceKind: sourceKind,
-            text: text
+            text: text,
+            nestedSequenceID: nestedSequenceID,
+            nested: NestedFields(
+                speed: speed,
+                transform: transform,
+                blendMode: blendMode,
+                transitionOut: transitionOut,
+                animation: animation,
+                audio: audio,
+                color: color,
+                lut: lut,
+                chromaKey: chromaKey,
+                masks: masks
+            )
         )
         try Self.validateEffects(
             transform: transform,
@@ -73,6 +90,7 @@ public struct Clip: Hashable, Sendable, Codable {
         self.assetID = assetID
         self.sourceKind = sourceKind
         self.text = text
+        self.nestedSequenceID = nestedSequenceID
         self.sourceRange = sourceRange
         self.destRange = destRange
         self.audioMode = audioMode
@@ -101,6 +119,7 @@ public struct Clip: Hashable, Sendable, Codable {
         case assetID
         case sourceKind
         case text
+        case nestedSequenceID
         case sourceRange
         case destRange
         case audioMode
@@ -127,6 +146,10 @@ public struct Clip: Hashable, Sendable, Codable {
         let text = try container.decodeIfPresent(
             ClipText.self,
             forKey: .text
+        )
+        let nestedSequenceID = try container.decodeIfPresent(
+            SequenceID.self,
+            forKey: .nestedSequenceID
         )
         let sourceRange = try container.decode(TimeRange.self, forKey: .sourceRange)
         let destRange = try container.decode(TimeRange.self, forKey: .destRange)
@@ -156,6 +179,7 @@ public struct Clip: Hashable, Sendable, Codable {
                 assetID: assetID,
                 sourceKind: sourceKind,
                 text: text,
+                nestedSequenceID: nestedSequenceID,
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
@@ -218,6 +242,10 @@ public struct Clip: Hashable, Sendable, Codable {
             try container.encode(sourceKind, forKey: .sourceKind)
         }
         try container.encodeIfPresent(text, forKey: .text)
+        try container.encodeIfPresent(
+            nestedSequenceID,
+            forKey: .nestedSequenceID
+        )
         try container.encode(sourceRange, forKey: .sourceRange)
         try container.encode(destRange, forKey: .destRange)
         if audioMode != .embedded {

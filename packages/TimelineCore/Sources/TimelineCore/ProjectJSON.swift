@@ -1,7 +1,7 @@
 import Foundation
 
 /// JSON facade for persistence. Decoding always returns the current schema
-/// version, so callers never branch on v1 vs v2.
+/// version, so callers never branch on the stored schema version.
 public enum ProjectJSON {
     public static func encode(_ project: Project) throws -> Data {
         try JSONEncoder().encode(project)
@@ -12,7 +12,7 @@ public enum ProjectJSON {
     }
 
     /// Upgrades a stored project to the current schema and returns the JSON
-    /// bytes to write back. Used by the v1→v2 migration.
+    /// bytes to write back. Used by the v1/v2→v3 migration.
     public static func migrateToCurrent(_ data: Data) throws -> Data {
         try encode(decode(data))
     }

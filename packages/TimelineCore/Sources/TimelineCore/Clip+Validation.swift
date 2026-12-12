@@ -19,21 +19,84 @@ extension Clip {
 
     static func validateSource(
         sourceKind: ClipSourceKind,
-        text: ClipText?
+        text: ClipText?,
+        nestedSequenceID: SequenceID?
     ) throws(TimelineModelError) {
         switch sourceKind {
-        case .video:
+        case .video, .image:
             guard text == nil else {
                 throw .invalidText
             }
-        case .image:
-            guard text == nil else {
-                throw .invalidText
+            guard nestedSequenceID == nil else {
+                throw .invalidNestedSequence
             }
         case .text:
             guard text != nil else {
                 throw .invalidText
             }
+            guard nestedSequenceID == nil else {
+                throw .invalidNestedSequence
+            }
+        case .sequence:
+            guard text == nil else {
+                throw .invalidText
+            }
+            guard nestedSequenceID != nil else {
+                throw .invalidNestedSequence
+            }
+        }
+    }
+
+    /// A nested clip is a placement handle, not a compositing node yet. Its
+    /// render fields stay at defaults so no edit is silently ignored; the
+    /// child sequence owns transforms, grades, and transitions.
+    struct NestedFields {
+        let speed: ClipSpeed
+        let transform: ClipTransform
+        let blendMode: ClipBlendMode
+        let transitionOut: Transition?
+        let animation: ClipAnimation?
+        let audio: ClipAudioSettings
+        let color: ClipColorGrade
+        let lut: ClipLUT?
+        let chromaKey: ClipChromaKey?
+        let masks: [ClipMask]
+
+        var isRenderableByPlacement: Bool {
+            speed.isNormal
+                && transform.isIdentity
+                && blendMode == .normal
+                && transitionOut == nil
+                && animation == nil
+                && audio.isUnity
+                && color.isIdentity
+                && lut == nil
+                && chromaKey == nil
+                && masks.isEmpty
+        }
+    }
+
+    static func validateSourceFields(
+        sourceKind: ClipSourceKind,
+        text: ClipText?,
+        nestedSequenceID: SequenceID?,
+        nested: NestedFields
+    ) throws(TimelineModelError) {
+        try validateSource(
+            sourceKind: sourceKind,
+            text: text,
+            nestedSequenceID: nestedSequenceID
+        )
+        if sourceKind == .sequence {
+            try validateNested(nested)
+        }
+    }
+
+    static func validateNested(
+        _ fields: NestedFields
+    ) throws(TimelineModelError) {
+        guard fields.isRenderableByPlacement else {
+            throw .invalidNestedSequence
         }
     }
 

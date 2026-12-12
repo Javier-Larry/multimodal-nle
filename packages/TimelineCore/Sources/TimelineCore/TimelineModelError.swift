@@ -19,4 +19,11 @@ public enum TimelineModelError: Error, Equatable, Sendable {
     case invalidChromaKey
     case invalidMask
     case invalidText
+    case invalidNestedSequence
+    case nestedClipOnAudioTrack(ClipID)
+    case invalidNestedTransition
+    case sequenceReferenceMissing
+    case nestedSequenceCycle
+    case nestedSequenceTooDeep
+    case nestedSequenceWindowOutOfRange
 }

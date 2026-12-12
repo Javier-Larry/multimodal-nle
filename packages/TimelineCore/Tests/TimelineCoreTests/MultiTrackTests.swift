@@ -162,7 +162,7 @@ struct SchemaMigrationTests {
     private let clipUUID = "11111111-1111-4111-8111-111111111111"
     private let assetUUID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 
-    @Test("decodes v1 projects and upgrades them to v2")
+    @Test("decodes v1 projects and upgrades them to v3")
     func migratesV1() throws {
         let project = try JSONDecoder().decode(
             Project.self,
@@ -170,7 +170,7 @@ struct SchemaMigrationTests {
         )
 
         #expect(project.schemaVersion == Project.currentSchemaVersion)
-        #expect(project.schemaVersion == 2)
+        #expect(project.schemaVersion == 3)
         let track = try #require(project.sequences.first?.tracks.first)
         #expect(track.name == "")
         #expect(!track.isMuted)
@@ -181,20 +181,20 @@ struct SchemaMigrationTests {
         let root = try #require(
             try JSONSerialization.jsonObject(with: migrated) as? [String: Any]
         )
-        #expect(root["schemaVersion"] as? Int == 2)
+        #expect(root["schemaVersion"] as? Int == 3)
     }
 
-    @Test("migrateToCurrent re-encodes v1 data as v2")
+    @Test("migrateToCurrent re-encodes v1 data as v3")
     func migratesThroughFacade() throws {
         let data = try ProjectJSON.migrateToCurrent(Data(v1JSON.utf8))
         let root = try #require(
             try JSONSerialization.jsonObject(with: data) as? [String: Any]
         )
 
-        #expect(root["schemaVersion"] as? Int == 2)
+        #expect(root["schemaVersion"] as? Int == 3)
     }
 
-    @Test("v2 omits default track fields and round-trips non-defaults")
+    @Test("v3 omits default track fields and round-trips non-defaults")
     func encodesTrackFields() throws {
         let project = try makeEditProject()
         let data = try JSONEncoder().encode(project)

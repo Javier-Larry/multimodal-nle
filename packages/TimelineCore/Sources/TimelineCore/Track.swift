@@ -39,11 +39,20 @@ public struct Track: Hashable, Sendable, Codable {
             }
             previousEnd = clip.destRange.end
 
+            if clip.sourceKind == .sequence {
+                guard kind == .video else {
+                    throw .nestedClipOnAudioTrack(clip.id)
+                }
+            }
+
             guard let transition = clip.transitionOut else { continue }
             guard kind == .video, index + 1 < clips.count else {
                 throw .invalidTransition
             }
             let next = clips[index + 1]
+            guard next.sourceKind != .sequence else {
+                throw .invalidNestedTransition
+            }
             guard next.destRange.start == clip.destRange.end else {
                 throw .invalidTransition
             }

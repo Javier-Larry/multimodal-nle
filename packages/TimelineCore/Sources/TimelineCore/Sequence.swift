@@ -38,6 +38,15 @@ public struct Sequence: Hashable, Sendable, Codable {
         self.markers = markers
     }
 
+    /// Furthest clip end on any track. Nested clips already carry their
+    /// destination window, so this needs no recursion.
+    public var duration: RationalTime {
+        tracks
+            .flatMap(\.clips)
+            .map(\.destRange.end)
+            .max() ?? .zero
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id
         case name

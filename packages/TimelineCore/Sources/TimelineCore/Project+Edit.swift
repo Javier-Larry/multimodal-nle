@@ -15,6 +15,7 @@ extension Project {
         audioMode: ClipAudioMode = .embedded,
         sourceKind: ClipSourceKind = .video,
         text: ClipText? = nil,
+        nestedSequenceID: SequenceID? = nil,
         speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
@@ -39,6 +40,7 @@ extension Project {
                 assetID: assetID,
                 sourceKind: sourceKind,
                 text: text,
+                nestedSequenceID: nestedSequenceID,
                 sourceRange: sourceRange,
                 destRange: TimeRange(start: destination, end: destination + duration),
                 audioMode: audioMode,
@@ -81,6 +83,7 @@ extension Project {
         audioMode: ClipAudioMode = .embedded,
         sourceKind: ClipSourceKind = .video,
         text: ClipText? = nil,
+        nestedSequenceID: SequenceID? = nil,
         speed: ClipSpeed = .normal,
         transform: ClipTransform = .identity,
         blendMode: ClipBlendMode = .normal,
@@ -104,6 +107,7 @@ extension Project {
                 assetID: assetID,
                 sourceKind: sourceKind,
                 text: text,
+                nestedSequenceID: nestedSequenceID,
                 sourceRange: sourceRange,
                 destRange: destRange,
                 audioMode: audioMode,
@@ -313,84 +317,4 @@ extension Project {
             sequences: sequences
         )
     }
-}
-
-func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
-    try Clip(
-        id: clip.id,
-        assetID: clip.assetID,
-                sourceKind: clip.sourceKind,
-                text: clip.text,
-        sourceRange: clip.sourceRange,
-        destRange: TimeRange(
-            start: clip.destRange.start + delta,
-            end: clip.destRange.end + delta
-        ),
-        audioMode: clip.audioMode,
-        speed: clip.speed,
-        transform: clip.transform,
-        blendMode: clip.blendMode,
-        transitionOut: clip.transitionOut,
-        animation: clip.animation,
-        audio: clip.audio,
-        color: clip.color,
-        lut: clip.lut,
-        chromaKey: clip.chromaKey,
-        masks: clip.masks
-    )
-}
-
-func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
-    let offset = try end - clip.destRange.start
-    let sourceEnd = try clip.sourceRange.start
-        + clip.speed.sourceDuration(forDestination: offset)
-    let window = try TimeRange(start: .zero, end: offset)
-    return try Clip(
-        id: clip.id,
-        assetID: clip.assetID,
-                sourceKind: clip.sourceKind,
-                text: clip.text,
-        sourceRange: TimeRange(start: clip.sourceRange.start, end: sourceEnd),
-        destRange: TimeRange(start: clip.destRange.start, end: end),
-        audioMode: clip.audioMode,
-        speed: clip.speed,
-        transform: clip.transform,
-        blendMode: clip.blendMode,
-        animation: try clip.animation?.windowed(window),
-        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration),
-        color: clip.color,
-        lut: clip.lut,
-        chromaKey: clip.chromaKey,
-        masks: clip.masks
-    )
-}
-
-func rightRemainder(
-    of clip: Clip,
-    startingAt start: RationalTime,
-    id: ClipID
-) throws -> Clip {
-    let offset = try start - clip.destRange.start
-    let sourceStart = try clip.sourceRange.start
-        + clip.speed.sourceDuration(forDestination: offset)
-    let window = try TimeRange(start: offset, end: clip.destRange.duration)
-    return try Clip(
-        id: id,
-        assetID: clip.assetID,
-                sourceKind: clip.sourceKind,
-                text: clip.text,
-        sourceRange: TimeRange(start: sourceStart, end: clip.sourceRange.end),
-        destRange: TimeRange(start: start, end: clip.destRange.end),
-        audioMode: clip.audioMode,
-        speed: clip.speed,
-        transform: clip.transform,
-        blendMode: clip.blendMode,
-        transitionOut: clip.transitionOut,
-        animation: try clip.animation?.windowed(window),
-        audio: try clip.audio.windowed(window, oldDuration: clip.destRange.duration),
-        color: clip.color,
-        lut: clip.lut,
-        chromaKey: clip.chromaKey,
-        masks: clip.masks
-    )
 }

@@ -165,15 +165,15 @@ struct ProjectModelTests {
         let project = try Project(frameRate: RationalTime(num: 24, den: 1))
 
         #expect(project.schemaVersion == Project.currentSchemaVersion)
-        #expect(project.schemaVersion == 2)
+        #expect(project.schemaVersion == 3)
         #expect(project.sequences.isEmpty)
     }
 
     @Test("rejects an unsupported schema version")
     func rejectsUnsupportedSchemaVersion() throws {
-        #expect(throws: TimelineModelError.unsupportedSchemaVersion(3)) {
+        #expect(throws: TimelineModelError.unsupportedSchemaVersion(4)) {
             _ = try Project(
-                schemaVersion: 3,
+                schemaVersion: 4,
                 frameRate: RationalTime(num: 24, den: 1)
             )
         }

@@ -4,6 +4,9 @@ public enum ClipSourceKind: String, Hashable, Sendable, Codable, CaseIterable {
     case video
     case image
     case text
+    /// A placed sequence. The clip references another sequence by ID and
+    /// renders its tracks inline; see ADR 0016.
+    case sequence
 }
 
 public enum ClipTextAlignment: String, Hashable, Sendable, Codable, CaseIterable {

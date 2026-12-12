@@ -189,12 +189,27 @@ struct ProjectSerializationTests {
         }
     }
 
+    @Test("decodes v2 projects and upgrades them to v3")
+    func migratesV2() throws {
+        let project = try JSONDecoder().decode(
+            Project.self,
+            from: Data(projectJSONString(schemaVersion: 2, clips: validClipJSON).utf8)
+        )
+
+        #expect(project.schemaVersion == 3)
+        let encoded = try JSONEncoder().encode(project)
+        let root = try #require(
+            try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+        )
+        #expect(root["schemaVersion"] as? Int == 3)
+    }
+
     @Test("rejects an unsupported schema version while decoding")
     func rejectsUnsupportedSchemaVersion() {
         #expect(throws: DecodingError.self) {
             _ = try JSONDecoder().decode(
                 Project.self,
-                from: Data(projectJSONString(schemaVersion: 3, clips: validClipJSON).utf8)
+                from: Data(projectJSONString(schemaVersion: 4, clips: validClipJSON).utf8)
             )
         }
     }

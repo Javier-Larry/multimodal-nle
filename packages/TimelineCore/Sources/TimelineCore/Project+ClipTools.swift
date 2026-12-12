@@ -88,6 +88,7 @@ extension Project {
                 assetID: clip.assetID,
                 sourceKind: clip.sourceKind,
                 text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
                 sourceRange: TimeRange(start: start, end: end),
                 destRange: clip.destRange,
                 audioMode: clip.audioMode,
