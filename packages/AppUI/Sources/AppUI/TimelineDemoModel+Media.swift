@@ -166,7 +166,8 @@ extension TimelineDemoModel {
         // Still/text clips can be extended; keep a longer working canvas so the
         // trim handles can reach beyond the initial three seconds.
         let hasStill = allClips.contains { $0.sourceKind != .video }
-        timelineDuration = max(hasStill ? 60 : 24, seconds + 2)
+        let base = hasStill ? max(60, timelineDuration) : 24
+        timelineDuration = max(base, seconds + 2)
         if editTime > maxEditTime {
             editTime = maxEditTime
         }

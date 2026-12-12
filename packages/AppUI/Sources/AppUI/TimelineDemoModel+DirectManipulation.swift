@@ -166,6 +166,10 @@ extension TimelineDemoModel {
         target: RationalTime,
         context: StillTrimContext
     ) {
+        let targetSeconds = Double(target.num) / Double(target.den)
+        if targetSeconds > timelineDuration - 3 {
+            timelineDuration = targetSeconds + 60
+        }
         do {
             let ranges = try stillRanges(
                 clip,

@@ -23,6 +23,10 @@ struct TimelineDemoStillTests {
         model.updateSelectedText(try ClipText(content: "再见"))
         #expect(model.selectedClip?.text?.content == "再见")
         #expect(model.canUndo)
+
+        model.trimSelectedClip(edge: .trailing, to: 70)
+        #expect(model.selectedClip?.destRange.duration == (try RationalTime(num: 70, den: 1)))
+        #expect(model.timelineDuration >= 70)
     }
 
     @Test("image import creates a still clip with a 3 second default")
