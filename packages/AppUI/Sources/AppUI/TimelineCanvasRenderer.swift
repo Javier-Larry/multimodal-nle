@@ -21,12 +21,13 @@ struct TimelineCanvasRenderer {
     var markers: [Marker] = []
     var tool: TimelineDemoModel.CanvasTool = .select
     var dragPreview: CanvasDragPreview?
-    var trimPreview: TimelineCanvasNSView.TrimPreview?
-    var dropTarget: TimelineCanvasNSView.DropTarget?
+    var trimPreview: CanvasTrimPreview?
+    var dropTarget: CanvasDropTarget?
     var pixelsPerSecond: Double = 18
     var scrollSeconds: Double = 0
     var frameRate: Double = 30
     var assetURLs: [AssetID: URL] = [:]
+    var sequenceNames: [SequenceID: String] = [:]
 
     func draw() {
         let layout = CanvasLayout(
@@ -120,7 +121,8 @@ struct TimelineCanvasRenderer {
             duration: duration,
             selectedClipID: selectedClipID,
             frameRate: frameRate,
-            assetURLs: assetURLs
+            assetURLs: assetURLs,
+            sequenceNames: sequenceNames
         )
         for (index, track) in tracks.enumerated() {
             let rowRect = layout.rowRect(index)

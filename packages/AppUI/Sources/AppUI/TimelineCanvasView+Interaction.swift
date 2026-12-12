@@ -218,7 +218,7 @@ extension TimelineCanvasNSView {
         let endX = layout.x(for: clip.destRange.end)
         if abs(point.x - startX) <= 7 {
             dragSession = .trim(clipID: selectedClipID, edge: .leading)
-            trimPreview = TrimPreview(
+            trimPreview = CanvasTrimPreview(
                 clipID: selectedClipID,
                 edge: .leading,
                 seconds: layout.seconds(of: clip.destRange.start)
@@ -228,7 +228,7 @@ extension TimelineCanvasNSView {
         }
         if abs(point.x - endX) <= 7 {
             dragSession = .trim(clipID: selectedClipID, edge: .trailing)
-            trimPreview = TrimPreview(
+            trimPreview = CanvasTrimPreview(
                 clipID: selectedClipID,
                 edge: .trailing,
                 seconds: layout.seconds(of: clip.destRange.end)

@@ -2,6 +2,20 @@ import AppKit
 import SwiftUI
 import TimelineCore
 
+/// Trim edge preview while dragging.
+struct CanvasTrimPreview: Equatable {
+    let clipID: ClipID
+    let edge: TimelineDemoModel.TrimEdge
+    let seconds: Double
+}
+
+/// Row and time under a media-pool drag.
+struct CanvasDropTarget: Equatable {
+    let trackID: TrackID
+    let rowIndex: Int
+    let seconds: Double
+}
+
 /// Bridges the AppKit canvas into SwiftUI.
 ///
 /// The canvas is deliberately dumb: it renders whatever the model holds and
@@ -38,18 +52,6 @@ final class TimelineCanvasNSView: NSView {
         case trim(clipID: ClipID, edge: TimelineDemoModel.TrimEdge)
     }
 
-    struct TrimPreview: Equatable {
-        let clipID: ClipID
-        let edge: TimelineDemoModel.TrimEdge
-        let seconds: Double
-    }
-
-    struct DropTarget: Equatable {
-        let trackID: TrackID
-        let rowIndex: Int
-        let seconds: Double
-    }
-
     struct ClipHit {
         let clip: Clip
         let trackID: TrackID
@@ -67,6 +69,7 @@ final class TimelineCanvasNSView: NSView {
     var scrollSeconds: Double = 0
     var frameRate: Double = 30
     var assetURLs: [AssetID: URL] = [:]
+    var sequenceNames: [SequenceID: String] = [:]
     var snappingEnabled = true
     var onSelect: ((ClipID) -> Void)?
     var onSelectTrack: ((TrackID) -> Void)?
@@ -83,11 +86,12 @@ final class TimelineCanvasNSView: NSView {
     var onScrollChange: ((Double) -> Void)?
     var onTrim: ((ClipID, TimelineDemoModel.TrimEdge, Double) -> Void)?
     var onDropAsset: ((AssetID, Double, TrackID) -> Void)?
+    var onOpenNested: ((ClipID) -> Void)?
 
     var dragSession: DragSession = .none
     var dragPreview: CanvasDragPreview?
-    var trimPreview: TrimPreview?
-    var dropTarget: DropTarget?
+    var trimPreview: CanvasTrimPreview?
+    var dropTarget: CanvasDropTarget?
     weak var model: TimelineDemoModel?
     var contextClipID: ClipID?
     var contextSeconds: Double = 0
@@ -119,7 +123,8 @@ final class TimelineCanvasNSView: NSView {
             pixelsPerSecond: pixelsPerSecond,
             scrollSeconds: scrollSeconds,
             frameRate: frameRate,
-            assetURLs: assetURLs
+            assetURLs: assetURLs,
+            sequenceNames: sequenceNames
         ).draw()
         NSGraphicsContext.restoreGraphicsState()
     }
@@ -135,6 +140,12 @@ final class TimelineCanvasNSView: NSView {
         if handleTrackHeader(at: point, layout: layout) { return }
         if handleEditLine(at: point, layout: layout) { return }
         guard let hit = clipHit(at: point, layout: layout) else { return }
+        if event.clickCount == 2, hit.clip.sourceKind == .sequence {
+            onSelectTrack?(hit.trackID)
+            onSelect?(hit.clip.id)
+            onOpenNested?(hit.clip.id)
+            return
+        }
         handleClipClick(hit, event: event, at: point, layout: layout)
     }
 
@@ -169,7 +180,7 @@ final class TimelineCanvasNSView: NSView {
                 edges: snapEdges,
                 snap: snappingEnabled
             )
-            trimPreview = TrimPreview(
+            trimPreview = CanvasTrimPreview(
                 clipID: clipID,
                 edge: edge,
                 seconds: seconds

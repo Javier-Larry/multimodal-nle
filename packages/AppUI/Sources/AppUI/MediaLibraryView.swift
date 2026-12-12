@@ -15,6 +15,8 @@ struct MediaLibraryView: View {
             Divider().overlay(EditorPalette.stroke)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    sequencesSection
+                    Divider().overlay(EditorPalette.stroke)
                     if model.mediaAssets.isEmpty {
                         emptyState
                     } else {
@@ -46,6 +48,74 @@ struct MediaLibraryView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+    }
+
+    private var sequencesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("序列")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Button {
+                    model.createSequence()
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .buttonStyle(.borderless)
+                .help("新建序列")
+            }
+            ForEach(model.sequenceInfos) { info in
+                sequenceRow(info)
+            }
+            if model.sequenceInfos.count == 1 {
+                Text("把序列插进当前时间轴即可复用整段剪辑；双击子序列片段进入编辑。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func sequenceRow(_ info: SequenceInfo) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: info.isCurrent ? "rectangle.stack.fill" : "rectangle.stack")
+                .font(.system(size: 11))
+                .foregroundStyle(info.isCurrent ? EditorPalette.accent : EditorPalette.tertiaryText)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(info.name)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                Text("\(info.clipCount) 片段 · \(info.durationText)")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+            }
+            Spacer(minLength: 2)
+            if info.isCurrent {
+                Text("编辑中")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(EditorPalette.accent)
+            } else {
+                Button("插入") {
+                    model.insertNestedSequenceAtPlayhead(info.id)
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 9))
+                .help("在当前播放头位置插入嵌套序列")
+                Button("打开") {
+                    model.enterSequence(info.id)
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 9))
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 5)
+                .fill(info.isCurrent
+                    ? EditorPalette.accent.opacity(0.14)
+                    : Color.white.opacity(0.035))
+        )
     }
 
     private var emptyState: some View {

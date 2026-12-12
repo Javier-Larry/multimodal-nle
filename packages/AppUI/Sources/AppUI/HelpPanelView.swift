@@ -56,6 +56,7 @@ struct HelpPanelView: View {
             row("抠像", "属性「抠像」→ 开启 → 绿幕/蓝幕或屏幕取色")
             row("遮罩", "属性「遮罩」→ 矩形/三角形/椭圆")
             row("转场", "两段相邻 → 属性「基本」→ 出点转场")
+            row("嵌套序列", "媒体池「序列」→ 新建 / 插入；双击嵌套片段进入，面包屑返回")
             row("音量 / 淡化", "属性「音频」")
             row("导出", "右上角橙色「导出」→ 交付页")
             row("工程", "右上角「⋯」或启动页最近工程")
@@ -64,7 +65,7 @@ struct HelpPanelView: View {
 
     private var limits: some View {
         section("还没做的功能") {
-            Text("文字/标题、贴纸、特效库、滤镜预设、多机位、嵌套序列、Fusion/Fairlight、节点图。\n这些没有放按钮，避免点了没反应。")
+            Text("标题模板、特效库、滤镜预设、多机位、Fusion/Fairlight、节点图；嵌套片段本身的变换/转场。\n这些没有放按钮，避免点了没反应。")
                 .font(.system(size: 10))
                 .foregroundStyle(EditorPalette.tertiaryText)
                 .fixedSize(horizontal: false, vertical: true)

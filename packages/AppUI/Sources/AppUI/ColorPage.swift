@@ -206,7 +206,7 @@ struct ColorPage: View {
             return
         }
         do {
-            let plan = try CompositionPlan.make(sequence: sequence)
+            let plan = try model.compositionPlan()
             let settings = try RenderSettings(
                 width: 640,
                 height: 360,

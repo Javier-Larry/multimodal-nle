@@ -61,7 +61,9 @@ struct ClipInspectorView: View {
             header
             Divider().overlay(EditorPalette.stroke)
             if let clip = model.selectedClip {
-                picker
+                if clip.sourceKind != .sequence {
+                    picker
+                }
                 ScrollView {
                     VStack(spacing: 10) {
                         tabContent(clip)
@@ -112,21 +114,25 @@ struct ClipInspectorView: View {
 
     @ViewBuilder
     private func tabContent(_ clip: Clip) -> some View {
-        switch model.inspectorTab {
-        case .basic:
-            BasicClipTab(model: model, clip: clip)
-        case .color:
-            ColorClipTab(model: model, clip: clip)
-        case .key:
-            KeyClipTab(model: model, clip: clip)
-        case .mask:
-            MaskClipTab(model: model, clip: clip)
-        case .motion:
-            MotionClipTab(model: model, clip: clip)
-        case .audio:
-            AudioClipTab(model: model, clip: clip)
-        case .text:
-            TextClipTab(model: model, clip: clip)
+        if clip.sourceKind == .sequence {
+            NestedClipTab(model: model, clip: clip)
+        } else {
+            switch model.inspectorTab {
+            case .basic:
+                BasicClipTab(model: model, clip: clip)
+            case .color:
+                ColorClipTab(model: model, clip: clip)
+            case .key:
+                KeyClipTab(model: model, clip: clip)
+            case .mask:
+                MaskClipTab(model: model, clip: clip)
+            case .motion:
+                MotionClipTab(model: model, clip: clip)
+            case .audio:
+                AudioClipTab(model: model, clip: clip)
+            case .text:
+                TextClipTab(model: model, clip: clip)
+            }
         }
     }
 

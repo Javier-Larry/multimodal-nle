@@ -5,11 +5,57 @@ struct TimelinePane: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if model.isInsideNestedSequence {
+                breadcrumb
+            }
             controls
             Divider().overlay(EditorPalette.stroke)
             TimelineCanvasRepresentable(model: model)
                 .frame(minHeight: 220, maxHeight: .infinity)
         }
+    }
+
+    private var breadcrumb: some View {
+        HStack(spacing: 5) {
+            Button {
+                _ = model.returnToParentSequence()
+            } label: {
+                Label("返回", systemImage: "chevron.left")
+                    .font(.system(size: 10, weight: .medium))
+            }
+            .buttonStyle(.borderless)
+            .help("回到上一层序列")
+            Divider().frame(height: 14)
+            ForEach(Array(model.navigationPath.enumerated()), id: \.offset) { index, entry in
+                if index > 0 {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8))
+                        .foregroundStyle(EditorPalette.tertiaryText)
+                }
+                Button(entry.name) {
+                    model.returnToSequence(entry.id)
+                }
+                .buttonStyle(.plain)
+                .font(.system(
+                    size: 10,
+                    weight: index == model.navigationPath.count - 1
+                        ? .semibold
+                        : .regular
+                ))
+                .foregroundStyle(
+                    index == model.navigationPath.count - 1
+                        ? EditorPalette.accent
+                        : EditorPalette.secondaryText
+                )
+            }
+            Spacer()
+            Text("嵌套序列 · 画面按子序列内容实时合成")
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(EditorPalette.panel)
     }
 
     private var controls: some View {
@@ -126,6 +172,19 @@ struct TimelinePane: View {
                 }
                 .controlSize(.small)
                 .help("时间轴右侧增加 60 秒")
+                Menu("序列") {
+                    Button("新建序列") {
+                        model.createSequence()
+                    }
+                    Divider()
+                    ForEach(model.sequenceInfos.filter { !$0.isCurrent }) { info in
+                        Button("插入「\(info.name)」") {
+                            model.insertNestedSequenceAtPlayhead(info.id)
+                        }
+                        .disabled(info.duration == .zero)
+                    }
+                }
+                .controlSize(.small)
                 Menu("轨道") {
                     Button("添加视频轨") { model.addTrack(.video) }
                     Button("添加音频轨") { model.addTrack(.audio) }

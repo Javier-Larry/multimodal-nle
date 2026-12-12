@@ -44,6 +44,8 @@ struct TimelineClipBadgeRenderer {
             ["文"]
         case .image:
             ["图"]
+        case .sequence:
+            ["序"]
         case .video:
             []
         }

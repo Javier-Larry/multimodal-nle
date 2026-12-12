@@ -69,7 +69,9 @@ extension TimelineDemoModel {
             }
         }
 
-        if let sequence = project.sequences.first {
+        sequenceStack.removeAll()
+        let rootID = project.rootSequenceID ?? project.sequences.first?.id
+        if let sequence = project.sequences.first(where: { $0.id == rootID }) {
             sequenceID = sequence.id
             videoTrackID = sequence.tracks.first { $0.kind == .video }?.id ?? TrackID()
             audioTrackID = sequence.tracks.first { $0.kind == .audio }?.id ?? TrackID()

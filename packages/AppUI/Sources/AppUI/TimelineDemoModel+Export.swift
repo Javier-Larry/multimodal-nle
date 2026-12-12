@@ -51,7 +51,7 @@ extension TimelineDemoModel {
         exporter: SequenceExporter
     ) async {
         do {
-            let plan = try CompositionPlan.make(sequence: sequence)
+            let plan = try CompositionPlan.make(sequence: sequence, in: project)
             let settings = try preset.settings(
                 outputURL: url,
                 frameRate: project.frameRate

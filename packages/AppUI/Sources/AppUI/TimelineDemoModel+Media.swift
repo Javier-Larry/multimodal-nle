@@ -120,7 +120,7 @@ extension TimelineDemoModel {
         guard isImportedTimeline, let sequence = currentSequence else { return }
         let plan: CompositionPlan
         do {
-            plan = try CompositionPlan.make(sequence: sequence)
+            plan = try CompositionPlan.make(sequence: sequence, in: project)
         } catch {
             previewMessage = previewDescription(error)
             return
@@ -212,6 +212,21 @@ extension TimelineDemoModel {
             return "LUT \(URL(fileURLWithPath: path).lastPathComponent) 不可用：\(reason)"
         case let .imageInvalid(assetID):
             return "图片素材不可用：\(assetID)"
+        case .missingNestedSequence, .nestedSequenceCycle, .nestedSequenceTooDeep:
+            return nestedDescription(pipelineError)
+        }
+    }
+
+    private func nestedDescription(_ error: RenderPipelineError) -> String {
+        switch error {
+        case .missingNestedSequence:
+            "嵌套序列不存在，可能已被删除。"
+        case .nestedSequenceCycle:
+            "序列嵌套形成循环。"
+        case .nestedSequenceTooDeep:
+            "嵌套层级超过 \(Project.maxNestingDepth) 层，请先展平。"
+        default:
+            "嵌套序列不可用。"
         }
     }
 }

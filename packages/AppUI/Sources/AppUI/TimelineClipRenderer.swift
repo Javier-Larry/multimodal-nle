@@ -10,6 +10,7 @@ struct TimelineClipRenderer {
     let selectedClipID: ClipID?
     let frameRate: Double
     let assetURLs: [AssetID: URL]
+    var sequenceNames: [SequenceID: String] = [:]
 
     func draw(
         _ clip: Clip,
@@ -213,6 +214,10 @@ struct TimelineClipRenderer {
         let name: String
         if clip.sourceKind == .text {
             name = "文字"
+        } else if clip.sourceKind == .sequence {
+            name = clip.nestedSequenceID
+                .flatMap { sequenceNames[$0] }
+                .map { "序列 · \($0)" } ?? "序列"
         } else if isAudio {
             name = "音频"
         } else {

@@ -51,30 +51,66 @@ extension TimelineDemoModel {
     /// Trims one edge to a destination time. Source and destination stay in
     /// the clip's speed ratio; L1 rejects overlap or negative source frames.
     public func trimSelectedClip(edge: TrimEdge, to seconds: Double) {
+        guard let selection = trimSelection() else {
+            fail("先选中一个片段再修剪。")
+            return
+        }
+        trimClip(
+            selection.clip,
+            edge: edge,
+            target: halfSecond(seconds),
+            track: selection.track,
+            index: selection.index
+        )
+    }
+
+    private struct TrimSelection {
+        let clip: Clip
+        let track: Track
+        let index: Int
+    }
+
+    private func trimSelection() -> TrimSelection? {
         guard
             let clip = selectedClip,
             let track = tracks.first(where: { $0.clips.contains { $0.id == clip.id } }),
             let index = track.clips.firstIndex(where: { $0.id == clip.id })
         else {
-            fail("先选中一个片段再修剪。")
-            return
+            return nil
         }
-        let frame = frameDuration
-        let target = halfSecond(seconds)
-        if clip.sourceKind != .video {
-            applyStillTrim(
-                clip,
-                edge: edge,
-                target: target,
-                context: StillTrimContext(
-                    frame: frame,
-                    track: track,
-                    index: index,
-                    timelineEnd: timelineDurationTime
-                )
-            )
-            return
+        return TrimSelection(clip: clip, track: track, index: index)
+    }
+
+    private func trimClip(
+        _ clip: Clip,
+        edge: TrimEdge,
+        target: RationalTime,
+        track: Track,
+        index: Int
+    ) {
+        let context = StillTrimContext(
+            frame: frameDuration,
+            track: track,
+            index: index,
+            timelineEnd: timelineDurationTime
+        )
+        switch clip.sourceKind {
+        case .sequence:
+            applyNestedTrim(clip, edge: edge, target: target, context: context)
+        case .video:
+            trimVideoClip(clip, edge: edge, target: target, track: track, index: index)
+        case .image, .text:
+            applyStillTrim(clip, edge: edge, target: target, context: context)
         }
+    }
+
+    private func trimVideoClip(
+        _ clip: Clip,
+        edge: TrimEdge,
+        target: RationalTime,
+        track: Track,
+        index: Int
+    ) {
         do {
             let ranges = try trimmedRanges(
                 clip,
@@ -153,7 +189,7 @@ extension TimelineDemoModel {
         }
     }
 
-    private struct StillTrimContext {
+    struct StillTrimContext {
         let frame: RationalTime
         let track: Track
         let index: Int
@@ -240,7 +276,7 @@ extension TimelineDemoModel {
         return min(neighbor, assetLimit)
     }
 
-    private func previousEnd(track: Track, index: Int) -> RationalTime {
+    func previousEnd(track: Track, index: Int) -> RationalTime {
         index > 0 ? track.clips[index - 1].destRange.end : .zero
     }
 

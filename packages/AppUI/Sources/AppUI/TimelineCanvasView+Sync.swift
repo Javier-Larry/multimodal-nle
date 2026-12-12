@@ -14,6 +14,7 @@ extension TimelineCanvasNSView {
         scrollSeconds = model.timelineScroll
         frameRate = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
         assetURLs = model.assetURLs
+        sequenceNames = model.sequenceNameMap
         snappingEnabled = model.snappingEnabled
         updateVisibleSeconds(for: model)
 
@@ -43,6 +44,9 @@ extension TimelineCanvasNSView {
         }
         onDropAsset = { [weak model] assetID, seconds, trackID in
             model?.insertAsset(assetID, at: seconds, trackID: trackID)
+        }
+        onOpenNested = { [weak model] clipID in
+            model?.openNestedClip(clipID)
         }
         self.model = model
     }

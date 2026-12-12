@@ -9,7 +9,9 @@ struct PreviewPane: View {
             PlayerSurface(player: model.playback.player)
                 .frame(height: 260)
                 .overlay {
-                    if showsTransformOverlay, let clip = model.selectedClip {
+                    if showsTransformOverlay,
+                       let clip = model.selectedClip,
+                       clip.sourceKind != .sequence {
                         PreviewTransformOverlay(model: model, clip: clip)
                     }
                 }

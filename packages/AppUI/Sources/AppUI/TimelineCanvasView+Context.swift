@@ -79,7 +79,7 @@ extension TimelineCanvasNSView {
                 edges: snapEdges,
                 snap: snappingEnabled
             )
-            dropTarget = DropTarget(
+            dropTarget = CanvasDropTarget(
                 trackID: track.id,
                 rowIndex: index,
                 seconds: max(seconds, 0)
