@@ -33,7 +33,27 @@ public final class SemanticSidecar {
             fileURLWithPath: FileManager.default.currentDirectoryPath
         )
     ) -> URL? {
+        var candidates = [start]
+        candidates.append(
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        )
+        candidates.append(Bundle.main.bundleURL)
+        if let executable = Bundle.main.executableURL {
+            candidates.append(executable)
+        }
+        for candidate in candidates {
+            if let root = walkUpToMarker(from: candidate) {
+                return root
+            }
+        }
+        return nil
+    }
+
+    private static func walkUpToMarker(from start: URL) -> URL? {
         var current = start.standardizedFileURL
+        if !current.hasDirectoryPath {
+            current.deleteLastPathComponent()
+        }
         while true {
             let marker = current.appendingPathComponent("AGENTS.md")
             if FileManager.default.fileExists(atPath: marker.path) {
@@ -84,6 +104,7 @@ public final class SemanticSidecar {
                 .appendingPathComponent("tools/.cache/huggingface/hub").path
         environment["HF_ENDPOINT"] = environment["HF_ENDPOINT"]
             ?? "https://hf-mirror.com"
+        applyCacheDefaults(&environment)
         task.environment = environment
         task.currentDirectoryURL = services
         let log = try makeLogHandle()
@@ -106,8 +127,14 @@ public final class SemanticSidecar {
         if let client = try? SemanticClient(socketPath: socketPath) {
             try? client.shutdown()
         }
-        if let process, process.isRunning {
-            process.terminate()
+        if let process {
+            let deadline = Date().addingTimeInterval(2)
+            while process.isRunning, Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            if process.isRunning {
+                process.terminate()
+            }
             process.waitUntilExit()
         }
         process = nil
@@ -143,6 +170,21 @@ public final class SemanticSidecar {
             Thread.sleep(forTimeInterval: 0.1)
         }
         throw SemanticSidecarError.notReady(lastError)
+    }
+
+    private func applyCacheDefaults(_ environment: inout [String: String]) {
+        let cache = repoRoot.appendingPathComponent("tools/.cache")
+        let toolchain = repoRoot.appendingPathComponent("tools/.toolchain")
+        let defaults = [
+            "UV_CACHE_DIR": cache.appendingPathComponent("uv").path,
+            "UV_PYTHON_INSTALL_DIR": toolchain.appendingPathComponent("python").path,
+            "UV_PYTHON_BIN_DIR": repoRoot.appendingPathComponent("tools/bin").path,
+            "PYTHONPYCACHEPREFIX": cache.appendingPathComponent("pycache").path,
+            "PIP_CACHE_DIR": cache.appendingPathComponent("pip").path
+        ]
+        for (key, value) in defaults where environment[key] == nil {
+            environment[key] = value
+        }
     }
 
     private func ensureDirectories() throws {

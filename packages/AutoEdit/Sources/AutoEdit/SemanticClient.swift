@@ -132,7 +132,7 @@ public final class SemanticClient {
             throw SemanticError.decoding("invalid response envelope")
         }
         if json["ok"] as? Bool == true {
-            guard let result = json["result"] else {
+            guard let result = json["result"], !(result is NSNull) else {
                 return Data("{}".utf8)
             }
             guard JSONSerialization.isValidJSONObject(result),
