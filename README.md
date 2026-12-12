@@ -3,7 +3,7 @@
 A macOS-native, agent-operable multimodal video editor. This repository is in
 early implementation: the L1 timeline model supports multi-track sequences with
 razor/slide/slip/markers, exact rational speed, transform keyframes, audio
-gain/fades/automation, and JSON v2 migration; the app imports local video,
+gain/fades/automation, nested sequences, and JSON v1/v2→v3 migration; the app imports local video,
 plays a preview of the layered timeline, and supports undo/redo; L2 uses a
 custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
@@ -76,13 +76,13 @@ swiftlint --strict
 ## What works
 
 - `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
-  `TimeRange`, UUID IDs, the v2 Project/Sequence/Track/Clip model with markers,
+  `TimeRange`, UUID IDs, the v3 Project/Sequence/Track/Clip model with markers,
   track flags, embedded-audio mode, transforms, blend modes, transitions,
-  validated JSON and v1→v2 migration, trim/insert/overwrite/ripple, razor
+  validated JSON and v1/v2→v3 migration, nested-sequence references with cycle/depth checks, trim/insert/overwrite/ripple, razor
   split, slide, slip, marker, and track edits, constant rational speed, transform
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, still-image/text sources, and normalized polygon masks; 242 tests and
-  96.0% line coverage.
+  references, Cb/Cr chroma keys, still-image/text sources, nested-sequence references, and normalized polygon masks; 259 tests and
+  94.9% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 26 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
   transform/blend/transition/speed/animation/audio/color/LUT/chroma-key/masks),
@@ -101,11 +101,11 @@ swiftlint --strict
   export with platform presets and progress/cancel, `.mnle` project documents
   with security-scoped bookmarks, still/text layers with a generated base track,
   and a headless `nle-export` command that can wrap a file or replay a saved
-  project; 85 tests.
+  project; 92 tests, including nested-sequence expansion and export.
 - `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
   (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
-  inspector, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
+  inspector, sequence list and nested breadcrumb, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
   real video thumbnails and audio peaks, zoom/scroll, snapping, trim handles,
   drag/drop insertion, context menus, and the existing edit tools. The preview
   lets you drag/scale/rotate the selected clip directly. The color page has a
@@ -116,7 +116,7 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 63 tests. Photos and transparent PNGs import as 3-second still clips
+  feature; 70 tests. Photos and transparent PNGs import as 3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
@@ -148,22 +148,22 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 
 ## Not implemented yet
 
-- Nested sequences (M7), title templates/effects libraries, secondary grading,
-  lift/gamma/gain wheels,
+- Group transforms, ramps, and transitions on the nested clip itself; nested
+  placement is not in the agent tool schema yet.
+- Title templates/effects libraries, secondary grading, lift/gamma/gain wheels,
   animated/bezier masks, speed ramps, reverse, and freeze.
-- Persistent render queue, real audio meters, keyframe curve editing, and
-  media relinking UI.
+- Persistent render queue, real audio meters, and media relinking UI.
 - Transition audio crossfades and rotated transition sources.
-- Media relinking UI and autosave wiring; the engine can already save/open.
-- MCP/HTTP transport for the tool engine, and the LLM tool loop wiring.
-- MCP/HTTP transport for the tool engine; per-launch auth.
+- Autosave wiring; the engine can already save/open.
+- MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
+  loop wiring.
 - Whisper/MLX, LanceDB, CLIP/SAM.
-- Agent wiring, the LLM tool loop, and the redesigned pages.
 - Golden-file comparison for export.
 
-The next implementation step is exposing M4–M6 fields through the AI tool
-engine, then the L3/L4 agent loop and the UI redesign. UI and agent wiring stay
-last per the owner's ordering.
+The next implementation step is the L3/L4 wiring: local `whisper-small`
+transcription plus a user-keyed cloud LLM over the Unix-domain-socket transport.
+The agent tool schema for nested-sequence placement will be designed together
+with that layer.
 
 ## Toolchain
 

@@ -1,8 +1,9 @@
 # App UI — spec
 
 Status: Resolve-style shell plus CapCut-style icon/direct-manipulation pass.
-SwiftUI chrome, AppKit timeline, three pages, media pool, inspector, preview
-transform overlay, color scopes, deliver page, project browser, onboarding.
+SwiftUI chrome, AppKit timeline, four pages, media pool with a sequence list,
+inspector, preview transform overlay, color scopes, deliver page, project
+browser, nested-sequence breadcrumb, onboarding.
 
 The UI is a client of the L1/L2 APIs. It never mutates project state directly:
 every control calls a `TimelineDemoModel` method, which applies an L1 operation
@@ -25,6 +26,8 @@ effects libraries, and node graphs are intentionally absent.
 - Shown on launch; lists recent `.mnle` files plus new/open actions.
 - Opening resolves assets through `ProjectDocumentStore`. Missing assets are
   reported in the status bar and do not block the timeline.
+- A project opens on `Project.rootSequenceID` (the sequence no other sequence
+  references), not on whichever child is stored first.
 - Recent paths are stored in `UserDefaults`, capped at 8.
 
 ## Media pool
@@ -33,6 +36,9 @@ effects libraries, and node graphs are intentionally absent.
 - Double-click appends the asset to the selected video track; the first append
   replaces the synthetic sample timeline.
 - Import accepts movie types and uses a security-scoped URL from the panel.
+- The 序列 block above the grid lists every sequence with clip count and
+  duration. `+` creates a V1/A1 sequence and opens it; other rows offer 插入
+  (place at the playhead) and 打开 (edit it).
 
 ## Viewer and transport
 
@@ -78,6 +84,11 @@ effects libraries, and node graphs are intentionally absent.
   inserted at the drop time.
 - Right-clicking a clip opens split/delete/speed/animation/color/key/mask/audio.
 - Empty timelines draw a "drag media here" hint.
+- Nested clips draw the child sequence's name and a 序 badge. Double-clicking
+  one enters the child sequence; a breadcrumb above the toolbar shows the path
+  and returns to any ancestor.
+- Trimming a nested clip changes only its window. The window is clamped to the
+  child sequence's duration, so it can never request frames the child lacks.
 
 ## Inspector
 
@@ -94,6 +105,18 @@ effects libraries, and node graphs are intentionally absent.
 - The built-in sticker panel bundles a small Twemoji subset (CC-BY 4.0) and can
   import PNGs.
 - Image and text layers keep transform keyframes, color, LUT, key, and masks.
+
+## Nested sequences
+
+- A nested clip is a placement handle: the inspector shows the child name,
+  window, placement, and a sound toggle, plus a button to enter the child.
+- Transform, color, key, mask, animation, speed, and transition controls are
+  not offered on nested clips; those edits live inside the child sequence.
+- Preview, export, the color page, and scopes all use the same project-aware
+  composition plan, so a nested frame renders identically on every page.
+- The help panel lists the remaining limits: no group transform or transition
+  directly on a nested clip, and the agent tool schema does not place nested
+  sequences yet.
 
 ## Audio page
 

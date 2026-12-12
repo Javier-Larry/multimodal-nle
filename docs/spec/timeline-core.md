@@ -1,12 +1,12 @@
 # Timeline Core (L1) — v0 spec
 
-Status: M6 implemented, schema v2. `RationalTime`, `TimeRange`, the
+Status: M7 implemented, schema v3. `RationalTime`, `TimeRange`, the
 `Project`/`Sequence`/`Track`/`Clip`/`Marker` model, constant speed, transform
 keyframes, audio gain/fades/automation, color grade, `.cube` LUT references,
-chroma key, polygon masks, trim/insert/overwrite/ripple, razor split, slide,
-slip, markers, multi-track ordering, track flags, and undo are implemented.
-Text, arbitrary effect graphs, secondary grading, and the agent tool surface for
-the M4–M6 fields are not.
+chroma key, polygon masks, still/text sources, nested sequences,
+trim/insert/overwrite/ripple, razor split, slide, slip, markers, multi-track
+ordering, track flags, and undo are implemented. Arbitrary effect graphs and
+secondary grading are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -59,7 +59,7 @@ agent calls.
 
 ```text
 Project
-  schemaVersion: Int (must be 2; v1 input is migrated)
+  schemaVersion: Int (must be 3; v1/v2 input is migrated)
   frameRate: RationalTime       // default for every sequence
   sequences: [Sequence]
 
@@ -82,8 +82,9 @@ Track
 Clip
   id: ClipID
   assetID: AssetID
-  sourceKind: video | image | text // video by default, omitted in JSON
+  sourceKind: video | image | text | sequence // video by default, omitted in JSON
   text: ClipText?               // only for text sources
+  nestedSequenceID: SequenceID? // only for sequence sources
   sourceRange: TimeRange        // range inside the asset; stills mirror duration
   destRange: TimeRange          // range on the sequence timeline
   audioMode: embedded | muted   // embedded by default, omitted in JSON
@@ -218,6 +219,28 @@ is no public path that constructs an invalid model value.
   `isHidden` only hides the picture.
 - Track name, mute, hide, and lock flags survive every clip edit. Rebuilding a
   track must never reset them.
+
+### Nested sequences
+
+- A `sequence` clip references another sequence in the same project through
+  `nestedSequenceID`. `sourceRange` is a window inside the child sequence and
+  `destRange` places that window on the parent timeline. Trimming a nested clip
+  changes only the window; the child sequence is untouched.
+- The child's visible video tracks expand in place, preserving top-first order
+  between the surrounding parent tracks. Child audio tracks and embedded audio
+  mix into the parent; `audioMode: muted` on the nested clip drops all of it.
+- The project root rejects references to missing sequences, cycles, nesting
+  deeper than `Project.maxNestingDepth` (8), and source windows outside the
+  child's duration. A sequence's duration is the furthest clip end on any
+  track.
+- A nested clip is a placement handle in v3: speed stays normal, and transform,
+  animation, blend, transition, color, LUT, chroma key, and masks stay at their
+  defaults. Those edits belong to the child sequence. This is validated, not
+  silently ignored.
+- Transitions inside a child render when both sides of the cut are fully inside
+  the nested window; a window cut through a transition drops that transition.
+- `Project.rootSequenceID` returns the first sequence no clip references so the
+  app opens the top-level timeline rather than an arbitrary child.
 
 ### Speed
 
@@ -404,11 +427,11 @@ They never mutate the original project.
    address any clip with `clip_id` alone.
 5. Project and sequence frame rates are strictly positive. A sequence with a
    `nil` frame rate inherits `Project.frameRate`.
-6. `schemaVersion` is present and equal to `2` in every serialized project.
+6. `schemaVersion` is present and equal to `3` in every serialized project.
 7. JSON is the only persistence format for v0; breaking changes require a
-   migration script and an ADR. The decoder accepts v1 and upgrades it to v2 in
-   memory; `ProjectJSON.migrateToCurrent` writes the upgraded bytes. A v2 build
-   does not provide a downgrade path.
+   migration script and an ADR. The decoder accepts v1, v2, and v3 and upgrades
+   older documents in memory; `ProjectJSON.migrateToCurrent` writes the
+   upgraded bytes. An older build does not provide a downgrade path.
 8. Splitting a clip always gives the right-hand part a fresh `ClipID`; an
    original ID is never reused for a new part.
 9. Marker IDs are unique within a sequence. Markers are metadata and must be
@@ -434,6 +457,15 @@ They never mutate the original project.
     `ClipText`; image/text clips use normal speed only. Still/text durations may
     be extended by mirroring `sourceRange` to `destRange`; there is no asset
     bound to exhaust.
+17. A `sequence` clip must carry `nestedSequenceID`, must sit on a video track,
+    and may not carry a transition. Its `sourceRange` is non-negative and ends
+    within the child sequence's duration. Nesting is acyclic and at most eight
+    levels deep.
+18. Nested clips keep speed normal and all render fields at their defaults
+    (transform, blend, transition, animation, audio, color, LUT, chroma key,
+    masks). Unsupported values are rejected with `invalidNestedSequence`.
+19. `Sequence.duration` is the maximum `destRange.end` across its tracks; empty
+    sequences have zero duration.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 
@@ -459,16 +491,22 @@ They never mutate the original project.
   `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are exposed through
   `set_clip_*`, `insert_still_clip`, `insert_text_clip`, and `set_clip_text` in schema v4. A new tool still requires the spec,
   implementation, tests, and agent-prompt update required by `AGENTS.md` §4.
+- Nested-sequence placement is not exposed to the tool schema yet (deliberately
+  deferred until the L3/L4 agent surface is designed). `get_timeline` still
+  returns existing nested clips with their `sourceKind` and
+  `nestedSequenceID`.
 
-## JSON sketch (v2)
+## JSON sketch (v3)
 
 `Sequence.frameRate` and `Sequence.markers` are omitted when the sequence
 inherits the project default / has no markers. Track fields are omitted at their
-defaults (`name == ""`, flags `false`).
+defaults (`name == ""`, flags `false`). A nested clip encodes `sourceKind:
+"sequence"` and `nestedSequenceID`; its `assetID` is a generated placeholder
+that L2 ignores.
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "frameRate": { "num": 30000, "den": 1001 },
   "sequences": [
     {
