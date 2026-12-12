@@ -9,9 +9,12 @@ custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
 shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
 exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The app now uses
-a Resolve-style three-page shell: 剪辑 / 调色 / 交付, with a media pool, track
-headers, real clip thumbnails and audio peaks, a grading page with live scopes,
-and an export page. The AI tool engine exists as a headless
+a Resolve-style three-page shell (剪辑 / 调色 / 交付) with a CapCut-style action
+strip: icon + Chinese-label buttons, direct preview manipulation
+(move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
+panel, and a first-run walkthrough. The timeline draws real thumbnails and audio
+peaks; the grading page has live scopes; the deliver page handles presets,
+progress, cancel, and export history. The AI tool engine exists as a headless
 library; transport, agent wiring, and the new UI are deliberately later.
 
 ## Quick start
@@ -102,10 +105,13 @@ swiftlint --strict
   (剪辑 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
   inspector, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
-  real video thumbnails and audio peaks, zoom/scroll, snapping, clip badges, and
-  the existing edit tools. The color page has a temperature/tint wheel, effect
-  chain, and real waveform/vectorscope scopes; the deliver page has platform
-  presets, progress/cancel, and in-memory export history; 46 tests.
+  real video thumbnails and audio peaks, zoom/scroll, snapping, trim handles,
+  drag/drop insertion, context menus, and the existing edit tools. The preview
+  lets you drag/scale/rotate the selected clip directly. The color page has a
+  temperature/tint wheel, effect chain, and real waveform/vectorscope scopes;
+  the deliver page has platform presets, progress/cancel, and in-memory export
+  history. Icons carry Chinese labels, and a help panel plus first-run guide
+  explain every real feature; 54 tests.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -137,7 +143,8 @@ contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
 
 - Nested sequences (M7), text/titles, secondary grading, lift/gamma/gain wheels,
   animated/bezier masks, speed ramps, reverse, and freeze.
-- Persistent render queue, real audio meters, and media relinking UI.
+- Persistent render queue, real audio meters, keyframe curve editing, and
+  media relinking UI.
 - Transition audio crossfades and rotated transition sources.
 - Media relinking UI and autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine, and the LLM tool loop wiring.

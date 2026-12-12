@@ -1,7 +1,8 @@
 # App UI — spec
 
-Status: Resolve-style shell implemented. SwiftUI chrome, AppKit timeline, three
-pages, media pool, inspector, color scopes, deliver page, project browser.
+Status: Resolve-style shell plus CapCut-style icon/direct-manipulation pass.
+SwiftUI chrome, AppKit timeline, three pages, media pool, inspector, preview
+transform overlay, color scopes, deliver page, project browser, onboarding.
 
 The UI is a client of the L1/L2 APIs. It never mutates project state directly:
 every control calls a `TimelineDemoModel` method, which applies an L1 operation
@@ -53,9 +54,32 @@ effects libraries, and node graphs are intentionally absent.
 - Existing tools remain: insert/overwrite/ripple/trim, razor, slide/slip,
   markers, track add/remove.
 
+## Icons and direct manipulation
+
+- Primary actions use an SF Symbol plus a Chinese label; tooltips carry the
+  shortcut. There are no icon-only mystery buttons.
+- The preview shows a bounding box for the selected clip: drag inside to move,
+  corners to scale, the top handle to rotate. Center guides appear near the
+  middle. Each gesture commits once and creates one undo entry.
+- The player uses `controlsStyle = .none`; transport lives in a shared
+  `TransportBar` so the overlay cannot fight inline player controls.
+- Screen eyedropper uses the system `NSColorSampler` and writes a real key color.
+- A help panel lists shortcuts, a feature map, and the features that do not
+  exist yet. A three-step onboarding overlay runs once.
+
+## Timeline direct manipulation
+
+- Selected clips show trim handles at both edges; dragging an edge trims while
+  keeping the speed ratio and asset bounds.
+- Dragging the clip body slides it; Shift/Option drag slips its source window.
+- Media pool cards drag into a video track with a drop indicator; the clip is
+  inserted at the drop time.
+- Right-clicking a clip opens split/delete/speed/animation/color/key/mask/audio.
+- Empty timelines draw a "drag media here" hint.
+
 ## Inspector
 
-- Tabs: 基本 / 调色 / 抠像 / 动画 / 音频.
+- Tabs: 基本 / 调色 / 抠像 / 遮罩 / 动画 / 音频, each with an icon and label.
 - Sliders use a local draft and commit on release: one gesture, one undo entry.
 - Numeric fields and reset actions use the same L1 setters as the agent tools.
 
