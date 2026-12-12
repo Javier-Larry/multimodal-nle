@@ -28,7 +28,7 @@ struct ClipTextTests {
         }
     }
 
-    @Test("text clips require the text source kind and normal speed")
+    @Test("text clips require the text source kind and allow speed")
     func sourceKindRules() throws {
         let text = try sampleText()
         let clip = try Clip(
@@ -58,16 +58,15 @@ struct ClipTextTests {
                 destRange: try textRange(0, 3)
             )
         }
-        #expect(throws: TimelineModelError.invalidSpeed) {
-            _ = try Clip(
-                assetID: AssetID(),
-                sourceKind: .text,
-                text: text,
-                sourceRange: try textRange(0, 3),
-                destRange: try textRange(0, 6),
-                speed: try ClipSpeed(num: 1, den: 2)
-            )
-        }
+        let faster = try Clip(
+            assetID: AssetID(),
+            sourceKind: .text,
+            text: text,
+            sourceRange: try textRange(0, 3),
+            destRange: try textRange(0, 6),
+            speed: try ClipSpeed(num: 1, den: 2)
+        )
+        #expect(faster.speed == (try ClipSpeed(num: 1, den: 2)))
     }
 
     @Test("image clips carry no text and stay video-free")

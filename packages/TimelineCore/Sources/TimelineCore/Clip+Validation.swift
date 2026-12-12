@@ -19,8 +19,7 @@ extension Clip {
 
     static func validateSource(
         sourceKind: ClipSourceKind,
-        text: ClipText?,
-        speed: ClipSpeed
+        text: ClipText?
     ) throws(TimelineModelError) {
         switch sourceKind {
         case .video:
@@ -31,15 +30,9 @@ extension Clip {
             guard text == nil else {
                 throw .invalidText
             }
-            guard speed.isNormal else {
-                throw .invalidSpeed
-            }
         case .text:
             guard text != nil else {
                 throw .invalidText
-            }
-            guard speed.isNormal else {
-                throw .invalidSpeed
             }
         }
     }

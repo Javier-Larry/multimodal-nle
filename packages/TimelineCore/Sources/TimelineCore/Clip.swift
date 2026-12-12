@@ -59,8 +59,7 @@ public struct Clip: Hashable, Sendable, Codable {
         )
         try Self.validateSource(
             sourceKind: sourceKind,
-            text: text,
-            speed: speed
+            text: text
         )
         try Self.validateEffects(
             transform: transform,
