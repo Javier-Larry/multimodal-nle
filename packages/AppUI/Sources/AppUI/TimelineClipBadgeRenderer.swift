@@ -6,28 +6,7 @@ import TimelineCore
 @MainActor
 struct TimelineClipBadgeRenderer {
     func draw(clip: Clip, rect: CGRect) {
-        var badges: [String] = []
-        if !clip.speed.isNormal {
-            badges.append(speedText(clip.speed))
-        }
-        if clip.color != .identity {
-            badges.append("色")
-        }
-        if clip.lut != nil {
-            badges.append("LUT")
-        }
-        if clip.chromaKey != nil {
-            badges.append("键")
-        }
-        if !clip.masks.isEmpty {
-            badges.append("遮")
-        }
-        if clip.animation != nil {
-            badges.append("动")
-        }
-        if clip.transitionOut != nil {
-            badges.append("转")
-        }
+        let badges = sourceBadges(clip) + lookBadges(clip)
         guard !badges.isEmpty, rect.width > 40 else { return }
 
         var badgeX = rect.maxX - 4
@@ -57,6 +36,43 @@ struct TimelineClipBadgeRenderer {
                 break
             }
         }
+    }
+
+    private func sourceBadges(_ clip: Clip) -> [String] {
+        switch clip.sourceKind {
+        case .text:
+            ["文"]
+        case .image:
+            ["图"]
+        case .video:
+            []
+        }
+    }
+
+    private func lookBadges(_ clip: Clip) -> [String] {
+        var badges: [String] = []
+        if !clip.speed.isNormal {
+            badges.append(speedText(clip.speed))
+        }
+        if clip.color != .identity {
+            badges.append("色")
+        }
+        if clip.lut != nil {
+            badges.append("LUT")
+        }
+        if clip.chromaKey != nil {
+            badges.append("键")
+        }
+        if !clip.masks.isEmpty {
+            badges.append("遮")
+        }
+        if clip.animation != nil {
+            badges.append("动")
+        }
+        if clip.transitionOut != nil {
+            badges.append("转")
+        }
+        return badges
     }
 
     private func speedText(_ speed: ClipSpeed) -> String {

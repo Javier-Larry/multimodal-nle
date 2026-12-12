@@ -116,6 +116,9 @@ struct AudioPage: View {
             if let clip = model.selectedClip {
                 ScrollView {
                     VStack(spacing: 10) {
+                        if clip.sourceKind != .video {
+                            InspectorHint("图片/文字片段没有音频。")
+                        }
                         InspectorSection("原声") {
                             Toggle(
                                 "保留视频原声",
@@ -130,6 +133,7 @@ struct AudioPage: View {
                             )
                             .toggleStyle(.switch)
                             .controlSize(.small)
+                            .disabled(clip.sourceKind != .video)
                             InspectorHint("关闭后只静音这个片段的声音，画面不受影响。")
                         }
                         AudioClipTab(model: model, clip: clip)

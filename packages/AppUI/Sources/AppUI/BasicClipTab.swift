@@ -96,10 +96,16 @@ struct BasicClipTab: View {
                     ) {
                         model.setSelectedClipSpeed(preset.speed)
                     }
+                    .disabled(clip.sourceKind != .video)
+                    .opacity(clip.sourceKind == .video ? 1 : 0.35)
                 }
                 Spacer()
             }
-            InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
+            if clip.sourceKind == .video {
+                InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
+            } else {
+                InspectorHint("图片/文字片段不适用变速，可直接拖边缘延长。")
+            }
         }
     }
 
@@ -135,7 +141,7 @@ struct BasicClipTab: View {
                 }
                 InspectorHint("转场需要下个片段紧邻；渲染时会按可用 handle 自动缩短。")
             } else {
-                InspectorHint("下个片段不紧邻这个出点，无法设置转场。")
+                InspectorHint("图片/文字片段之间暂不支持转场，或下个片段不紧邻。")
             }
         }
     }

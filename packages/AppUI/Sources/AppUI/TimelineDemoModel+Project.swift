@@ -58,8 +58,15 @@ extension TimelineDemoModel {
         project = loaded.document.project
         assetURLs = loaded.assets
         assetDurations = [:]
+        assetKinds = [:]
         for asset in loaded.document.assets {
             assetDurations[asset.id] = asset.duration
+            if let url = loaded.assets[asset.id],
+               StillAssetSupport.isImage(url) {
+                assetKinds[asset.id] = .image
+            } else {
+                assetKinds[asset.id] = .video
+            }
         }
 
         if let sequence = project.sequences.first {
@@ -80,7 +87,11 @@ extension TimelineDemoModel {
             selectedClipID = nil
         }
 
-        isImportedTimeline = !assetURLs.isEmpty
+        let hasNonVideoClip = project.sequences
+            .flatMap(\.tracks)
+            .flatMap(\.clips)
+            .contains { $0.sourceKind != .video }
+        isImportedTimeline = !assetURLs.isEmpty || hasNonVideoClip
         undoStack.removeAll()
         redoStack.removeAll()
         syncHistoryAvailability()
@@ -88,5 +99,16 @@ extension TimelineDemoModel {
         editTime = 0
         isPlaying = false
         playback.stop()
+    }
+
+    public var projectSummary: String {
+        let fps = Double(project.frameRate.num) / Double(project.frameRate.den)
+        return String(
+            format: "%d 视频轨 · %d 音频轨 · %d 片段 · %.0f fps",
+            videoTracks.count,
+            audioTracks.count,
+            allClips.count,
+            fps
+        )
     }
 }

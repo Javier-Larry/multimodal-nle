@@ -210,8 +210,15 @@ struct TimelineClipRenderer {
         isAudio: Bool
     ) {
         guard rect.width > 46 else { return }
-        let name = assetURLs[clip.assetID]?.lastPathComponent
-            ?? (isAudio ? "音频" : "片段")
+        let name: String
+        if clip.sourceKind == .text {
+            name = "文字"
+        } else if isAudio {
+            name = "音频"
+        } else {
+            name = assetURLs[clip.assetID]?.lastPathComponent
+                ?? (clip.sourceKind == .image ? "图片" : "片段")
+        }
         let text = "\(name)  \(layout.shortTime(clip.destRange.start))"
         let label = CanvasText.label(
             text,

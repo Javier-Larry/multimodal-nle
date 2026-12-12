@@ -67,7 +67,8 @@ extension TimelineDemoModel {
                 at: start,
                 in: sequenceID,
                 track: trackID,
-                id: clipID
+                id: clipID,
+                sourceKind: assetKinds[assetID] ?? .video
             )
             return
         }
@@ -75,6 +76,7 @@ extension TimelineDemoModel {
         let clip = try Clip(
             id: clipID,
             assetID: assetID,
+            sourceKind: assetKinds[assetID] ?? .video,
             sourceRange: sourceRange,
             destRange: try TimeRange(start: .zero, end: duration)
         )
@@ -161,7 +163,10 @@ extension TimelineDemoModel {
     func syncTimelineDuration() {
         let end = allClips.map(\.destRange.end).max() ?? .zero
         let seconds = Double(end.num) / Double(end.den)
-        timelineDuration = max(24, seconds + 2)
+        // Still/text clips can be extended; keep a longer working canvas so the
+        // trim handles can reach beyond the initial three seconds.
+        let hasStill = allClips.contains { $0.sourceKind != .video }
+        timelineDuration = max(hasStill ? 60 : 24, seconds + 2)
         if editTime > maxEditTime {
             editTime = maxEditTime
         }
@@ -204,6 +209,8 @@ extension TimelineDemoModel {
             return "预览分辨率或帧率无效。"
         case let .lutInvalid(path, reason):
             return "LUT \(URL(fileURLWithPath: path).lastPathComponent) 不可用：\(reason)"
+        case let .imageInvalid(assetID):
+            return "图片素材不可用：\(assetID)"
         }
     }
 }

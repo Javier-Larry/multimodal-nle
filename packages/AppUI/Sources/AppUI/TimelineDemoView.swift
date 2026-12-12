@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// custom-drawn timeline. SwiftUI owns chrome; the timeline stays AppKit.
 public struct TimelineDemoView: View {
     @StateObject private var model = TimelineDemoModel()
+    @State private var showsTextSheet = false
+    @State private var showsStickerSheet = false
 
     public init() {}
 
@@ -26,6 +28,8 @@ public struct TimelineDemoView: View {
             EditorToolbar(
                 model: model,
                 onImport: chooseVideo,
+                onAddText: { showsTextSheet = true },
+                onAddSticker: { showsStickerSheet = true },
                 onBrowseProjects: model.browseProjects,
                 onSave: saveProject,
                 onSaveAs: saveProjectAs
@@ -38,6 +42,12 @@ public struct TimelineDemoView: View {
         }
         .sheet(isPresented: $model.showsHelp) {
             HelpPanelView { model.showsHelp = false }
+        }
+        .sheet(isPresented: $showsTextSheet) {
+            TextCreateSheet(model: model) { showsTextSheet = false }
+        }
+        .sheet(isPresented: $showsStickerSheet) {
+            StickerLibraryView(model: model) { showsStickerSheet = false }
         }
         .overlay {
             if model.page == .edit, !model.hasSeenOnboarding {
@@ -92,12 +102,18 @@ public struct TimelineDemoView: View {
 
     private func chooseVideo() {
         let panel = NSOpenPanel()
-        panel.title = "导入视频"
+        panel.title = "导入媒体"
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+        panel.allowedContentTypes = [
+            .movie, .mpeg4Movie, .quickTimeMovie
+        ] + StillAssetSupport.imageOpenTypes
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await model.importVideo(from: url) }
+        if StillAssetSupport.isImage(url) {
+            model.importImage(from: url)
+        } else {
+            Task { await model.importVideo(from: url) }
+        }
     }
 
     private func saveProject() {

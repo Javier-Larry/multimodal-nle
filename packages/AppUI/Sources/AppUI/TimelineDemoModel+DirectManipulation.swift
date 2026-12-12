@@ -61,6 +61,20 @@ extension TimelineDemoModel {
         }
         let frame = frameDuration
         let target = halfSecond(seconds)
+        if clip.sourceKind != .video {
+            applyStillTrim(
+                clip,
+                edge: edge,
+                target: target,
+                context: StillTrimContext(
+                    frame: frame,
+                    track: track,
+                    index: index,
+                    timelineEnd: timelineDurationTime
+                )
+            )
+            return
+        }
         do {
             let ranges = try trimmedRanges(
                 clip,
@@ -139,6 +153,72 @@ extension TimelineDemoModel {
         }
     }
 
+    private struct StillTrimContext {
+        let frame: RationalTime
+        let track: Track
+        let index: Int
+        let timelineEnd: RationalTime
+    }
+
+    private func applyStillTrim(
+        _ clip: Clip,
+        edge: TrimEdge,
+        target: RationalTime,
+        context: StillTrimContext
+    ) {
+        do {
+            let ranges = try stillRanges(
+                clip,
+                edge: edge,
+                target: target,
+                context: context
+            )
+            _ = commit(
+                {
+                    try $0.trimmingClip(
+                        clip.id,
+                        sourceRange: ranges.source,
+                        destRange: ranges.destination
+                    )
+                },
+                success: edge == .leading ? "已修剪图片入点。" : "已修剪图片出点。"
+            )
+        } catch {
+            fail("修剪失败：\(error)")
+        }
+    }
+
+    private func stillRanges(
+        _ clip: Clip,
+        edge: TrimEdge,
+        target: RationalTime,
+        context: StillTrimContext
+    ) throws -> (source: TimeRange, destination: TimeRange) {
+        let previous = previousEnd(track: context.track, index: context.index)
+        let next = context.index + 1 < context.track.clips.count
+            ? context.track.clips[context.index + 1].destRange.start
+            : (try context.timelineEnd + RationalTime(num: 3600, den: 1))
+        let destStart: RationalTime
+        let destEnd: RationalTime
+        switch edge {
+        case .leading:
+            destEnd = clip.destRange.end
+            destStart = max(
+                min(target, try destEnd - context.frame),
+                previous
+            )
+        case .trailing:
+            destStart = clip.destRange.start
+            destEnd = min(
+                max(target, try destStart + context.frame),
+                next
+            )
+        }
+        let duration = try destEnd - destStart
+        let source = try TimeRange(start: .zero, end: duration)
+        return (source, try TimeRange(start: destStart, end: destEnd))
+    }
+
     private func trailingMaximum(
         _ clip: Clip,
         track: Track,
@@ -206,7 +286,8 @@ extension TimelineDemoModel {
                 at: time,
                 in: sequenceID,
                 track: trackID,
-                id: id
+                id: id,
+                sourceKind: assetKinds[assetID] ?? .video
             )
             let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
             project = updated

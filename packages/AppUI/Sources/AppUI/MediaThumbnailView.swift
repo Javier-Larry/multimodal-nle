@@ -28,6 +28,10 @@ struct MediaThumbnailView: View {
     }
 
     private func load() async {
+        if StillAssetSupport.isImage(url) {
+            image = NSImage(contentsOf: url)
+            return
+        }
         let asset = AVURLAsset(url: url)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true

@@ -17,7 +17,8 @@ let package = Package(
             dependencies: [
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "RenderPipeline", package: "RenderPipeline")
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "AppUITests",

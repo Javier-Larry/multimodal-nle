@@ -23,6 +23,24 @@ final class MediaPreviewCache {
         url: URL,
         at seconds: Double
     ) -> NSImage? {
+        if StillAssetSupport.isImage(url) {
+            let key = "image-\(assetID)"
+            if let cached = thumbnails[key] {
+                return cached
+            }
+            if pendingThumbnails.contains(key) {
+                return nil
+            }
+            pendingThumbnails.insert(key)
+            Task { [weak self] in
+                let image = NSImage(contentsOf: url)
+                guard let self else { return }
+                self.pendingThumbnails.remove(key)
+                self.thumbnails[key] = image
+                self.onChange?()
+            }
+            return nil
+        }
         let bucket = Int((seconds * 2).rounded(.down))
         let key = "\(assetID)-\(bucket)"
         if let image = thumbnails[key] {
@@ -59,6 +77,9 @@ final class MediaPreviewCache {
 
     /// RMS envelope at 50 samples per second, enough for the timeline.
     func audioPeaks(assetID: AssetID, url: URL) -> [Float]? {
+        if StillAssetSupport.isImage(url) {
+            return []
+        }
         let key = assetID.description
         if let cached = peaks[key] {
             return cached

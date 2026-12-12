@@ -8,6 +8,7 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
     case mask
     case motion
     case audio
+    case text
 
     public var id: String { rawValue }
 
@@ -25,6 +26,8 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
             "动画"
         case .audio:
             "音频"
+        case .text:
+            "文字"
         }
     }
 
@@ -42,6 +45,8 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
             "point.3.connected.trianglepath.dotted"
         case .audio:
             "waveform"
+        case .text:
+            "textformat"
         }
     }
 }
@@ -120,6 +125,8 @@ struct ClipInspectorView: View {
             MotionClipTab(model: model, clip: clip)
         case .audio:
             AudioClipTab(model: model, clip: clip)
+        case .text:
+            TextClipTab(model: model, clip: clip)
         }
     }
 

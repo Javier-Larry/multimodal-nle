@@ -3,6 +3,8 @@ import SwiftUI
 struct EditorToolbar: View {
     @ObservedObject var model: TimelineDemoModel
     let onImport: () -> Void
+    let onAddText: () -> Void
+    let onAddSticker: () -> Void
     let onBrowseProjects: () -> Void
     let onSave: () -> Void
     let onSaveAs: () -> Void
@@ -12,6 +14,8 @@ struct EditorToolbar: View {
             projectTitle
             Divider().frame(height: 18)
             EditorIconButton(icon: "square.and.arrow.down", title: "导入", action: onImport)
+            EditorIconButton(icon: "textformat", title: "文字", action: onAddText)
+            EditorIconButton(icon: "face.smiling", title: "贴纸", action: onAddSticker)
             EditorIconButton(
                 icon: "scissors",
                 title: "分割",

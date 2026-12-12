@@ -54,6 +54,7 @@ public final class TimelineDemoModel: ObservableObject {
     let insertionAssetID = AssetID()
     var assetURLs: [AssetID: URL] = [:]
     var assetDurations: [AssetID: RationalTime] = [:]
+    var assetKinds: [AssetID: ClipSourceKind] = [:]
     var isImportedTimeline = false
 
     var exporter: SequenceExporter?
@@ -121,17 +122,6 @@ public final class TimelineDemoModel: ObservableObject {
         return allClips.first { $0.id == selectedClipID }
     }
 
-    public var projectSummary: String {
-        let fps = Double(project.frameRate.num) / Double(project.frameRate.den)
-        return String(
-            format: "%d 视频轨 · %d 音频轨 · %d 片段 · %.0f fps",
-            videoTracks.count,
-            audioTracks.count,
-            allClips.count,
-            fps
-        )
-    }
-
     public var selectedClipDescription: String {
         guard let clip = selectedClip else { return "未选中片段" }
         let track = tracks.first { $0.clips.contains { $0.id == clip.id } }
@@ -166,6 +156,7 @@ public final class TimelineDemoModel: ObservableObject {
         syncHistoryAvailability()
         assetURLs.removeAll()
         assetDurations.removeAll()
+        assetKinds.removeAll()
         isImportedTimeline = false
         previewMessage = "导入视频后在这里预览"
         isPlaying = false
