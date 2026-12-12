@@ -9,7 +9,7 @@ custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
 shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
 exports H.264/HEVC/ProRes, and saves `.mnle` project documents. The app now uses
-a Resolve-style three-page shell (剪辑 / 调色 / 交付) with a CapCut-style action
+a Resolve-style four-page shell (剪辑 / 音频 / 调色 / 交付) with a CapCut-style action
 strip: icon + Chinese-label buttons, direct preview manipulation
 (move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
 panel, and a first-run walkthrough. The timeline draws real thumbnails and audio
@@ -81,7 +81,7 @@ swiftlint --strict
   validated JSON and v1→v2 migration, trim/insert/overwrite/ripple, razor
   split, slide, slip, marker, and track edits, constant rational speed, transform
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, and normalized polygon masks; 236 tests and
+  references, Cb/Cr chroma keys, and normalized polygon masks; 237 tests and
   96.0% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 23 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
@@ -101,8 +101,8 @@ swiftlint --strict
   export with platform presets and progress/cancel, `.mnle` project documents
   with security-scoped bookmarks, and a headless `nle-export` command that can
   wrap a file or replay a saved project; 79 tests.
-- `packages/AppUI`: Resolve-style three-page editor. Bottom page switcher
-  (剪辑 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
+- `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
+  (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
   inspector, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
   real video thumbnails and audio peaks, zoom/scroll, snapping, trim handles,
@@ -110,8 +110,12 @@ swiftlint --strict
   lets you drag/scale/rotate the selected clip directly. The color page has a
   temperature/tint wheel, effect chain, and real waveform/vectorscope scopes;
   the deliver page has platform presets, progress/cancel, and in-memory export
-  history. Icons carry Chinese labels, and a help panel plus first-run guide
-  explain every real feature; 54 tests.
+  history. The audio page has its own track list, original-audio toggle, mixer
+  panel, and full-width timeline; the playhead follows playback and scrolls the
+  timeline. Manual keyframes can be added at the playhead and dragged on a curve
+  canvas, and a Vision-based stabilization pass writes position keyframes. Icons
+  carry Chinese labels, and a help panel plus first-run guide explain every real
+  feature; 57 tests.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
 - `services/semantic` and `services/agent`: Python 3.12 projects with smoke
   tests, ruff, and mypy strict.
@@ -141,7 +145,7 @@ contract is `docs/spec/agent-tools.yaml` (v3); the system prompt is
 
 ## Not implemented yet
 
-- Nested sequences (M7), text/titles, secondary grading, lift/gamma/gain wheels,
+- Nested sequences (M7), text/titles/stickers, secondary grading, lift/gamma/gain wheels,
   animated/bezier masks, speed ramps, reverse, and freeze.
 - Persistent render queue, real audio meters, keyframe curve editing, and
   media relinking UI.

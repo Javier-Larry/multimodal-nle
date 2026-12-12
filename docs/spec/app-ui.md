@@ -13,7 +13,8 @@ with snapshot undo and rebuilds the preview.
 | Page | Layout | Purpose |
 |---|---|---|
 | 剪辑 | media pool / viewer + timeline / inspector | assemble and trim |
-| 调色 | clip strip / viewer + primaries / effect chain + scopes | grade and key |
+| 音频 | audio tracks / viewer / mixer + full-width timeline | gain, fades, original audio |
+| 调色 | clips / viewer / effect chain, bottom primaries + scopes | grade and key |
 | 交付 | render settings / summary / export history | render H.264/HEVC/ProRes |
 
 A bottom page switcher selects the page. Fusion, Fairlight, multicam, title and
@@ -82,6 +83,28 @@ effects libraries, and node graphs are intentionally absent.
 - Tabs: 基本 / 调色 / 抠像 / 遮罩 / 动画 / 音频, each with an icon and label.
 - Sliders use a local draft and commit on release: one gesture, one undo entry.
 - Numeric fields and reset actions use the same L1 setters as the agent tools.
+
+## Audio page
+
+- Track list with mute and add-track actions; video tracks that carry embedded
+  audio stay visible for context.
+- Mixer panel: original-audio toggle, gain, fades, volume automation.
+- Timeline spans the full width at the bottom; the playhead follows playback.
+- No fake level meters; real metering still needs an audio tap.
+
+## Playback follow
+
+- While playing, a 30 Hz timer reads `AVPlayer.currentTime`, updates `editTime`,
+  and scrolls the timeline when the playhead leaves the visible range.
+- Reaching the end pauses and clears the playing state.
+
+## Manual keyframes
+
+- Any animatable transform property can be keyed at the playhead.
+- The curve canvas plots clip-local time against value; points are draggable,
+  selectable, and deletable. Easing is chosen per selected keyframe.
+- Stabilization samples frames with Vision translation registration and writes
+  inverse position keyframes; the source file is untouched.
 
 ## Color page
 
