@@ -30,7 +30,13 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var previewMessage: String? = "导入视频后在这里预览"
     @Published public internal(set) var isExporting = false
     @Published public internal(set) var exportProgress: Double = 0
-    @Published public internal(set) var isPlaying = false
+    @Published public internal(set) var isPlaying = false {
+        didSet {
+            isPlaying ? startPlayheadSync() : stopPlayheadSync()
+        }
+    }
+    @Published public internal(set) var timelineVisibleSeconds: Double = 12
+    @Published public internal(set) var isAnalyzing = false
     @Published public var page: EditorPage = .edit
     @Published public var showsAssistant = false
     @Published public var showsHelp = false
@@ -51,6 +57,7 @@ public final class TimelineDemoModel: ObservableObject {
     var isImportedTimeline = false
 
     var exporter: SequenceExporter?
+    var playheadTimer: Timer?
     var undoStack: [Snapshot] = []
     var redoStack: [Snapshot] = []
 
@@ -137,15 +144,6 @@ public final class TimelineDemoModel: ObservableObject {
     public func selectClip(_ id: ClipID) {
         guard containsClip(id) else { return }
         selectedClipID = id
-    }
-
-    /// Canvas drags report screen positions; clamp before they reach the
-    /// timeline so a stray drag cannot leave the demo timeline.
-    public func setEditTime(_ seconds: Double) {
-        editTime = min(max(seconds, 0), maxEditTime)
-        if isImportedTimeline {
-            seekPreview()
-        }
     }
 
     public func reset() {

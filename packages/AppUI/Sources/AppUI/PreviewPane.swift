@@ -2,13 +2,14 @@ import SwiftUI
 
 struct PreviewPane: View {
     @ObservedObject var model: TimelineDemoModel
+    var showsTransformOverlay = true
 
     var body: some View {
         VStack(spacing: 6) {
             PlayerSurface(player: model.playback.player)
                 .frame(height: 260)
                 .overlay {
-                    if let clip = model.selectedClip {
+                    if showsTransformOverlay, let clip = model.selectedClip {
                         PreviewTransformOverlay(model: model, clip: clip)
                     }
                 }

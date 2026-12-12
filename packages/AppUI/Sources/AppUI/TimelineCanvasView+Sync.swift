@@ -15,6 +15,11 @@ extension TimelineCanvasNSView {
         frameRate = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
         assetURLs = model.assetURLs
         snappingEnabled = model.snappingEnabled
+        model.timelineVisibleSeconds = max(
+            Double(bounds.width - CanvasLayout.headerWidth - CanvasLayout.rightPadding)
+                / max(pixelsPerSecond, 1),
+            1
+        )
         MediaPreviewCache.shared.onChange = { [weak self] in
             self?.needsDisplay = true
         }

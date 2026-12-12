@@ -9,19 +9,30 @@ struct ColorPage: View {
     @State private var scopeError: String?
 
     var body: some View {
-        HSplitView {
-            clipStrip
-                .frame(minWidth: 150, idealWidth: 168, maxWidth: 190)
-            VStack(spacing: 0) {
-                viewer
-                TransportBar(model: model)
-                    .padding(.horizontal, 12)
-                Divider().overlay(EditorPalette.stroke)
-                primaries
+        VStack(spacing: 0) {
+            HSplitView {
+                clipStrip
+                    .frame(minWidth: 150, idealWidth: 168, maxWidth: 190)
+                VStack(spacing: 0) {
+                    viewer
+                    TransportBar(model: model)
+                        .padding(.horizontal, 12)
+                }
+                .frame(minWidth: 560)
+                EffectChainView(clip: model.selectedClip)
+                    .padding(10)
+                    .frame(minWidth: 240, idealWidth: 270, maxWidth: 300)
+                    .background(EditorPalette.panel)
             }
-            .frame(minWidth: 560)
-            rightColumn
-                .frame(minWidth: 300, idealWidth: 330, maxWidth: 380)
+            .frame(minHeight: 300, idealHeight: 380)
+            Divider().overlay(EditorPalette.stroke)
+            HSplitView {
+                primaries
+                    .frame(minWidth: 560)
+                scopePanel
+                    .frame(minWidth: 320, idealWidth: 380, maxWidth: 460)
+            }
+            .frame(minHeight: 250, idealHeight: 300)
         }
         .background(EditorPalette.background)
         .task(id: scopeKey) {
@@ -132,24 +143,10 @@ struct ColorPage: View {
             }
             .padding(12)
         }
-        .frame(maxHeight: 300)
         .background(EditorPalette.panel)
     }
 
-    private var rightColumn: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 10) {
-                    EffectChainView(clip: model.selectedClip)
-                    scopeSection
-                }
-                .padding(10)
-            }
-        }
-        .background(EditorPalette.panel)
-    }
-
-    private var scopeSection: some View {
+    private var scopePanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Picker("示波器", selection: $scopeMode) {
@@ -167,7 +164,7 @@ struct ColorPage: View {
                 .buttonStyle(.borderless)
             }
             ScopeView(report: report, mode: scopeMode)
-                .frame(height: 190)
+                .frame(maxHeight: .infinity)
             if let scopeError {
                 Text(scopeError)
                     .font(.system(size: 9))
@@ -175,9 +172,7 @@ struct ColorPage: View {
             }
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 8).fill(EditorPalette.panelRaised)
-        )
+        .background(EditorPalette.panel)
     }
 
     private var scopeKey: String {

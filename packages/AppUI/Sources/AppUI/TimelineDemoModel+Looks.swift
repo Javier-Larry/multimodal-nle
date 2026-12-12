@@ -84,4 +84,10 @@ extension TimelineDemoModel {
             .map { MediaAssetInfo(id: $0.key, name: $0.value.lastPathComponent) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+
+    public func setSelectedClipAudioMode(_ mode: ClipAudioMode) {
+        applyClipEdit(message: mode == .muted ? "已静音原声。" : "已恢复原声。") { project, clipID in
+            try project.settingClipAudioMode(clipID, audioMode: mode)
+        }
+    }
 }

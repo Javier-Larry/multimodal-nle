@@ -70,3 +70,18 @@ extension ExportPreset {
         }
     }
 }
+
+extension KeyframeEasing {
+    var editorTitle: String {
+        switch self {
+        case .linear:
+            "线性"
+        case .easeIn:
+            "缓入"
+        case .easeOut:
+            "缓出"
+        case .easeInOut:
+            "缓入缓出"
+        }
+    }
+}

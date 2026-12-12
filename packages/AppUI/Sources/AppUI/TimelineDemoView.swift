@@ -51,6 +51,8 @@ public struct TimelineDemoView: View {
         switch model.page {
         case .edit:
             editPage
+        case .audio:
+            AudioPage(model: model)
         case .color:
             ColorPage(model: model)
         case .deliver:

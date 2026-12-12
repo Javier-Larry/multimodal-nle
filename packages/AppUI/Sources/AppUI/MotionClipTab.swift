@@ -5,38 +5,163 @@ struct MotionClipTab: View {
     @ObservedObject var model: TimelineDemoModel
     let clip: Clip
 
+    @State private var property: ClipTransformProperty = .opacity
+    @State private var selectedIndex: Int?
+
     var body: some View {
         VStack(spacing: 10) {
-            InspectorSection("当前关键帧") {
-                if let animation = clip.animation {
-                    ForEach(animation.tracks, id: \.property) { track in
-                        HStack {
-                            Text(track.property.editorTitle)
-                                .font(.system(size: 11))
-                            Spacer()
-                            Text("\(track.keyframes.count) 帧")
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(EditorPalette.secondaryText)
-                        }
-                    }
-                    Button("清除全部关键帧") {
-                        model.setSelectedClipAnimation(nil)
-                    }
-                    .controlSize(.small)
-                } else {
-                    InspectorHint("这个片段还没有关键帧，用下面的预设快速开始。")
+            manualSection
+            presets
+            stabilization
+        }
+        .onChange(of: clip.id) { _, _ in
+            selectedIndex = nil
+        }
+        .onChange(of: property) { _, _ in
+            selectedIndex = nil
+        }
+    }
+
+    private var manualSection: some View {
+        InspectorSection("手动关键帧") {
+            Picker("属性", selection: $property) {
+                ForEach(ClipTransformProperty.allCases, id: \.self) { property in
+                    Text(property.editorTitle).tag(property)
                 }
             }
-            InspectorSection("预设") {
-                HStack(spacing: 6) {
-                    Button("淡入") { applyFadeIn() }
-                    Button("淡出") { applyFadeOut() }
-                    Button("淡入淡出") { applyFadeInOut() }
-                    Spacer()
+            .pickerStyle(.menu)
+            .font(.system(size: 11))
+
+            if let track = model.animationTrack(for: property) {
+                KeyframeCurveEditor(
+                    track: track,
+                    duration: model.selectedClipDurationSeconds,
+                    valueRange: model.valueRange(for: property),
+                    playhead: Double(model.selectedClipLocalTime.num)
+                        / Double(model.selectedClipLocalTime.den),
+                    selectedIndex: $selectedIndex
+                ) { index, time, value in
+                    model.updateKeyframe(
+                        for: property,
+                        index: index,
+                        time: time,
+                        value: value,
+                        easing: track.keyframes[index].easing
+                    )
+                }
+                keyframeList(track)
+            } else {
+                InspectorHint("这个属性还没有关键帧。把播放头移到想开始的位置，点下面的按钮。")
+            }
+
+            HStack(spacing: 6) {
+                Button {
+                    model.addKeyframe(for: property)
+                } label: {
+                    Label("在播放头打关键帧", systemImage: "diamond.fill")
+                        .font(.system(size: 10))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(EditorPalette.accent)
+                .controlSize(.small)
+                Button {
+                    guard let selectedIndex else { return }
+                    model.removeKeyframe(for: property, at: selectedIndex)
+                    self.selectedIndex = nil
+                } label: {
+                    Image(systemName: "trash")
                 }
                 .controlSize(.small)
-                InspectorHint("关键帧时间以片段本地 destination 时间计，变速会按媒体时间重映射。")
+                .disabled(selectedIndex == nil)
             }
+            if let track = model.animationTrack(for: property),
+               let selectedIndex,
+               track.keyframes.indices.contains(selectedIndex) {
+                EasingPicker(
+                    easing: track.keyframes[selectedIndex].easing
+                ) { easing in
+                    model.setKeyframeEasing(
+                        for: property,
+                        index: selectedIndex,
+                        easing: easing
+                    )
+                }
+            }
+        }
+    }
+
+    private func keyframeList(_ track: TransformTrack) -> some View {
+        VStack(spacing: 3) {
+            ForEach(track.keyframes.indices, id: \.self) { index in
+                let keyframe = track.keyframes[index]
+                Button {
+                    selectedIndex = index
+                } label: {
+                    HStack {
+                        Image(systemName: "diamond.fill")
+                            .font(.system(size: 7))
+                        Text(String(format: "%.2fs", seconds(keyframe.time)))
+                        Spacer()
+                        Text(String(format: "%.2f", keyframe.value))
+                    }
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(
+                        selectedIndex == index
+                            ? EditorPalette.accent
+                            : EditorPalette.secondaryText
+                    )
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(
+                                selectedIndex == index
+                                    ? EditorPalette.accentSoft
+                                    : Color.black.opacity(0.15)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var stabilization: some View {
+        InspectorSection("画面防抖") {
+            Button {
+                Task { await model.stabilizeSelectedClip() }
+            } label: {
+                Label(
+                    model.isAnalyzing ? "正在分析…" : "分析并生成防抖关键帧",
+                    systemImage: "wand.and.stars"
+                )
+                .font(.system(size: 10))
+            }
+            .controlSize(.small)
+            .disabled(
+                model.isAnalyzing || model.assetURLs[clip.assetID] == nil
+            )
+            InspectorHint("逐帧平移配准后生成位置关键帧；不改源文件，可 undo。")
+        }
+    }
+
+    private var presets: some View {
+        InspectorSection("预设") {
+            HStack(spacing: 6) {
+                Button("淡入") { applyFadeIn() }
+                Button("淡出") { applyFadeOut() }
+                Button("淡入淡出") { applyFadeInOut() }
+                Spacer()
+            }
+            .controlSize(.small)
+            if clip.animation != nil {
+                Button("清除全部关键帧") {
+                    model.setSelectedClipAnimation(nil)
+                    selectedIndex = nil
+                }
+                .controlSize(.small)
+            }
+            InspectorHint("关键帧时间以片段本地 destination 时间计，变速会按媒体时间重映射。")
         }
     }
 
@@ -106,5 +231,28 @@ struct MotionClipTab: View {
 
     private func time(_ seconds: Double) -> RationalTime {
         (try? RationalTime(num: Int64((seconds * 600).rounded()), den: 600)) ?? .zero
+    }
+
+    private func seconds(_ time: RationalTime) -> Double {
+        Double(time.num) / Double(time.den)
+    }
+}
+
+private struct EasingPicker: View {
+    let easing: KeyframeEasing
+    let onChange: (KeyframeEasing) -> Void
+
+    var body: some View {
+        Picker("缓动", selection: Binding(
+            get: { easing },
+            set: onChange
+        )) {
+            ForEach(KeyframeEasing.allCases, id: \.self) { easing in
+                Text(easing.editorTitle).tag(easing)
+            }
+        }
+        .pickerStyle(.menu)
+        .font(.system(size: 10))
+        .controlSize(.small)
     }
 }
