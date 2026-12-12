@@ -33,6 +33,9 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var isPlaying = false
     @Published public var page: EditorPage = .edit
     @Published public var showsAssistant = false
+    @Published public var showsHelp = false
+    @Published public var inspectorTab: InspectorTab = .basic
+    @Published public var hasSeenOnboarding = false
     @Published public var timelineZoom: Double = 18
     @Published public var timelineScroll: Double = 0
     @Published public var snappingEnabled = true
@@ -69,6 +72,7 @@ public final class TimelineDemoModel: ObservableObject {
         self.trackHeights = [videoTrackID: 72, audioTrackID: 72]
         self.selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         self.statusMessage = "示例项目已载入。点击片段可选中，拖动画布上的编辑点。"
+        self.hasSeenOnboarding = OnboardingStore.seen
     }
 
     public var maxEditTime: Double {

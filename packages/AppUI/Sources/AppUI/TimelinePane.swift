@@ -13,85 +13,144 @@ struct TimelinePane: View {
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Picker("工具", selection: $model.tool) {
-                    ForEach(TimelineDemoModel.CanvasTool.allCases) { tool in
-                        Text(tool.title).tag(tool)
-                    }
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                EditorToolTile(
+                    icon: "cursorarrow",
+                    title: "选择",
+                    isActive: model.tool == .select
+                ) {
+                    model.tool = .select
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 110)
-
-                Picker("操作", selection: $model.operation) {
-                    ForEach(TimelineDemoModel.Operation.allCases) { operation in
-                        Text(operation.title).tag(operation)
-                    }
+                EditorToolTile(
+                    icon: "scissors",
+                    title: "剃刀",
+                    isActive: model.tool == .razor
+                ) {
+                    model.tool = .razor
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 300)
-
-                Text(String(format: "编辑点 %.2fs", model.editTime))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(EditorPalette.secondaryText)
-
-                Spacer()
-
-                Button("执行") { model.apply() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(EditorPalette.accent)
-                    .keyboardShortcut(.return, modifiers: [])
+                EditorToolTile(
+                    icon: "scissors.badge.ellipsis",
+                    title: "分割",
+                    isEnabled: model.selectedClip != nil
+                ) {
+                    model.splitSelectedClipAtPlayhead()
+                }
+                EditorToolTile(
+                    icon: "trash",
+                    title: "删除",
+                    isEnabled: model.selectedClip != nil
+                ) {
+                    model.deleteSelectedClip()
+                }
+                Divider().frame(height: 28)
+                EditorToolTile(
+                    icon: "speedometer",
+                    title: "变速",
+                    isEnabled: model.selectedClip != nil
+                ) {
+                    model.focusInspector(.basic)
+                }
+                EditorToolTile(
+                    icon: "point.3.connected.trianglepath.dotted",
+                    title: "动画",
+                    isActive: model.inspectorTab == .motion
+                ) {
+                    model.focusInspector(.motion)
+                }
+                EditorToolTile(
+                    icon: "circle.grid.cross",
+                    title: "调色",
+                    isActive: model.inspectorTab == .color
+                ) {
+                    model.focusInspector(.color)
+                }
+                EditorToolTile(
+                    icon: "person.crop.rectangle",
+                    title: "抠像",
+                    isActive: model.inspectorTab == .key
+                ) {
+                    model.focusInspector(.key)
+                }
+                EditorToolTile(
+                    icon: "hexagon",
+                    title: "遮罩",
+                    isActive: model.inspectorTab == .mask
+                ) {
+                    model.focusInspector(.mask)
+                }
+                EditorToolTile(
+                    icon: "rectangle.on.rectangle",
+                    title: "转场",
+                    isEnabled: model.canApplyTransition
+                ) {
+                    model.focusInspector(.basic)
+                }
+                Spacer(minLength: 0)
             }
-            .controlSize(.small)
 
             HStack(spacing: 8) {
-                Image(systemName: "cursorarrow.click")
-                Text(model.tool == .razor ? model.tool.hint : model.operation.hint)
+                Image(systemName: "info.circle")
+                    .foregroundStyle(EditorPalette.tertiaryText)
+                Text(hint)
                     .foregroundStyle(EditorPalette.secondaryText)
                     .lineLimit(1)
                 Spacer()
+                Menu(model.operation.title) {
+                    ForEach(TimelineDemoModel.Operation.allCases) { operation in
+                        Button(operation.title) {
+                            model.operation = operation
+                        }
+                    }
+                }
+                .controlSize(.small)
+                .frame(width: 92)
+                EditorIconButton(icon: "play.rectangle", title: "执行剪辑") {
+                    model.apply()
+                }
                 Toggle("吸附", isOn: $model.snappingEnabled)
                     .toggleStyle(.checkbox)
                 Image(systemName: "minus.magnifyingglass")
                     .foregroundStyle(EditorPalette.tertiaryText)
                 Slider(value: $model.timelineZoom, in: 4...120)
-                    .frame(width: 84)
+                    .frame(width: 80)
                     .controlSize(.mini)
                     .tint(EditorPalette.accent)
                 Image(systemName: "plus.magnifyingglass")
                     .foregroundStyle(EditorPalette.tertiaryText)
-                Button("标记") { model.addMarker(at: model.editTime) }
-                    .keyboardShortcut("m", modifiers: [])
-                trackMenu
+                Menu("轨道") {
+                    Button("添加视频轨") { model.addTrack(.video) }
+                    Button("添加音频轨") { model.addTrack(.audio) }
+                    Divider()
+                    Button(model.selectedTrack?.isMuted == true ? "取消静音" : "静音") {
+                        model.toggleTrackMuted()
+                    }
+                    Button(model.selectedTrack?.isHidden == true ? "显示轨道" : "隐藏轨道") {
+                        model.toggleTrackHidden()
+                    }
+                    Button(model.selectedTrack?.isLocked == true ? "解锁轨道" : "锁定轨道") {
+                        model.toggleTrackLocked()
+                    }
+                    Divider()
+                    Button("删除当前轨道", role: .destructive) {
+                        model.removeSelectedTrack()
+                    }
+                }
+                .controlSize(.small)
             }
             .font(.system(size: 10))
             .controlSize(.small)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
     }
 
-    private var trackMenu: some View {
-        Menu("轨道") {
-            Button("添加视频轨") { model.addTrack(.video) }
-            Button("添加音频轨") { model.addTrack(.audio) }
-            Divider()
-            Button(model.selectedTrack?.isMuted == true ? "取消静音" : "静音") {
-                model.toggleTrackMuted()
-            }
-            Button(model.selectedTrack?.isHidden == true ? "显示轨道" : "隐藏轨道") {
-                model.toggleTrackHidden()
-            }
-            Button(model.selectedTrack?.isLocked == true ? "解锁轨道" : "锁定轨道") {
-                model.toggleTrackLocked()
-            }
-            Divider()
-            Button("删除当前轨道", role: .destructive) {
-                model.removeSelectedTrack()
-            }
+    private var hint: String {
+        switch model.tool {
+        case .razor:
+            return "剃刀：点击片段内部切开"
+        case .select:
+            return "拖动片段移动，拖左右边缘修剪；右键更多操作"
         }
     }
-
 }

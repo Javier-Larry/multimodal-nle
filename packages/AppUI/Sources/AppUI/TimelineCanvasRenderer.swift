@@ -21,6 +21,8 @@ struct TimelineCanvasRenderer {
     var markers: [Marker] = []
     var tool: TimelineDemoModel.CanvasTool = .select
     var dragPreview: CanvasDragPreview?
+    var trimPreview: TimelineCanvasNSView.TrimPreview?
+    var dropTarget: TimelineCanvasNSView.DropTarget?
     var pixelsPerSecond: Double = 18
     var scrollSeconds: Double = 0
     var frameRate: Double = 30
@@ -39,6 +41,9 @@ struct TimelineCanvasRenderer {
         drawRows(layout)
         drawMarkers(layout)
         drawDragPreview(layout)
+        drawTrimPreview(layout)
+        drawDropTarget(layout)
+        drawEmptyHint(layout)
         drawEditLine(layout)
     }
 
@@ -170,6 +175,8 @@ struct TimelineCanvasRenderer {
         }
         NSGraphicsContext.restoreGraphicsState()
     }
+
+    // MARK: - Direct manipulation
 
     // MARK: - Overlays
 

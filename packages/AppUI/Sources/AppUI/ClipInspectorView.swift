@@ -1,16 +1,17 @@
 import SwiftUI
 import TimelineCore
 
-enum InspectorTab: String, CaseIterable, Identifiable {
+public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
     case basic
     case color
     case key
+    case mask
     case motion
     case audio
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .basic:
             "基本"
@@ -18,10 +19,29 @@ enum InspectorTab: String, CaseIterable, Identifiable {
             "调色"
         case .key:
             "抠像"
+        case .mask:
+            "遮罩"
         case .motion:
             "动画"
         case .audio:
             "音频"
+        }
+    }
+
+    public var icon: String {
+        switch self {
+        case .basic:
+            "slider.horizontal.3"
+        case .color:
+            "circle.grid.cross"
+        case .key:
+            "person.crop.rectangle"
+        case .mask:
+            "hexagon"
+        case .motion:
+            "point.3.connected.trianglepath.dotted"
+        case .audio:
+            "waveform"
         }
     }
 }
@@ -30,7 +50,6 @@ enum InspectorTab: String, CaseIterable, Identifiable {
 /// `set_clip_*` agent tools mutate; both go through L1 setters and undo.
 struct ClipInspectorView: View {
     @ObservedObject var model: TimelineDemoModel
-    @State private var tab: InspectorTab = .basic
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,26 +90,32 @@ struct ClipInspectorView: View {
     }
 
     private var picker: some View {
-        Picker("检查器分区", selection: $tab) {
+        HStack(spacing: 5) {
             ForEach(InspectorTab.allCases) { tab in
-                Text(tab.title).tag(tab)
+                EditorToolTile(
+                    icon: tab.icon,
+                    title: tab.title,
+                    isActive: model.inspectorTab == tab
+                ) {
+                    model.inspectorTab = tab
+                }
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder
     private func tabContent(_ clip: Clip) -> some View {
-        switch tab {
+        switch model.inspectorTab {
         case .basic:
             BasicClipTab(model: model, clip: clip)
         case .color:
             ColorClipTab(model: model, clip: clip)
         case .key:
             KeyClipTab(model: model, clip: clip)
+        case .mask:
+            MaskClipTab(model: model, clip: clip)
         case .motion:
             MotionClipTab(model: model, clip: clip)
         case .audio:

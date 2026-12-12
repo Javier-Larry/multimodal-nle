@@ -157,13 +157,14 @@ enum Palette {
     static let dimText = NSColor.white.withAlphaComponent(0.45)
     static let clipText = NSColor.white.withAlphaComponent(0.9)
     static let clipBorder = NSColor.black.withAlphaComponent(0.4)
-    static let selection = NSColor(srgbRed: 1.0, green: 0.62, blue: 0.18, alpha: 1)
+    static let selection = NSColor(srgbRed: 0.32, green: 0.62, blue: 1.0, alpha: 1)
     static let editLine = NSColor(srgbRed: 1.0, green: 0.36, blue: 0.2, alpha: 1)
     static let bubbleFill = NSColor(srgbRed: 0.157, green: 0.11, blue: 0.055, alpha: 0.96)
     static let waveform = NSColor(srgbRed: 0.72, green: 1.0, blue: 0.86, alpha: 0.75)
     static let ghostFill = NSColor.white.withAlphaComponent(0.12)
     static let ghostStroke = NSColor.white.withAlphaComponent(0.55)
     static let headerBackground = NSColor(srgbRed: 0.11, green: 0.118, blue: 0.141, alpha: 1)
+    static let sharedDrop = NSColor(srgbRed: 0.32, green: 0.62, blue: 1.0, alpha: 1)
 
     static func marker(_ color: MarkerColor) -> NSColor {
         switch color {

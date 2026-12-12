@@ -35,6 +35,19 @@ final class TimelineCanvasNSView: NSView {
         case trackResize(trackID: TrackID, startY: CGFloat, startHeight: CGFloat)
         case slide(clipID: ClipID, startX: CGFloat)
         case slip(clipID: ClipID, startX: CGFloat)
+        case trim(clipID: ClipID, edge: TimelineDemoModel.TrimEdge)
+    }
+
+    struct TrimPreview: Equatable {
+        let clipID: ClipID
+        let edge: TimelineDemoModel.TrimEdge
+        let seconds: Double
+    }
+
+    struct DropTarget: Equatable {
+        let trackID: TrackID
+        let rowIndex: Int
+        let seconds: Double
     }
 
     struct ClipHit {
@@ -68,54 +81,21 @@ final class TimelineCanvasNSView: NSView {
     var onToggleHidden: ((TrackID) -> Void)?
     var onZoomChange: ((Double) -> Void)?
     var onScrollChange: ((Double) -> Void)?
+    var onTrim: ((ClipID, TimelineDemoModel.TrimEdge, Double) -> Void)?
+    var onDropAsset: ((AssetID, Double, TrackID) -> Void)?
 
     var dragSession: DragSession = .none
     var dragPreview: CanvasDragPreview?
+    var trimPreview: TrimPreview?
+    var dropTarget: DropTarget?
+    weak var model: TimelineDemoModel?
+    var contextClipID: ClipID?
+    var contextSeconds: Double = 0
 
     override var isFlipped: Bool { true }
     /// The canvas must stay non-opaque. As an opaque platform view its backing
     /// store painted over SwiftUI content above the canvas.
     override var isOpaque: Bool { false }
-
-    func sync(with model: TimelineDemoModel) {
-        tracks = model.tracks
-        selectedTrackID = model.selectedTrackID
-        selectedClipID = model.selectedClipID
-        editTime = model.editTime
-        duration = model.timelineDuration
-        trackHeightsByID = model.trackHeights
-        markers = model.markers
-        pixelsPerSecond = model.timelineZoom
-        scrollSeconds = model.timelineScroll
-        frameRate = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
-        assetURLs = model.assetURLs
-        snappingEnabled = model.snappingEnabled
-        MediaPreviewCache.shared.onChange = { [weak self] in
-            self?.needsDisplay = true
-        }
-
-        let toolChanged = tool != model.tool
-        tool = model.tool
-        if toolChanged {
-            window?.invalidateCursorRects(for: self)
-        }
-
-        onSelect = { [weak model] id in model?.selectClip(id) }
-        onSelectTrack = { [weak model] id in model?.selectTrack(id) }
-        onEditTimeChange = { [weak model] time in model?.setEditTime(time) }
-        onSplit = { [weak model] id, seconds in model?.splitClip(id, at: seconds) }
-        onSlide = { [weak model] seconds in model?.slideSelectedClip(by: seconds) }
-        onSlip = { [weak model] seconds in model?.slipSelectedClip(by: seconds) }
-        onTrackHeightChange = { [weak model] id, height in
-            model?.setTrackHeight(height, for: id)
-        }
-        onAddMarker = { [weak model] seconds in model?.addMarker(at: seconds) }
-        onToggleMute = { [weak model] id in model?.toggleTrackMuted(id) }
-        onToggleLock = { [weak model] id in model?.toggleTrackLocked(id) }
-        onToggleHidden = { [weak model] id in model?.toggleTrackHidden(id) }
-        onZoomChange = { [weak model] value in model?.timelineZoom = value }
-        onScrollChange = { [weak model] value in model?.timelineScroll = value }
-    }
 
     override func draw(_ dirtyRect: NSRect) {
         NSGraphicsContext.saveGraphicsState()
@@ -134,6 +114,8 @@ final class TimelineCanvasNSView: NSView {
             markers: markers,
             tool: tool,
             dragPreview: dragPreview,
+            trimPreview: trimPreview,
+            dropTarget: dropTarget,
             pixelsPerSecond: pixelsPerSecond,
             scrollSeconds: scrollSeconds,
             frameRate: frameRate,
@@ -148,6 +130,7 @@ final class TimelineCanvasNSView: NSView {
 
         if handleTrackResize(at: point, layout: layout) { return }
         if handleHeaderButtons(at: point, layout: layout) { return }
+        if handleTrimStart(at: point, layout: layout) { return }
         if handleRulerClick(event: event, at: point, layout: layout) { return }
         if handleTrackHeader(at: point, layout: layout) { return }
         if handleEditLine(at: point, layout: layout) { return }
@@ -180,16 +163,34 @@ final class TimelineCanvasNSView: NSView {
                 layout: layout
             )
             needsDisplay = true
+        case let .trim(clipID, edge):
+            let seconds = layout.snappedSeconds(
+                atX: point.x,
+                edges: snapEdges,
+                snap: snappingEnabled
+            )
+            trimPreview = TrimPreview(
+                clipID: clipID,
+                edge: edge,
+                seconds: seconds
+            )
+            needsDisplay = true
         }
     }
 
     override func mouseUp(with event: NSEvent) {
         let delta = dragPreview?.deltaSeconds ?? 0
         let isSlip = dragPreview?.isSlip ?? false
+        let trim = trimPreview
         dragPreview = nil
+        trimPreview = nil
         dragSession = .none
         needsDisplay = true
 
+        if let trim {
+            onTrim?(trim.clipID, trim.edge, trim.seconds)
+            return
+        }
         guard delta != 0 else { return }
         if isSlip {
             onSlip?(delta)
@@ -231,6 +232,57 @@ final class TimelineCanvasNSView: NSView {
         needsDisplay = true
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        registerForDraggedTypes([.string])
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        updateDropTarget(sender)
+        return dropTarget == nil ? [] : .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        updateDropTarget(sender)
+        return dropTarget == nil ? [] : .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropTarget = nil
+        needsDisplay = true
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dropTarget != nil
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard
+            let target = dropTarget,
+            let raw = sender.draggingPasteboard.string(forType: .string),
+            let uuid = UUID(uuidString: raw)
+        else {
+            dropTarget = nil
+            return false
+        }
+        dropTarget = nil
+        needsDisplay = true
+        onDropAsset?(AssetID(rawValue: uuid), target.seconds, target.trackID)
+        return true
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let point = convert(event.locationInWindow, from: nil)
+        let layout = makeLayout()
+        guard let hit = clipHit(at: point, layout: layout) else {
+            return nil
+        }
+        model?.selectClip(hit.clip.id)
+        contextClipID = hit.clip.id
+        contextSeconds = layout.seconds(atX: point.x)
+        return contextMenu()
+    }
+
     override func resetCursorRects() {
         addCursorRect(
             CGRect(x: 0, y: 0, width: bounds.width, height: CanvasLayout.rulerHeight),
@@ -254,18 +306,4 @@ final class TimelineCanvasNSView: NSView {
         }
     }
 
-    var trackHeights: [CGFloat] {
-        tracks.map { trackHeightsByID[$0.id] ?? 76 }
-    }
-
-    func makeLayout() -> CanvasLayout {
-        CanvasLayout(
-            bounds: bounds,
-            duration: duration,
-            trackHeights: trackHeights,
-            pixelsPerSecond: pixelsPerSecond,
-            scrollSeconds: scrollSeconds,
-            frameDuration: 1 / max(frameRate, 1)
-        )
-    }
 }

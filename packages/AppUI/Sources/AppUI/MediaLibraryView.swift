@@ -98,7 +98,15 @@ struct MediaLibraryView: View {
         .onTapGesture(count: 2) {
             model.appendAssetToTimeline(asset.id)
         }
-        .help("双击加到时间轴")
+        .onDrag {
+            NSItemProvider(object: asset.id.description as NSString)
+        }
+        .contextMenu {
+            Button("加到时间轴末尾") {
+                model.appendAssetToTimeline(asset.id)
+            }
+        }
+        .help("拖到时间轴，或双击追加到末尾")
     }
 
     private var projectInfo: some View {

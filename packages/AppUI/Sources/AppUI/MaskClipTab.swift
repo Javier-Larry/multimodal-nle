@@ -1,0 +1,126 @@
+import SwiftUI
+import TimelineCore
+
+struct MaskClipTab: View {
+    @ObservedObject var model: TimelineDemoModel
+    let clip: Clip
+
+    var body: some View {
+        VStack(spacing: 10) {
+            InspectorSection("遮罩") {
+                ForEach(Array(clip.masks.enumerated()), id: \.element.id) { index, mask in
+                    maskCard(mask, index: index)
+                }
+                if clip.masks.isEmpty {
+                    InspectorHint("多个遮罩相乘（交集）。羽化按归一化宽度计算。")
+                }
+                HStack(spacing: 6) {
+                    ForEach(MaskPreset.all, id: \.title) { preset in
+                        Button(preset.title) {
+                            addMask(preset)
+                        }
+                        .controlSize(.small)
+                        .disabled(clip.masks.count >= 16)
+                    }
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    private func maskCard(_ mask: ClipMask, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("\(mask.editorTitle) \(index + 1)")
+                    .font(.system(size: 11, weight: .medium))
+                Spacer()
+                Button(role: .destructive) {
+                    removeMask(mask)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+            }
+            InspectorSlider("羽化", range: 0...0.5, value: mask.feather) { value in
+                replaceMask(mask, feather: value, inverted: mask.isInverted)
+            }
+            Toggle(
+                "反转",
+                isOn: Binding(
+                    get: { mask.isInverted },
+                    set: { replaceMask(mask, feather: mask.feather, inverted: $0) }
+                )
+            )
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.black.opacity(0.18))
+        )
+    }
+
+    private func addMask(_ preset: MaskPreset) {
+        guard
+            clip.masks.count < 16,
+            let mask = try? ClipMask(
+                points: preset.points.map { try MaskPoint(x: $0.0, y: $0.1) }
+            )
+        else {
+            return
+        }
+        model.setSelectedClipMasks(clip.masks + [mask])
+    }
+
+    private func removeMask(_ mask: ClipMask) {
+        model.setSelectedClipMasks(clip.masks.filter { $0.id != mask.id })
+    }
+
+    private func replaceMask(
+        _ mask: ClipMask,
+        feather: Double,
+        inverted: Bool
+    ) {
+        guard let index = clip.masks.firstIndex(where: { $0.id == mask.id }) else {
+            return
+        }
+        guard
+            let updated = try? ClipMask(
+                id: mask.id,
+                points: mask.points,
+                feather: feather,
+                isInverted: inverted
+            )
+        else {
+            return
+        }
+        var masks = clip.masks
+        masks[index] = updated
+        model.setSelectedClipMasks(masks)
+    }
+}
+
+struct MaskPreset {
+    let title: String
+    let points: [(Double, Double)]
+
+    static let all: [MaskPreset] = [
+        MaskPreset(
+            title: "矩形",
+            points: [(0.12, 0.14), (0.88, 0.14), (0.88, 0.86), (0.12, 0.86)]
+        ),
+        MaskPreset(
+            title: "三角形",
+            points: [(0.5, 0.12), (0.88, 0.84), (0.12, 0.84)]
+        ),
+        MaskPreset(title: "椭圆", points: ellipsePoints())
+    ]
+
+    private static func ellipsePoints() -> [(Double, Double)] {
+        (0..<12).map { index in
+            let angle = Double(index) / 12 * 2 * Double.pi
+            return (0.5 + cos(angle) * 0.34, 0.5 + sin(angle) * 0.26)
+        }
+    }
+}

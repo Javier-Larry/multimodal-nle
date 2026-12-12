@@ -14,6 +14,8 @@ struct ColorPage: View {
                 .frame(minWidth: 150, idealWidth: 168, maxWidth: 190)
             VStack(spacing: 0) {
                 viewer
+                TransportBar(model: model)
+                    .padding(.horizontal, 12)
                 Divider().overlay(EditorPalette.stroke)
                 primaries
             }

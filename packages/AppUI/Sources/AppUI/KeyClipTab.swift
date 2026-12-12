@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TimelineCore
 
@@ -9,11 +10,11 @@ struct KeyClipTab: View {
     @State private var softness = 0.1
     @State private var spill = 0.5
     @State private var useBlue = false
+    @State private var sampler = NSColorSampler()
 
     var body: some View {
         VStack(spacing: 10) {
             chromaSection
-            masksSection
         }
         .onAppear(perform: syncKey)
         .onChange(of: clip.id) { _, _ in syncKey() }
@@ -57,6 +58,13 @@ struct KeyClipTab: View {
                     spill = value
                     applyKey()
                 }
+                Button {
+                    pickScreenColor()
+                } label: {
+                    Label("屏幕取色", systemImage: "eyedropper")
+                        .font(.system(size: 10))
+                }
+                .controlSize(.small)
                 InspectorHint("在 Cb/Cr 平面计算色度距离，亮度变化不影响键控。")
             } else {
                 InspectorHint("打开后对整段画面做色度键；复杂背景请配合遮罩收边。")
@@ -64,62 +72,8 @@ struct KeyClipTab: View {
         }
     }
 
-    private var masksSection: some View {
-        InspectorSection("遮罩") {
-            ForEach(Array(clip.masks.enumerated()), id: \.element.id) { index, mask in
-                maskCard(mask, index: index)
-            }
-            if clip.masks.isEmpty {
-                InspectorHint("多个遮罩相乘（交集）。羽化按归一化宽度计算。")
-            }
-            HStack(spacing: 6) {
-                ForEach(MaskPreset.all, id: \.title) { preset in
-                    Button(preset.title) {
-                        addMask(preset)
-                    }
-                    .controlSize(.small)
-                    .disabled(clip.masks.count >= 16)
-                }
-                Spacer()
-            }
-        }
-    }
-
-    private func maskCard(_ mask: ClipMask, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("\(mask.editorTitle) \(index + 1)")
-                    .font(.system(size: 11, weight: .medium))
-                Spacer()
-                Button(role: .destructive) {
-                    removeMask(mask)
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-            }
-            InspectorSlider("羽化", range: 0...0.5, value: mask.feather) { value in
-                replaceMask(mask, feather: value, inverted: mask.isInverted)
-            }
-            Toggle(
-                "反转",
-                isOn: Binding(
-                    get: { mask.isInverted },
-                    set: { replaceMask(mask, feather: mask.feather, inverted: $0) }
-                )
-            )
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-        }
-        .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.black.opacity(0.18))
-        )
-    }
-
-    private func applyKey() {
-        let color = useBlue ? ClipColorRGB.blue : ClipColorRGB.green
+    private func applyKey(color override: ClipColorRGB? = nil) {
+        let color = override ?? (useBlue ? ClipColorRGB.blue : ClipColorRGB.green)
         guard
             let key = try? ClipChromaKey(
                 keyColor: color,
@@ -134,43 +88,23 @@ struct KeyClipTab: View {
         model.setSelectedClipChromaKey(key)
     }
 
-    private func addMask(_ preset: MaskPreset) {
-        guard
-            clip.masks.count < 16,
-            let mask = try? ClipMask(
-                points: preset.points.map { try MaskPoint(x: $0.0, y: $0.1) }
-            )
-        else {
-            return
+    private func pickScreenColor() {
+        sampler.show { picked in
+            Task { @MainActor in
+                guard
+                    let color = picked?.usingColorSpace(.sRGB),
+                    let rgb = try? ClipColorRGB(
+                        red: color.redComponent,
+                        green: color.greenComponent,
+                        blue: color.blueComponent
+                    )
+                else {
+                    return
+                }
+                useBlue = rgb.blue > rgb.green
+                applyKey(color: rgb)
+            }
         }
-        model.setSelectedClipMasks(clip.masks + [mask])
-    }
-
-    private func removeMask(_ mask: ClipMask) {
-        model.setSelectedClipMasks(clip.masks.filter { $0.id != mask.id })
-    }
-
-    private func replaceMask(
-        _ mask: ClipMask,
-        feather: Double,
-        inverted: Bool
-    ) {
-        guard let index = clip.masks.firstIndex(where: { $0.id == mask.id }) else {
-            return
-        }
-        guard
-            let updated = try? ClipMask(
-                id: mask.id,
-                points: mask.points,
-                feather: feather,
-                isInverted: inverted
-            )
-        else {
-            return
-        }
-        var masks = clip.masks
-        masks[index] = updated
-        model.setSelectedClipMasks(masks)
     }
 
     private func syncKey() {
@@ -182,29 +116,5 @@ struct KeyClipTab: View {
         softness = key.softness
         spill = key.spill
         useBlue = key.keyColor.blue > key.keyColor.green
-    }
-}
-
-private struct MaskPreset {
-    let title: String
-    let points: [(Double, Double)]
-
-    static let all: [MaskPreset] = [
-        MaskPreset(
-            title: "矩形",
-            points: [(0.12, 0.14), (0.88, 0.14), (0.88, 0.86), (0.12, 0.86)]
-        ),
-        MaskPreset(
-            title: "三角形",
-            points: [(0.5, 0.12), (0.88, 0.84), (0.12, 0.84)]
-        ),
-        MaskPreset(title: "椭圆", points: ellipsePoints())
-    ]
-
-    private static func ellipsePoints() -> [(Double, Double)] {
-        (0..<12).map { index in
-            let angle = Double(index) / 12 * 2 * Double.pi
-            return (0.5 + cos(angle) * 0.34, 0.5 + sin(angle) * 0.26)
-        }
     }
 }

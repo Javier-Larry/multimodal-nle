@@ -36,6 +36,14 @@ public struct TimelineDemoView: View {
             EditorStatusBar(model: model)
             EditorPageSwitcher(model: model)
         }
+        .sheet(isPresented: $model.showsHelp) {
+            HelpPanelView { model.showsHelp = false }
+        }
+        .overlay {
+            if model.page == .edit, !model.hasSeenOnboarding {
+                OnboardingOverlay(model: model)
+            }
+        }
     }
 
     @ViewBuilder

@@ -84,6 +84,8 @@ struct DeliverPage: View {
                 .frame(height: 300)
                 .background(Color.black)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+            TransportBar(model: model)
+                .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.currentSequence?.name ?? "未命名序列")
                     .font(.system(size: 13, weight: .semibold))

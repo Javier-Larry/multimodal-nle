@@ -31,9 +31,24 @@ struct TimelineTrackHeaderRenderer {
         drawName(track, rowRect: rowRect)
 
         let buttons = layout.headerButtons(index: index)
-        drawButton("M", rect: buttons.mute, active: track.isMuted, tint: .systemRed)
-        drawButton("L", rect: buttons.lock, active: track.isLocked, tint: .systemOrange)
-        drawButton("H", rect: buttons.hide, active: track.isHidden, tint: .systemGray)
+        drawButton(
+            track.isMuted ? "speaker.slash.fill" : "speaker.wave.1",
+            rect: buttons.mute,
+            active: track.isMuted,
+            tint: .systemRed
+        )
+        drawButton(
+            track.isLocked ? "lock.fill" : "lock.open",
+            rect: buttons.lock,
+            active: track.isLocked,
+            tint: .systemOrange
+        )
+        drawButton(
+            track.isHidden ? "eye.slash.fill" : "eye",
+            rect: buttons.hide,
+            active: track.isHidden,
+            tint: .systemGray
+        )
     }
 
     private func drawBadge(_ track: Track, rowRect: CGRect) {
@@ -85,7 +100,7 @@ struct TimelineTrackHeaderRenderer {
     }
 
     private func drawButton(
-        _ title: String,
+        _ symbol: String,
         rect: CGRect,
         active: Bool,
         tint: NSColor
@@ -93,12 +108,27 @@ struct TimelineTrackHeaderRenderer {
         (active ? tint.withAlphaComponent(0.85) : NSColor.white.withAlphaComponent(0.08))
             .setFill()
         NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-        (title as NSString).draw(
-            at: CGPoint(x: rect.midX - 3, y: rect.midY - 5),
-            withAttributes: CanvasText.attributes(
-                size: 8,
-                weight: .bold,
-                color: active ? .white : Palette.dimText
+        let configuration = NSImage.SymbolConfiguration(
+            pointSize: 9,
+            weight: .semibold
+        )
+        guard
+            let image = NSImage(
+                systemSymbolName: symbol,
+                accessibilityDescription: nil
+            )?.withSymbolConfiguration(configuration)
+        else {
+            return
+        }
+        image.isTemplate = true
+        (active ? NSColor.white : Palette.dimText).set()
+        let side = min(rect.width, rect.height) - 4
+        image.draw(
+            in: CGRect(
+                x: rect.midX - side / 2,
+                y: rect.midY - side / 2,
+                width: side,
+                height: side
             )
         )
     }

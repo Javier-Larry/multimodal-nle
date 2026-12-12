@@ -52,10 +52,24 @@ struct TimelineClipRenderer {
             Palette.selection.setStroke()
             selection.lineWidth = 2
             selection.stroke()
+            drawTrimHandles(rect)
         }
 
         drawLabel(clip, rect: rect, layout: layout, isAudio: isAudio)
         TimelineClipBadgeRenderer().draw(clip: clip, rect: rect)
+    }
+
+    private func drawTrimHandles(_ rect: CGRect) {
+        let height = min(rect.height * 0.45, 26)
+        let originY = rect.midY - height / 2
+        NSColor.white.setFill()
+        for originX in [rect.minX + 2, rect.maxX - 5] {
+            NSBezierPath(
+                roundedRect: CGRect(x: originX, y: originY, width: 3, height: height),
+                xRadius: 1.5,
+                yRadius: 1.5
+            ).fill()
+        }
     }
 
     private func drawFill(

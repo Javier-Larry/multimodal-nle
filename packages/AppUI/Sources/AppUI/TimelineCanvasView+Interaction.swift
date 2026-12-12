@@ -199,4 +199,43 @@ extension TimelineCanvasNSView {
         }
         return nil
     }
+
+    /// Selected clip edges act as trim handles. Hovering is not tracked by
+    /// NSView, so the handle is always available on the selected clip.
+    func handleTrimStart(at point: CGPoint, layout: CanvasLayout) -> Bool {
+        guard
+            let selectedClipID,
+            let index = tracks.firstIndex(where: {
+                $0.clips.contains { $0.id == selectedClipID }
+            }),
+            let clip = tracks[index].clips.first(where: { $0.id == selectedClipID })
+        else {
+            return false
+        }
+        let row = layout.rowRect(index)
+        guard row.contains(point) else { return false }
+        let startX = layout.x(for: clip.destRange.start)
+        let endX = layout.x(for: clip.destRange.end)
+        if abs(point.x - startX) <= 7 {
+            dragSession = .trim(clipID: selectedClipID, edge: .leading)
+            trimPreview = TrimPreview(
+                clipID: selectedClipID,
+                edge: .leading,
+                seconds: layout.seconds(of: clip.destRange.start)
+            )
+            needsDisplay = true
+            return true
+        }
+        if abs(point.x - endX) <= 7 {
+            dragSession = .trim(clipID: selectedClipID, edge: .trailing)
+            trimPreview = TrimPreview(
+                clipID: selectedClipID,
+                edge: .trailing,
+                seconds: layout.seconds(of: clip.destRange.end)
+            )
+            needsDisplay = true
+            return true
+        }
+        return false
+    }
 }

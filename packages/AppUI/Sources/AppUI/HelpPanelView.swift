@@ -1,0 +1,101 @@
+import SwiftUI
+
+/// Feature map and shortcuts. Only lists things that actually work.
+struct HelpPanelView: View {
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider().overlay(EditorPalette.stroke)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    shortcuts
+                    featureMap
+                    limits
+                }
+                .padding(18)
+            }
+        }
+        .frame(width: 560, height: 560)
+        .background(EditorPalette.background)
+    }
+
+    private var header: some View {
+        HStack {
+            Image(systemName: "questionmark.circle")
+                .foregroundStyle(EditorPalette.accent)
+            Text("怎么用")
+                .font(.system(size: 14, weight: .semibold))
+            Spacer()
+            Button("关闭", action: onClose)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var shortcuts: some View {
+        section("快捷键") {
+            row("空格", "播放 / 暂停")
+            row("⌘Z / ⇧⌘Z", "撤销 / 重做")
+            row("⌘B", "在播放头分割")
+            row("⌫", "删除选中片段并收起间隙")
+            row("M", "在播放头添加标记")
+            row("鼠标滚轮 / 双指", "平移时间轴；捏合缩放")
+        }
+    }
+
+    private var featureMap: some View {
+        section("功能地图") {
+            row("变速", "选中片段 → 工具条「变速」或属性「基本」")
+            row("动画", "选中片段 → 工具条「动画」→ 淡入/淡出")
+            row("调色 / LUT", "顶部「调色」页，或属性「调色」")
+            row("抠像", "属性「抠像」→ 开启 → 绿幕/蓝幕或屏幕取色")
+            row("遮罩", "属性「遮罩」→ 矩形/三角形/椭圆")
+            row("转场", "两段相邻 → 属性「基本」→ 出点转场")
+            row("音量 / 淡化", "属性「音频」")
+            row("导出", "右上角橙色「导出」→ 交付页")
+            row("工程", "右上角「⋯」或启动页最近工程")
+        }
+    }
+
+    private var limits: some View {
+        section("还没做的功能") {
+            Text("文字/标题、贴纸、特效库、滤镜预设、多机位、嵌套序列、Fusion/Fairlight、节点图。\n这些没有放按钮，避免点了没反应。")
+                .font(.system(size: 10))
+                .foregroundStyle(EditorPalette.tertiaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func section<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(EditorPalette.secondaryText)
+                .textCase(.uppercase)
+            content()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 9).fill(EditorPalette.panel)
+        )
+    }
+
+    private func row(_ left: String, _ right: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(left)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(EditorPalette.accent)
+                .frame(width: 110, alignment: .leading)
+            Text(right)
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
