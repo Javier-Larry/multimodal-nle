@@ -71,17 +71,19 @@ public struct TimelineDemoView: View {
     }
 
     private var editPage: some View {
-        HSplitView {
-            MediaLibraryView(model: model, onImport: chooseVideo)
-                .frame(minWidth: 180, idealWidth: 230, maxWidth: 320)
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            HSplitView {
+                MediaLibraryView(model: model, onImport: chooseVideo)
+                    .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
                 PreviewPane(model: model)
-                divider
-                TimelinePane(model: model)
+                    .frame(minWidth: 520)
+                rightPanel
+                    .frame(minWidth: 300, idealWidth: 340, maxWidth: 460)
             }
-            .frame(minWidth: 620)
-            rightPanel
-                .frame(minWidth: 300, idealWidth: 340, maxWidth: 460)
+            .frame(minHeight: 290, idealHeight: 360)
+            divider
+            TimelinePane(model: model)
+                .frame(minHeight: 300)
         }
     }
 

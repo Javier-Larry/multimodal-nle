@@ -118,6 +118,14 @@ struct TimelinePane: View {
                     .tint(EditorPalette.accent)
                 Image(systemName: "plus.magnifyingglass")
                     .foregroundStyle(EditorPalette.tertiaryText)
+                Button {
+                    model.extendTimeline()
+                } label: {
+                    Label("延长", systemImage: "arrow.right.to.line")
+                        .font(.system(size: 10))
+                }
+                .controlSize(.small)
+                .help("时间轴右侧增加 60 秒")
                 Menu("轨道") {
                     Button("添加视频轨") { model.addTrack(.video) }
                     Button("添加音频轨") { model.addTrack(.audio) }

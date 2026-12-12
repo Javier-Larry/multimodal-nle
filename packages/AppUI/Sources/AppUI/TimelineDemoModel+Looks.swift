@@ -64,10 +64,7 @@ extension TimelineDemoModel {
     }
 
     public var canApplyTransition: Bool {
-        guard let clip = selectedClip, let next = nextClipAfterSelected else {
-            return false
-        }
-        return clip.sourceKind == .video && next.sourceKind == .video
+        nextClipAfterSelected != nil
     }
 
     public struct MediaAssetInfo: Identifiable, Sendable {

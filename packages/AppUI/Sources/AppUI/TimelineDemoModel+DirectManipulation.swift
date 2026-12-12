@@ -307,4 +307,10 @@ extension TimelineDemoModel {
             fail("插入素材失败：\(error)")
         }
     }
+
+    /// Adds working space to the right of the timeline so long stills/text and
+    /// repeated trims have room without guessing a fixed cap.
+    public func extendTimeline(by seconds: Double = 60) {
+        timelineDuration = max(timelineDuration, 0) + max(seconds, 1)
+    }
 }
