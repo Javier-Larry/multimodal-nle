@@ -10,6 +10,9 @@ public enum RenderPipelineError: Error, Equatable, Sendable {
     case invalidRenderSettings
     case lutInvalid(path: String, reason: String)
     case imageInvalid(AssetID)
+    case missingNestedSequence(SequenceID)
+    case nestedSequenceCycle(SequenceID)
+    case nestedSequenceTooDeep
 }
 
 /// One clip placed into composition time.
@@ -127,49 +130,49 @@ public struct CompositionPlan: Hashable, Sendable {
         )
     }
 
-    /// Builds a multi-track plan from a sequence.
+    /// Builds a plan for a sequence that contains no nested clips.
     ///
-    /// Video uses topmost-wins semantics: the first visible video track that
-    /// covers an interval contributes it. Hidden tracks are skipped. Muted
-    /// audio tracks are skipped; every other audio track becomes its own
-    /// segment list so AVFoundation can mix them.
+    /// Projects with nested clips must go through `make(sequence:in:)`, which
+    /// can resolve each reference to the sequence it points at.
     public static func make(sequence: Sequence) throws -> CompositionPlan {
-        let visibleVideoTracks = sequence.tracks
-            .filter { $0.kind == .video && !$0.isHidden }
-        let videoLayers = visibleVideoTracks.map(\.clips)
-        let videoTracks = videoLayers.map { $0.map(segment) }
-        let videoSegments = try flattenVideo(layers: videoLayers)
-        let audioTracks = sequence.tracks
-            .filter { $0.kind == .audio && !$0.isMuted }
-            .map { $0.clips.map(segment) }
-
-        // Video clips keep the sound they were shot with. Hiding a video track
-        // only hides the picture; muting it is the explicit way to drop its
-        // embedded audio. This mirrors how editors separate "hide" and "mute".
-        let embeddedAudioTracks = sequence.tracks
-            .filter { $0.kind == .video && !$0.isMuted }
-            .map { track in
-                track.clips
-                    .filter { $0.sourceKind == .video && $0.audioMode == .embedded }
-                    .map(segment)
-            }
-            .filter { !$0.isEmpty }
-
-        let duration = sequence.tracks
+        if let nested = sequence.tracks
             .flatMap(\.clips)
-            .map(\.destRange.end)
-            .max() ?? .zero
-
-        return CompositionPlan(
-            videoSegments: videoSegments,
-            videoTracks: videoTracks,
-            audioTracks: audioTracks,
-            embeddedAudioTracks: embeddedAudioTracks,
-            duration: duration
-        )
+            .first(where: { $0.sourceKind == .sequence }) {
+            throw RenderPipelineError.missingNestedSequence(
+                nested.nestedSequenceID ?? SequenceID()
+            )
+        }
+        return try NestedPlanBuilder(sequences: [sequence.id: sequence])
+            .make(sequence: sequence)
     }
 
-    private static func flattenVideo(layers: [[Clip]]) throws -> [CompositionSegment] {
+    /// Builds a project-aware plan. Nested clips are expanded recursively so
+    /// the exporter, preview, and scopes all see one flat layer list.
+    public static func make(
+        sequence: Sequence,
+        in project: Project
+    ) throws -> CompositionPlan {
+        try make(sequence: sequence, sequences: project.sequences)
+    }
+
+    public static func make(
+        sequence: Sequence,
+        sequences: [Sequence]
+    ) throws -> CompositionPlan {
+        var byID: [SequenceID: Sequence] = [:]
+        for entry in sequences {
+            byID[entry.id] = entry
+        }
+        return try NestedPlanBuilder(sequences: byID)
+            .make(sequence: sequence)
+    }
+
+    /// Backwards-compatible topmost-wins view of the expanded layers. The
+    /// Metal compositor uses `videoTracks`; this list keeps older callers and
+    /// tests working with a single flattened track.
+    static func flattenVideo(
+        layers: [[CompositionSegment]]
+    ) throws -> [CompositionSegment] {
         let boundaries = layers
             .flatMap { $0 }
             .flatMap { [$0.destRange.start, $0.destRange.end] }
@@ -187,46 +190,59 @@ public struct CompositionPlan: Hashable, Sendable {
             let end = uniqueBoundaries[index + 1]
             guard start < end else { continue }
 
-            for clips in layers {
+            for layer in layers {
                 guard
-                    let clip = clips.first(where: {
-                        $0.destRange.start <= start && end <= $0.destRange.end
-                    })
+                    let segment = try flattened(
+                        layer,
+                        start: start,
+                        end: end
+                    )
                 else { continue }
-
-                let offset = try start - clip.destRange.start
-                let sourceOffset = try clip.speed.sourceDuration(forDestination: offset)
-                let sourceLength = try clip.speed.sourceDuration(
-                    forDestination: end - start
-                )
-                let sourceStart = try clip.sourceRange.start + sourceOffset
-                let sourceEnd = try sourceStart + sourceLength
-                try append(
-                    CompositionSegment(
-                        assetID: clip.assetID,
-                        sourceKind: clip.sourceKind,
-                        text: clip.text,
-                        sourceRange: TimeRange(start: sourceStart, end: sourceEnd),
-                        destRange: TimeRange(start: start, end: end),
-                        transform: clip.transform,
-                        blendMode: clip.blendMode,
-                        speed: clip.speed,
-                        color: clip.color,
-                        lut: clip.lut,
-                        chromaKey: clip.chromaKey,
-                        masks: clip.masks
-                    ),
-                    to: &segments
-                )
+                try append(segment, to: &segments)
                 break
             }
         }
         return segments
     }
 
+    private static func flattened(
+        _ layer: [CompositionSegment],
+        start: RationalTime,
+        end: RationalTime
+    ) throws -> CompositionSegment? {
+        guard
+            let segment = layer.first(where: {
+                $0.destRange.start <= start && end <= $0.destRange.end
+            })
+        else {
+            return nil
+        }
+        let offset = try start - segment.destRange.start
+        let sourceStart = try segment.sourceRange.start
+            + segment.speed.sourceDuration(forDestination: offset)
+        let sourceLength = try segment.speed.sourceDuration(
+            forDestination: end - start
+        )
+        let sourceEnd = try sourceStart + sourceLength
+        return CompositionSegment(
+            assetID: segment.assetID,
+            sourceKind: segment.sourceKind,
+            text: segment.text,
+            sourceRange: try TimeRange(start: sourceStart, end: sourceEnd),
+            destRange: try TimeRange(start: start, end: end),
+            transform: segment.transform,
+            blendMode: segment.blendMode,
+            speed: segment.speed,
+            color: segment.color,
+            lut: segment.lut,
+            chromaKey: segment.chromaKey,
+            masks: segment.masks
+        )
+    }
+
     /// Adjacent intervals from the same asset merge back into one segment so
     /// split points from lower layers do not fragment the output.
-    private static func append(
+    static func append(
         _ segment: CompositionSegment,
         to segments: inout [CompositionSegment]
     ) throws {
@@ -273,7 +289,7 @@ public struct CompositionPlan: Hashable, Sendable {
         )
     }
 
-    private static func segment(_ clip: Clip) -> CompositionSegment {
+    fileprivate static func segment(_ clip: Clip) -> CompositionSegment {
         CompositionSegment(
             assetID: clip.assetID,
             sourceKind: clip.sourceKind,

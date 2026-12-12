@@ -183,6 +183,8 @@ enum RenderPlanBuilder {
                 build.images[segment.assetID],
                 "image-\(segment.assetID)"
             )
+        case .sequence:
+            return (nil, nil)
         case .text:
             guard
                 let text = segment.text,

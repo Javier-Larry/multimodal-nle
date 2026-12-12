@@ -37,7 +37,10 @@ struct ExportCommand {
             guard let sequence = loaded.document.project.sequences.first else {
                 throw CommandError.emptyProject
             }
-            let plan = try CompositionPlan.make(sequence: sequence)
+            let plan = try CompositionPlan.make(
+                sequence: sequence,
+                in: loaded.document.project
+            )
             return try await SequenceExporter().export(
                 plan: plan,
                 assets: loaded.assets,
