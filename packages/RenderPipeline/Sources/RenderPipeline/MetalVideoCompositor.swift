@@ -29,8 +29,12 @@ struct MetalRenderLayer: Sendable {
 }
 
 struct MetalTransitionLayer: Sendable {
-    let fromTrackID: CMPersistentTrackID
-    let toTrackID: CMPersistentTrackID
+    let fromTrackID: CMPersistentTrackID?
+    let toTrackID: CMPersistentTrackID?
+    let fromStillImage: CGImage?
+    let fromImageKey: String?
+    let toStillImage: CGImage?
+    let toImageKey: String?
     let fromPreferredTransform: CGAffineTransform
     let toPreferredTransform: CGAffineTransform
     let fromColor: ClipColorGrade
@@ -192,16 +196,26 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         _ layer: MetalTransitionLayer,
         request: AVAsynchronousVideoCompositionRequest
     ) -> MetalDraw? {
+        let fromBuffer = layer.fromTrackID.flatMap {
+            request.sourceFrame(byTrackID: $0)
+        }
+        let toBuffer = layer.toTrackID.flatMap {
+            request.sourceFrame(byTrackID: $0)
+        }
         guard
-            let fromBuffer = request.sourceFrame(byTrackID: layer.fromTrackID),
-            let toBuffer = request.sourceFrame(byTrackID: layer.toTrackID)
+            fromBuffer != nil || layer.fromStillImage != nil,
+            toBuffer != nil || layer.toStillImage != nil
         else {
             return nil
         }
         return .transition(
             MetalTransitionFrame(
                 fromBuffer: fromBuffer,
+                fromStillImage: layer.fromStillImage,
+                fromImageKey: layer.fromImageKey,
                 toBuffer: toBuffer,
+                toStillImage: layer.toStillImage,
+                toImageKey: layer.toImageKey,
                 fromPreferredTransform: layer.fromPreferredTransform,
                 toPreferredTransform: layer.toPreferredTransform,
                 fromColor: layer.fromColor,
@@ -261,10 +275,9 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
             case let .video(video):
                 video.trackID.map { [NSNumber(value: $0)] } ?? []
             case let .transition(transition):
-                [
-                    NSNumber(value: transition.fromTrackID),
-                    NSNumber(value: transition.toTrackID)
-                ]
+                [transition.fromTrackID, transition.toTrackID]
+                    .compactMap { $0 }
+                    .map { NSNumber(value: $0) }
             }
         }
         if let baseTrackID {

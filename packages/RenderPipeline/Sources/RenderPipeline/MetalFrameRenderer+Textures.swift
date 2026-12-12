@@ -137,4 +137,22 @@ extension MetalFrameRenderer {
         stillTextures[key] = texture
         return texture
     }
+
+    func transitionTexture(
+        buffer: CVPixelBuffer?,
+        image: CGImage?,
+        key: String?,
+        retainedTextures: inout [CVMetalTexture]
+    ) -> MTLTexture? {
+        if let buffer {
+            guard let made = makeTexture(from: buffer) else { return nil }
+            retainedTextures.append(made.wrapper)
+            return made.metal
+        }
+        if let image {
+            return stillTexture(for: key ?? "transition-image", image: image)
+        }
+        return nil
+    }
+
 }

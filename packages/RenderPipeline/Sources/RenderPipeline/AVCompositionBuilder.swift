@@ -33,12 +33,14 @@ struct VideoSegmentBuild {
 }
 
 struct TransitionBuild {
-    let trackID: CMPersistentTrackID
+    let fromTrackID: CMPersistentTrackID?
     let fromSegment: CompositionSegment
     let fromPreferredTransform: CGAffineTransform
-    let toTrackID: CMPersistentTrackID
+    let toTrackID: CMPersistentTrackID?
     let toSegment: CompositionSegment
     let toPreferredTransform: CGAffineTransform
+    let fromTrackIndex: Int
+    let toTrackIndex: Int
     let kind: TransitionKind
     let start: RationalTime
     let duration: RationalTime
@@ -92,7 +94,7 @@ final class AVCompositionBuilder {
         let composition = AVMutableComposition()
         var videoTracks: [VideoTrackBuild] = []
         var transitions: [TransitionBuild] = []
-        for segments in plan.videoTracks where !segments.isEmpty {
+        for (index, segments) in plan.videoTracks.enumerated() where !segments.isEmpty {
             let build = try await insertVideo(
                 segments,
                 into: composition,
@@ -101,6 +103,7 @@ final class AVCompositionBuilder {
             videoTracks.append(build)
             transitions += try await insertTransitions(
                 for: build,
+                trackIndex: index,
                 into: composition,
                 assets: assets
             )

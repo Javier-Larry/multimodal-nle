@@ -101,10 +101,17 @@ enum RenderPlanBuilder {
         settings: RenderSettings
     ) -> [MetalInstructionLayer] {
         var layers: [MetalInstructionLayer] = []
-        for track in build.videoTracks.reversed() {
-            if let activeTransition, activeTransition.toTrackID == track.trackID {
+        for index in build.videoTracks.indices.reversed() {
+            let track = build.videoTracks[index]
+            if let activeTransition, activeTransition.toTrackIndex == index {
                 layers.append(
-                    .transition(transitionLayer(activeTransition, luts: build.luts))
+                    .transition(
+                        transitionLayer(
+                            activeTransition,
+                            build: build,
+                            settings: settings
+                        )
+                    )
                 )
                 continue
             }
@@ -135,35 +142,21 @@ enum RenderPlanBuilder {
         settings: RenderSettings
     ) -> MetalRenderLayer? {
         let segment = built.segment
-        var stillImage: CGImage?
-        var imageKey: String?
-        switch segment.sourceKind {
-        case .video:
-            guard trackID != nil else { return nil }
-        case .image:
-            guard let image = build.images[segment.assetID] else { return nil }
-            stillImage = image
-            imageKey = "image-\(segment.assetID)"
-        case .text:
-            guard
-                let text = segment.text,
-                let image = TextRasterizer.image(
-                    text: text,
-                    size: CGSize(
-                        width: settings.width,
-                        height: settings.height
-                    )
-                )
-            else {
-                return nil
-            }
-            stillImage = image
-            imageKey = "text-\(text.hashValue)-\(settings.width)x\(settings.height)"
+        if segment.sourceKind == .video, trackID == nil {
+            return nil
+        }
+        let still = stillImage(
+            for: segment,
+            build: build,
+            settings: settings
+        )
+        if segment.sourceKind != .video, still.image == nil {
+            return nil
         }
         return MetalRenderLayer(
             trackID: trackID,
-            stillImage: stillImage,
-            imageKey: imageKey,
+            stillImage: still.image,
+            imageKey: still.key,
             transform: segment.transform,
             blendMode: segment.blendMode,
             preferredTransform: built.preferredTransform,
@@ -177,13 +170,62 @@ enum RenderPlanBuilder {
         )
     }
 
+    private static func stillImage(
+        for segment: CompositionSegment,
+        build: CompositionBuild,
+        settings: RenderSettings
+    ) -> (image: CGImage?, key: String?) {
+        switch segment.sourceKind {
+        case .video:
+            return (nil, nil)
+        case .image:
+            return (
+                build.images[segment.assetID],
+                "image-\(segment.assetID)"
+            )
+        case .text:
+            guard
+                let text = segment.text,
+                let image = TextRasterizer.image(
+                    text: text,
+                    size: CGSize(
+                        width: settings.width,
+                        height: settings.height
+                    )
+                )
+            else {
+                return (nil, nil)
+            }
+            return (
+                image,
+                "text-\(text.hashValue)-\(settings.width)x\(settings.height)"
+            )
+        }
+    }
+
     private static func transitionLayer(
         _ transition: TransitionBuild,
-        luts: [String: LUTTable]
+        build: CompositionBuild,
+        settings: RenderSettings
     ) -> MetalTransitionLayer {
-        MetalTransitionLayer(
-            fromTrackID: transition.trackID,
+        let luts = build.luts
+        let fromStill = stillImage(
+            for: transition.fromSegment,
+            build: build,
+            settings: settings
+        )
+        let toStill = stillImage(
+            for: transition.toSegment,
+            build: build,
+            settings: settings
+        )
+        return MetalTransitionLayer(
+            fromTrackID: transition.fromTrackID,
             toTrackID: transition.toTrackID,
+            fromStillImage: fromStill.image,
+            fromImageKey: fromStill.key,
+            toStillImage: toStill.image,
+            toImageKey: toStill.key,
             fromPreferredTransform: transition.fromPreferredTransform,
             toPreferredTransform: transition.toPreferredTransform,
             fromColor: transition.fromSegment.color,

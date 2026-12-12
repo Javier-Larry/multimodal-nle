@@ -4,21 +4,18 @@ import TimelineCore
 extension AVCompositionBuilder {
     func insertTransitions(
         for track: VideoTrackBuild,
+        trackIndex: Int,
         into composition: AVMutableComposition,
         assets: [AssetID: URL]
     ) async throws -> [TransitionBuild] {
-        guard track.segments.count > 1, let trackID = track.trackID else {
+        guard track.segments.count > 1 else {
             return []
         }
         var transitions: [TransitionBuild] = []
         for index in 0..<(track.segments.count - 1) {
             let current = track.segments[index]
             let next = track.segments[index + 1]
-            guard
-                current.segment.sourceKind == .video,
-                next.segment.sourceKind == .video,
-                let transition = current.segment.transitionOut
-            else {
+            guard let transition = current.segment.transitionOut else {
                 continue
             }
             guard
@@ -31,31 +28,63 @@ extension AVCompositionBuilder {
             else {
                 continue
             }
-            guard
-                let overlayTrack = try await insertOverlay(
+            let overlayTrack: CMPersistentTrackID?
+            if current.segment.sourceKind == .video {
+                overlayTrack = try await insertOverlay(
                     current: current,
                     duration: duration,
                     into: composition,
                     assets: assets
                 )
-            else {
-                continue
+                guard overlayTrack != nil else { continue }
+            } else {
+                overlayTrack = nil
             }
             transitions.append(
-                TransitionBuild(
-                    trackID: overlayTrack,
-                    fromSegment: current.segment,
-                    fromPreferredTransform: current.preferredTransform,
-                    toTrackID: trackID,
-                    toSegment: next.segment,
-                    toPreferredTransform: next.preferredTransform,
-                    kind: transition.kind,
-                    start: current.segment.destRange.end,
-                    duration: duration
+                makeTransition(
+                    TransitionPair(
+                        current: current,
+                        next: next,
+                        track: track,
+                        trackIndex: trackIndex
+                    ),
+                    transition: transition,
+                    duration: duration,
+                    overlayTrack: overlayTrack
                 )
             )
         }
         return transitions
+    }
+
+    private struct TransitionPair {
+        let current: VideoSegmentBuild
+        let next: VideoSegmentBuild
+        let track: VideoTrackBuild
+        let trackIndex: Int
+    }
+
+    private func makeTransition(
+        _ pair: TransitionPair,
+        transition: Transition,
+        duration: RationalTime,
+        overlayTrack: CMPersistentTrackID?
+    ) -> TransitionBuild {
+        TransitionBuild(
+            fromTrackID: overlayTrack,
+            fromSegment: pair.current.segment,
+            fromPreferredTransform: pair.current.preferredTransform,
+            toTrackID: pair.next.segment.sourceKind == .video
+                ? pair.track.trackID
+                : nil,
+            toSegment: pair.next.segment,
+            toPreferredTransform: pair.next.preferredTransform,
+            fromTrackIndex: pair.trackIndex,
+            toTrackIndex: pair.trackIndex,
+            kind: transition.kind,
+            start: pair.current.segment.destRange.end,
+            duration: duration
+        )
     }
 
     func transitionDuration(
@@ -64,6 +93,14 @@ extension AVCompositionBuilder {
         transition: Transition,
         assets: [AssetID: URL]
     ) async throws -> RationalTime? {
+        if current.segment.sourceKind != .video {
+            let resolved = min(
+                transition.duration,
+                current.segment.destRange.duration,
+                next.segment.destRange.duration
+            )
+            return resolved > .zero ? resolved : nil
+        }
         let source = try await loadSources(
             for: current.segment.assetID,
             assets: assets

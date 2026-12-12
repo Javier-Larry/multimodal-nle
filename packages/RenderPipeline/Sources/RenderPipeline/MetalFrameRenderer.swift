@@ -79,8 +79,12 @@ struct MetalFrameLayer {
 }
 
 struct MetalTransitionFrame {
-    let fromBuffer: CVPixelBuffer
-    let toBuffer: CVPixelBuffer
+    let fromBuffer: CVPixelBuffer?
+    let fromStillImage: CGImage?
+    let fromImageKey: String?
+    let toBuffer: CVPixelBuffer?
+    let toStillImage: CGImage?
+    let toImageKey: String?
     let fromPreferredTransform: CGAffineTransform
     let toPreferredTransform: CGAffineTransform
     let fromColor: ClipColorGrade
@@ -115,7 +119,55 @@ struct MetalTransitionFrame {
         progress: Float
     ) {
         self.fromBuffer = fromBuffer
+        self.fromStillImage = nil
+        self.fromImageKey = nil
         self.toBuffer = toBuffer
+        self.toStillImage = nil
+        self.toImageKey = nil
+        self.fromPreferredTransform = fromPreferredTransform
+        self.toPreferredTransform = toPreferredTransform
+        self.fromColor = fromColor
+        self.toColor = toColor
+        self.fromLUT = fromLUT
+        self.toLUT = toLUT
+        self.fromLUTStrength = fromLUTStrength
+        self.toLUTStrength = toLUTStrength
+        self.fromChromaKey = fromChromaKey
+        self.toChromaKey = toChromaKey
+        self.fromMask = fromMask
+        self.toMask = toMask
+        self.kind = kind
+        self.progress = progress
+    }
+
+    init(
+        fromBuffer: CVPixelBuffer?,
+        fromStillImage: CGImage?,
+        fromImageKey: String?,
+        toBuffer: CVPixelBuffer?,
+        toStillImage: CGImage?,
+        toImageKey: String?,
+        fromPreferredTransform: CGAffineTransform,
+        toPreferredTransform: CGAffineTransform,
+        fromColor: ClipColorGrade = .identity,
+        toColor: ClipColorGrade = .identity,
+        fromLUT: LUTTable? = nil,
+        toLUT: LUTTable? = nil,
+        fromLUTStrength: Float = 1,
+        toLUTStrength: Float = 1,
+        fromChromaKey: ClipChromaKey? = nil,
+        toChromaKey: ClipChromaKey? = nil,
+        fromMask: MaskCoverage? = nil,
+        toMask: MaskCoverage? = nil,
+        kind: TransitionKind,
+        progress: Float
+    ) {
+        self.fromBuffer = fromBuffer
+        self.fromStillImage = fromStillImage
+        self.fromImageKey = fromImageKey
+        self.toBuffer = toBuffer
+        self.toStillImage = toStillImage
+        self.toImageKey = toImageKey
         self.fromPreferredTransform = fromPreferredTransform
         self.toPreferredTransform = toPreferredTransform
         self.fromColor = fromColor

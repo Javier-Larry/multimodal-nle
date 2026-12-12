@@ -144,18 +144,37 @@ extension MetalFrameRenderer {
         retainedTextures: inout [CVMetalTexture]
     ) {
         guard
-            let fromTexture = makeTexture(from: frame.fromBuffer),
-            let toTexture = makeTexture(from: frame.toBuffer)
+            let fromTexture = transitionTexture(
+                buffer: frame.fromBuffer,
+                image: frame.fromStillImage,
+                key: frame.fromImageKey,
+                retainedTextures: &retainedTextures
+            ),
+            let toTexture = transitionTexture(
+                buffer: frame.toBuffer,
+                image: frame.toStillImage,
+                key: frame.toImageKey,
+                retainedTextures: &retainedTextures
+            )
         else {
             return
         }
-        retainedTextures.append(fromTexture.wrapper)
-        retainedTextures.append(toTexture.wrapper)
-        var state = Self.transitionState(frame: frame, renderSize: renderSize)
+        var state = Self.transitionState(
+            frame: frame,
+            fromSize: CGSize(
+                width: fromTexture.width,
+                height: fromTexture.height
+            ),
+            toSize: CGSize(
+                width: toTexture.width,
+                height: toTexture.height
+            ),
+            renderSize: renderSize
+        )
         encodeTransition(
             frame: frame,
-            from: fromTexture.metal,
-            toTexture: toTexture.metal,
+            from: fromTexture,
+            toTexture: toTexture,
             state: &state,
             encoder: encoder
         )
@@ -218,10 +237,17 @@ extension MetalFrameRenderer {
 
     private static func transitionState(
         frame: MetalTransitionFrame,
+        fromSize: CGSize,
+        toSize: CGSize,
         renderSize: CGSize
     ) -> TransitionDrawState {
         TransitionDrawState(
-            uniforms: transitionUniforms(frame: frame, renderSize: renderSize),
+            uniforms: transitionUniforms(
+                frame: frame,
+                fromSize: fromSize,
+                toSize: toSize,
+                renderSize: renderSize
+            ),
             colorUniforms: TransitionColorUniforms(
                 fromColor: ColorUniforms(
                     color: frame.fromColor,
@@ -241,21 +267,17 @@ extension MetalFrameRenderer {
 
     static func transitionUniforms(
         frame: MetalTransitionFrame,
+        fromSize: CGSize,
+        toSize: CGSize,
         renderSize: CGSize
     ) -> TransitionUniforms {
         let fromFit = sourceFit(
-            sourceSize: CGSize(
-                width: CVPixelBufferGetWidth(frame.fromBuffer),
-                height: CVPixelBufferGetHeight(frame.fromBuffer)
-            ),
+            sourceSize: fromSize,
             preferred: frame.fromPreferredTransform,
             renderSize: renderSize
         )
         let toFit = sourceFit(
-            sourceSize: CGSize(
-                width: CVPixelBufferGetWidth(frame.toBuffer),
-                height: CVPixelBufferGetHeight(frame.toBuffer)
-            ),
+            sourceSize: toSize,
             preferred: frame.toPreferredTransform,
             renderSize: renderSize
         )

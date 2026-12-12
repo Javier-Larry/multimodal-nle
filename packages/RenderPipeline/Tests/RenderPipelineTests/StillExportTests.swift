@@ -47,6 +47,46 @@ private func makePNG(
     }
 }
 
+private func transitionPlan(
+    redID: AssetID,
+    blueID: AssetID
+) throws -> CompositionPlan {
+    let first = try Clip(
+        assetID: redID,
+        sourceKind: .image,
+        sourceRange: try TimeRange(
+            start: .zero,
+            end: RationalTime(num: 1, den: 1)
+        ),
+        destRange: try TimeRange(
+            start: .zero,
+            end: RationalTime(num: 1, den: 1)
+        ),
+        transitionOut: try Transition(
+            kind: .crossDissolve,
+            duration: RationalTime(num: 2, den: 5)
+        )
+    )
+    let second = try Clip(
+        assetID: blueID,
+        sourceKind: .image,
+        sourceRange: try TimeRange(
+            start: .zero,
+            end: RationalTime(num: 1, den: 1)
+        ),
+        destRange: try TimeRange(
+            start: RationalTime(num: 1, den: 1),
+            end: RationalTime(num: 2, den: 1)
+        )
+    )
+    return try CompositionPlan.make(
+        sequence: try Sequence(
+            name: "Still transition",
+            tracks: [try Track(kind: .video, clips: [first, second])]
+        )
+    )
+}
+
 private func stillPlan(
     assetID: AssetID,
     sourceKind: ClipSourceKind,
@@ -242,6 +282,45 @@ struct StillExportTests {
         )
         expectNear(top.blue, 255, "top blue")
         expectNear(bottom.red, 255, "bottom red")
+    }
+
+    @Test("still images cross-dissolve at a cut")
+    @MainActor
+    func stillTransition() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nle-still-transition-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let redURL = directory.appendingPathComponent("red.png")
+        let blueURL = directory.appendingPathComponent("blue.png")
+        try makePNG(at: redURL, width: 160, height: 120) { context in
+            context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+        }
+        try makePNG(at: blueURL, width: 160, height: 120) { context in
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
+        }
+        let redID = AssetID()
+        let blueID = AssetID()
+        let plan = try transitionPlan(redID: redID, blueID: blueID)
+        let outputURL = directory.appendingPathComponent("transition.mp4")
+        try await exportStill(
+            plan: plan,
+            assets: [redID: redURL, blueID: blueURL],
+            outputURL: outputURL
+        )
+        let middle = try await exportedColor(
+            url: outputURL,
+            seconds: 1.2,
+            column: 80,
+            row: 60
+        )
+        expectNear(middle.red, 128, tolerance: 45, "dissolve red")
+        expectNear(middle.blue, 128, tolerance: 45, "dissolve blue")
     }
 
     @Test("editable text rasterizes and exports")
