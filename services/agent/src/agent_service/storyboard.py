@@ -6,12 +6,15 @@ The sidecar reads the media itself; frames never cross the socket.
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import av
 from PIL import Image
 
 from .protocol import MediaEntry
 from .providers import StoryboardImage
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".heic", ".heif", ".tif", ".tiff", ".webp", ".bmp"}
 
 
 def extract_storyboard(
@@ -55,6 +58,14 @@ def _times(entry: MediaEntry, limit: int) -> list[float]:
 
 
 def _frame(path: str, seconds: float) -> Image.Image | None:
+    if Path(path).suffix.lower() in IMAGE_SUFFIXES:
+        try:
+            with Image.open(path) as source:
+                image = source.convert("RGB")
+                image.thumbnail((640, 640))
+                return image.copy()
+        except OSError:
+            return None
     try:
         with av.open(path) as container:
             if not container.streams.video:

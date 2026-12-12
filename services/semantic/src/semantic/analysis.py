@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 import numpy as np
+from PIL import Image
 from pydantic import BaseModel, ValidationError
 
 from .media import (
@@ -18,6 +19,7 @@ from .media import (
     decode_audio,
     detect_scenes,
     file_fingerprint,
+    is_image,
     probe_duration,
     representative_frame,
 )
@@ -88,6 +90,8 @@ class Analyzer:
         if not path.is_file():
             raise AnalysisError("not_found", f"asset not found: {path}")
         fingerprint = file_fingerprint(path)
+        if is_image(path):
+            return self._analyze_image(request, path, fingerprint)
         cached = self._load_cache(request.asset_id)
         metadata_ok = cached is not None and cached.fingerprint == fingerprint
 
@@ -160,6 +164,50 @@ class Analyzer:
             scenes=scenes,
             embeddings=embeddings,
             whisper_model=whisper_model,
+            embed_model=embed_model,
+        )
+
+    def _analyze_image(
+        self,
+        request: AnalyzeAssetRequest,
+        path: Path,
+        fingerprint: str,
+    ) -> AssetAnalysis:
+        duration = 10.0
+        scenes = [SceneSlice(index=0, start=0.0, end=duration)]
+        embeddings: FloatArray | None = None
+        embed_model: str | None = None
+        if request.embed:
+            try:
+                with Image.open(path) as source:
+                    image = source.convert("RGB")
+                    image.thumbnail((640, 640))
+                    vector = self._siglip.image_embedding(image)
+            except (OSError, ModelError) as error:
+                code = error.code if isinstance(error, ModelError) else "unreadable"
+                raise AnalysisError(code, str(error)) from error
+            embeddings = np.stack([vector]).astype(np.float32)
+            embed_model = self._siglip.model_name
+        self._save_cache(
+            CachedAnalysis(
+                fingerprint=fingerprint,
+                path=str(path),
+                duration=duration,
+                transcript=[],
+                scenes=[Scene(index=0, start=0.0, end=duration)],
+                whisper_model=None,
+                embed_model=embed_model,
+            ),
+            request.asset_id,
+        )
+        return AssetAnalysis(
+            asset_id=request.asset_id,
+            path=str(path),
+            duration=duration,
+            transcript=[],
+            scenes=scenes,
+            embeddings=embeddings,
+            whisper_model=None,
             embed_model=embed_model,
         )
 

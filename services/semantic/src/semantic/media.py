@@ -14,6 +14,13 @@ from PIL import Image
 FloatArray = NDArray[np.float32]
 
 
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".heic", ".heif", ".tif", ".tiff", ".webp", ".bmp"}
+
+
+def is_image(path: Path) -> bool:
+    return path.suffix.lower() in IMAGE_SUFFIXES
+
+
 class MediaError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
