@@ -3,7 +3,11 @@ name = "multimodal-agent"
 version = "0.1.0"
 description = "Agent/MCP sidecar scaffold for Multimodal NLE"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+  "av>=13.1",
+  "pillow>=10.4",
+  "pydantic>=2.9",
+]
 
 [dependency-groups]
 dev = [
@@ -21,6 +25,10 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[[tool.mypy.overrides]]
+module = ["av", "av.*"]
+ignore_missing_imports = true
 
 [tool.mypy]
 python_version = "3.12"

@@ -1,16 +1,28 @@
-# Python sidecar: agent layer (v0 scaffold)
+# Agent sidecar (L4)
 
-This service hosts the future LLM tool loop and MCP server. The tool contract
-already lives in `docs/spec/agent-tools.yaml` (v4, 26 tools).
+Cloud planning for the auto-edit loop, with the user's own key.
 
-v0 scope:
+- **Providers**: OpenAI, Anthropic, DeepSeek, Google Gemini, and any custom
+  OpenAI-compatible base URL. Model/base URL are user-editable presets.
+- **Key safety**: keys arrive per `plan` request (the app reads Keychain); the
+  sidecar holds them in memory only and never writes them to disk or logs.
+- **Vision**: the sidecar reads media paths itself, extracts up to 12 storyboard
+  frames with PyAV, and sends them inline to vision-capable models. Frames never
+  cross the socket.
+- **Plan contract**: strict JSON (assets, source-in seconds, durations, optional
+  music); ids/bounds/total duration are validated, one corrective retry, then a
+  structured `invalid_plan`.
+- **Transport**: Unix-domain socket JSON lines at
+  `tools/.cache/run/agent.sock`, started on demand by `AgentSidecar` or the app.
 
-- Host the MCP server on `127.0.0.1` with a per-launch bearer token.
-- Validate every tool call against `docs/spec/agent-tools.yaml` and timeline
-  invariants.
-- Use `prompts/system.md` as the agent system prompt: tool list, invariant
-  summary, plan/rollback loop, and untrusted-media rules.
-- No shell/exec tool. No direct pixel or file mutation.
+Contract: `docs/spec/agent-sidecar.md`; decisions: ADR 0019.
 
-The prompt is checked against the schema by `tests/test_prompt.py`, so adding a
-tool without updating the prompt fails CI locally.
+```bash
+source tools/env.sh
+cd services/agent
+uv run ruff check . && uv run mypy --strict . && uv run pytest
+uv run python -m agent_service --socket ../.cache/run/agent.sock
+```
+
+`nle-agent` in `packages/AutoEdit` exercises the same path; the local provider
+needs no key. The tool-loop/MCP server is still not wired.
