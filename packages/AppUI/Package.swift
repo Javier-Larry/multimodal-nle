@@ -9,14 +9,16 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../TimelineCore"),
-        .package(path: "../RenderPipeline")
+        .package(path: "../RenderPipeline"),
+        .package(path: "../AutoEdit")
     ],
     targets: [
         .target(
             name: "AppUI",
             dependencies: [
                 .product(name: "TimelineCore", package: "TimelineCore"),
-                .product(name: "RenderPipeline", package: "RenderPipeline")
+                .product(name: "RenderPipeline", package: "RenderPipeline"),
+                .product(name: "AutoEdit", package: "AutoEdit")
             ],
             resources: [.process("Resources")]
         ),

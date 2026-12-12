@@ -1,0 +1,290 @@
+import AutoEdit
+import EditTools
+import Foundation
+import RenderPipeline
+import TimelineCore
+
+enum AssistantError: Error, Equatable {
+    case missingKey
+}
+
+private struct AssistantCutContext {
+    let request: AssistantRequest
+    let target: RationalTime
+    let catalog: MediaCatalog
+    let frameRate: RationalTime
+    let repoRoot: URL
+    let stage: @Sendable (String) -> Void
+}
+
+extension TimelineDemoModel {
+    /// Media that can be planned from: imported video files with a duration.
+    var assistantMediaAssets: [MediaAsset] {
+        assetURLs.compactMap { assetID, url in
+            guard assetKinds[assetID] == .video,
+                  let duration = assetDurations[assetID],
+                  duration > .zero else {
+                return nil
+            }
+            return MediaAsset(
+                id: assetID,
+                url: url,
+                duration: duration,
+                displayName: url.lastPathComponent
+            )
+        }
+    }
+
+    public func generateAssistant(_ request: AssistantRequest) async {
+        assistantError = nil
+        assistantCandidate = nil
+        assistantStage = "准备素材…"
+        let assets = assistantMediaAssets
+        guard !assets.isEmpty else {
+            assistantStage = nil
+            assistantError = "先导入视频素材，再生成剪辑。"
+            return
+        }
+        guard let target = EditTime.time(
+            seconds: request.targetSeconds,
+            denominator: 1000
+        ) else {
+            assistantStage = nil
+            assistantError = "目标时长无效。"
+            return
+        }
+        do {
+            let catalog = try MediaCatalog(assets: assets)
+            let candidate = try await Self.makeCandidate(
+                request,
+                target: target,
+                catalog: catalog,
+                frameRate: project.frameRate,
+                stage: { [weak self] text in
+                    Task { @MainActor in self?.assistantStage = text }
+                }
+            )
+            assistantCandidate = candidate
+            assistantStage = nil
+            if candidate.gateFailures.isEmpty {
+                succeed("已生成 \(candidate.summary)，预览后应用。")
+            } else {
+                assistantError = candidate.gateFailures.joined(separator: "；")
+            }
+        } catch {
+            assistantStage = nil
+            assistantError = String(describing: error)
+        }
+    }
+
+    public func applyAssistantCandidate() {
+        guard let candidate = assistantCandidate else { return }
+        let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
+        do {
+            for (assetID, url) in candidate.assets {
+                assetURLs[assetID] = url
+                assetKinds[assetID] = .video
+            }
+            for (assetID, duration) in candidate.durations {
+                assetDurations[assetID] = duration
+            }
+            project = try project.addingSequence(candidate.sequence)
+            undoStack.append(snapshot)
+            redoStack.removeAll()
+            syncHistoryAvailability()
+            sequenceStack.removeAll()
+            activate(candidate.sequence)
+            assistantCandidate = nil
+            assistantError = nil
+            succeed("已应用 \(candidate.provider) 剪辑「\(candidate.plan.name)」。")
+        } catch {
+            fail("应用 AI 剪辑失败：\(error)")
+        }
+    }
+
+    private nonisolated static func makeCandidate(
+        _ request: AssistantRequest,
+        target: RationalTime,
+        catalog: MediaCatalog,
+        frameRate: RationalTime,
+        stage: @escaping @Sendable (String) -> Void
+    ) async throws -> AssistantCandidate {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    let result = try makeCandidateSync(
+                        request,
+                        target: target,
+                        catalog: catalog,
+                        frameRate: frameRate,
+                        stage: stage
+                    )
+                    continuation.resume(returning: result)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private nonisolated static func makeCandidateSync(
+        _ request: AssistantRequest,
+        target: RationalTime,
+        catalog: MediaCatalog,
+        frameRate: RationalTime,
+        stage: @escaping @Sendable (String) -> Void
+    ) throws -> AssistantCandidate {
+        guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
+            throw SemanticSidecarError.repoNotFound
+        }
+        let context = AssistantCutContext(
+            request: request,
+            target: target,
+            catalog: catalog,
+            frameRate: frameRate,
+            repoRoot: repoRoot,
+            stage: stage
+        )
+        let planned = try plannedCut(context)
+        stage("编译与评分…")
+        let compiled = try EditPlanCompiler.compile(
+            plan: planned.plan,
+            catalog: catalog,
+            frameRate: frameRate
+        )
+        let score = StructuralEvaluator.evaluate(
+            sequence: compiled.sequence,
+            context: EditScoreContext(
+                style: request.style,
+                pacing: request.pacing,
+                frameRate: frameRate,
+                beats: nil
+            )
+        )
+        let gates = EditScoreGates(
+            minimumBeatAlignment: 0,
+            minimumPacingFit: 0.55,
+            requireTechnicalPass: true,
+            requireBeatAlignment: false
+        )
+        return AssistantCandidate(
+            plan: planned.plan,
+            sequence: compiled.sequence,
+            score: score,
+            assets: compiled.assets,
+            durations: compiled.durations,
+            provider: planned.provider,
+            model: planned.model,
+            storyboardFrames: planned.storyboardFrames,
+            gateFailures: gates.failures(for: score)
+        )
+    }
+
+    private struct Planned {
+        let plan: EditPlan
+        let provider: String
+        let model: String
+        let storyboardFrames: Int
+    }
+
+    private nonisolated static func plannedCut(
+        _ context: AssistantCutContext
+    ) throws -> Planned {
+        if context.request.provider.kind == .local {
+            return try localCut(context)
+        }
+        return try cloudCut(context)
+    }
+
+    private nonisolated static func localCut(
+        _ context: AssistantCutContext
+    ) throws -> Planned {
+        let request = context.request
+        let catalog = context.catalog
+        let stage = context.stage
+        stage("加载本地语义模型…")
+        let sidecar = SemanticSidecar(repoRoot: context.repoRoot)
+        try sidecar.start()
+        defer { sidecar.stop() }
+        let client = try sidecar.client()
+        for (index, asset) in catalog.assets.enumerated() {
+            stage("分析素材 \(index + 1)/\(catalog.assets.count)…")
+            _ = try client.analyze(
+                assetID: asset.id,
+                path: asset.url,
+                transcribe: false,
+                embed: true
+            )
+        }
+        stage("按主题检索镜头…")
+        let plan = try ThemeMontagePlanner().plan(
+            request: ThemeMontageRequest(
+                title: "主题混剪 · \(request.theme)",
+                theme: request.theme,
+                targetDuration: context.target,
+                style: request.style,
+                pacing: request.pacing
+            ),
+            catalog: catalog,
+            search: { query in
+                try client.search(query: query, topK: 16)
+            }
+        )
+        return Planned(
+            plan: plan,
+            provider: "local",
+            model: "chinese-clip-theme",
+            storyboardFrames: 0
+        )
+    }
+
+    private nonisolated static func cloudCut(
+        _ context: AssistantCutContext
+    ) throws -> Planned {
+        let request = context.request
+        let catalog = context.catalog
+        let stage = context.stage
+        guard let apiKey = request.apiKey, !apiKey.isEmpty else {
+            throw AssistantError.missingKey
+        }
+        let brief = try CreativeBrief(
+            title: "云规划 · \(request.theme)",
+            style: request.style,
+            pacing: request.pacing,
+            targetDuration: context.target,
+            platform: .horizontal16x9
+        )
+        let media = catalog.assets.map {
+            LLMMediaInput(
+                assetID: $0.id.description,
+                path: $0.url.path,
+                durationSeconds: EditTime.seconds($0.duration),
+                label: $0.displayName
+            )
+        }
+        stage("连接 \(request.provider.kind.displayName)…")
+        let sidecar = AgentSidecar(repoRoot: context.repoRoot)
+        try sidecar.start()
+        defer { sidecar.stop() }
+        let client = try sidecar.client()
+        let result = try client.plan(
+            brief: brief,
+            media: media,
+            provider: request.provider,
+            apiKey: apiKey,
+            maxStoryboardFrames: request.provider.includeImages ? 6 : 0
+        )
+        let plan = try LLMPlanCompiler.compile(
+            result,
+            targetDuration: context.target,
+            catalog: catalog,
+            frameRate: context.frameRate
+        )
+        return Planned(
+            plan: plan,
+            provider: result.provider,
+            model: result.model,
+            storyboardFrames: result.storyboardFrames
+        )
+    }
+}

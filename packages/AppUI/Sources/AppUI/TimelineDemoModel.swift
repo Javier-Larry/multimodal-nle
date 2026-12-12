@@ -50,6 +50,10 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var recentProjects: [RecentProject] = []
     @Published public internal(set) var renderJobs: [RenderJob] = []
     @Published public internal(set) var currentRenderJobID: UUID?
+    @Published public internal(set) var assistantStage: String?
+    @Published public internal(set) var assistantError: String?
+    @Published public internal(set) var assistantCandidate: AssistantCandidate?
+
     /// Parent sequences captured when diving into a nested clip. The last
     /// entry is the direct parent; empty means the root timeline.
     internal(set) var sequenceStack: [SequenceNavigationState] = []

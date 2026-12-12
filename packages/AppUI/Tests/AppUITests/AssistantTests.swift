@@ -1,0 +1,103 @@
+import AutoEdit
+import EditTools
+import Foundation
+import Testing
+import TimelineCore
+@testable import AppUI
+
+@Suite("AI assistant")
+@MainActor
+struct AssistantTests {
+    @Test("provider presets persist and keys stay in the secret store")
+    func settingsStore() {
+        let suiteName = "assistant-tests-\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            return
+        }
+        defaults.removePersistentDomain(forName: suiteName)
+        let secrets = InMemorySecretStore()
+        let store = LLMSettingsStore(defaults: defaults, secrets: secrets)
+
+        #expect(store.kind == .local)
+        #expect(store.isReady)
+        store.kind = .deepseek
+        #expect(store.model == LLMProviderKind.deepseek.defaultModel)
+        #expect(store.baseURL == LLMProviderKind.deepseek.defaultBaseURL)
+        #expect(!store.isReady)
+        #expect(store.saveKey("sk-test"))
+        #expect(store.isReady)
+
+        let restored = LLMSettingsStore(defaults: defaults, secrets: secrets)
+        #expect(restored.kind == .deepseek)
+        #expect(restored.hasKey)
+        restored.clearKey()
+        #expect(!restored.hasKey)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    private func makeGeneratedCandidate() throws -> AssistantCandidate? {
+        let assetID = AssetID()
+        let url = URL(fileURLWithPath: "/tmp/assistant-generated.mov")
+        guard let duration = EditTime.time(seconds: 4),
+              let range = try? TimeRange(start: .zero, end: duration) else {
+            return nil
+        }
+        let clip = try Clip(
+            assetID: assetID,
+            sourceRange: range,
+            destRange: range
+        )
+        let track = try Track(kind: .video, clips: [clip])
+        let sequence = try Sequence(name: "AI 生成", tracks: [track])
+        let plan = try EditPlan(
+            name: "AI 生成",
+            targetDuration: duration,
+            shots: [
+                EditPlanShot(
+                    assetID: assetID,
+                    sourceIn: .zero,
+                    duration: duration
+                )
+            ],
+            music: nil,
+            seed: 0
+        )
+        let score = StructuralEvaluator.evaluate(
+            sequence: sequence,
+            context: EditScoreContext(
+                style: .energetic,
+                pacing: .fastCut,
+                frameRate: try RationalTime(num: 30, den: 1),
+                beats: nil
+            )
+        )
+        return AssistantCandidate(
+            plan: plan,
+            sequence: sequence,
+            score: score,
+            assets: [assetID: url],
+            durations: [assetID: duration],
+            provider: "local",
+            model: "test",
+            storyboardFrames: 0,
+            gateFailures: []
+        )
+    }
+
+    @Test("applying a candidate is one undoable sequence")
+    func applyCandidate() throws {
+        let model = TimelineDemoModel()
+        let before = model.project.sequences.count
+        guard let candidate = try makeGeneratedCandidate() else { return }
+        model.assistantCandidate = candidate
+
+        model.applyAssistantCandidate()
+
+        #expect(model.project.sequences.count == before + 1)
+        #expect(model.sequenceID == candidate.sequence.id)
+
+        model.undo()
+        #expect(model.project.sequences.count == before)
+        #expect(model.sequenceID != candidate.sequence.id)
+    }
+}
