@@ -105,6 +105,77 @@ struct AssistantTests {
         #expect(last.text.contains(candidate.summary))
     }
 
+    @Test("applying a template candidate is one undoable sequence")
+    func applyTemplateCandidate() throws {
+        let model = TimelineDemoModel()
+        let before = model.project.sequences.count
+        guard let candidate = try makeTemplateCandidate() else { return }
+        model.templateCandidate = candidate
+        model.applyTemplateCandidate()
+        #expect(model.project.sequences.count == before + 1)
+        #expect(model.sequenceID == candidate.sequence.id)
+        model.undo()
+        #expect(model.project.sequences.count == before)
+        #expect(model.sequenceID != candidate.sequence.id)
+    }
+
+    @Test("template reply reports coverage and warnings")
+    func templateReply() throws {
+        let model = TimelineDemoModel()
+        guard let candidate = try makeTemplateCandidate() else { return }
+        model.templateCandidate = candidate
+        model.appendTemplateGenerationReply()
+        let last = try #require(model.assistantMessages.last)
+        #expect(last.text.contains("模板初剪"))
+        #expect(last.text.contains(candidate.plan.title))
+    }
+
+    private func makeTemplateCandidate() throws -> TemplateAssistantCandidate? {
+        let assetID = AssetID()
+        let url = URL(fileURLWithPath: "/tmp/template-generated.mov")
+        guard let duration = EditTime.time(seconds: 4),
+              let range = try? TimeRange(start: .zero, end: duration) else {
+            return nil
+        }
+        let clip = try Clip(
+            assetID: assetID,
+            sourceRange: range,
+            destRange: range
+        )
+        let sequence = try Sequence(
+            name: "模板生成",
+            tracks: [try Track(kind: .video, clips: [clip])]
+        )
+        let plan = TemplatePlan(
+            title: "模板生成",
+            template: .vlog,
+            speech: [
+                TemplateClip(
+                    assetID: assetID,
+                    sourceRange: range,
+                    destRange: range,
+                    kind: .video,
+                    motion: .pushIn,
+                    muted: true
+                )
+            ],
+            overlays: [],
+            texts: [],
+            musicAssetID: nil,
+            totalDuration: duration,
+            warnings: []
+        )
+        let score = TemplateEvaluator.evaluate(plan: plan)
+        return TemplateAssistantCandidate(
+            plan: plan,
+            sequence: sequence,
+            score: score,
+            assets: [assetID: url],
+            durations: [assetID: duration],
+            gateFailures: []
+        )
+    }
+
     @Test("applying a candidate is one undoable sequence")
     func applyCandidate() throws {
         let model = TimelineDemoModel()

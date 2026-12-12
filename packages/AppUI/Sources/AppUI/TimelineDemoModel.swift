@@ -53,6 +53,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantStage: String?
     @Published public internal(set) var assistantError: String?
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
+    @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,

@@ -6,6 +6,7 @@ import TimelineCore
 
 enum AssistantError: Error, Equatable {
     case missingKey
+    case missingTalk
 }
 
 private struct AssistantCutContext {
@@ -106,26 +107,44 @@ extension TimelineDemoModel {
 
     public func applyAssistantCandidate() {
         guard let candidate = assistantCandidate else { return }
+        if installGenerated(
+            sequence: candidate.sequence,
+            assets: candidate.assets,
+            durations: candidate.durations,
+            label: candidate.plan.name
+        ) {
+            assistantCandidate = nil
+            assistantError = nil
+        }
+    }
+
+    @discardableResult
+    func installGenerated(
+        sequence: Sequence,
+        assets: [AssetID: URL],
+        durations: [AssetID: RationalTime],
+        label: String
+    ) -> Bool {
         let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
         do {
-            for (assetID, url) in candidate.assets {
+            for (assetID, url) in assets {
                 assetURLs[assetID] = url
                 assetKinds[assetID] = .video
             }
-            for (assetID, duration) in candidate.durations {
+            for (assetID, duration) in durations {
                 assetDurations[assetID] = duration
             }
-            project = try project.addingSequence(candidate.sequence)
+            project = try project.addingSequence(sequence)
             undoStack.append(snapshot)
             redoStack.removeAll()
             syncHistoryAvailability()
             sequenceStack.removeAll()
-            activate(candidate.sequence)
-            assistantCandidate = nil
-            assistantError = nil
-            succeed("已应用 \(candidate.provider) 剪辑「\(candidate.plan.name)」。")
+            activate(sequence)
+            succeed("已应用「\(label)」。")
+            return true
         } catch {
             fail("应用 AI 剪辑失败：\(error)")
+            return false
         }
     }
 
