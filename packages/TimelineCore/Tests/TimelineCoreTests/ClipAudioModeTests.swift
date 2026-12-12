@@ -146,3 +146,35 @@ struct ClipAudioModeTests {
         #expect(trimmed.sequences.first?.tracks.first?.clips.first?.audioMode == .muted)
     }
 }
+
+@Suite("Clip audio mode setter")
+struct ClipAudioModeSetterTests {
+    @Test("muting and restoring embedded audio keeps other fields")
+    func toggleMute() throws {
+        let clip = try Clip(
+            assetID: AssetID(),
+            sourceRange: try TimeRange(
+                start: RationalTime(num: 0, den: 1),
+                end: RationalTime(num: 4, den: 1)
+            ),
+            destRange: try TimeRange(
+                start: RationalTime(num: 0, den: 1),
+                end: RationalTime(num: 4, den: 1)
+            ),
+            audio: try ClipAudioSettings(gain: 0.6)
+        )
+        let track = try Track(kind: .video, clips: [clip])
+        let project = try Project(
+            frameRate: RationalTime(num: 30, den: 1),
+            sequences: [try Sequence(name: "Audio", tracks: [track])]
+        )
+
+        let muted = try project.settingClipAudioMode(clip.id, audioMode: .muted)
+        let mutedClip = try #require(muted.sequences.first?.tracks.first?.clips.first)
+        #expect(mutedClip.audioMode == .muted)
+        #expect(mutedClip.audio.gain == 0.6)
+
+        let restored = try muted.settingClipAudioMode(clip.id, audioMode: .embedded)
+        #expect(restored.sequences.first?.tracks.first?.clips.first?.audioMode == .embedded)
+    }
+}
