@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "AutoEdit", targets: ["AutoEdit"]),
-        .executable(name: "nle-autocut", targets: ["nle-autocut"])
+        .executable(name: "nle-autocut", targets: ["nle-autocut"]),
+        .executable(name: "nle-narrative", targets: ["nle-narrative"])
     ],
     dependencies: [
         .package(path: "../TimelineCore"),
@@ -24,6 +25,14 @@ let package = Package(
         ),
         .executableTarget(
             name: "nle-autocut",
+            dependencies: [
+                "AutoEdit",
+                .product(name: "TimelineCore", package: "TimelineCore"),
+                .product(name: "RenderPipeline", package: "RenderPipeline")
+            ]
+        ),
+        .executableTarget(
+            name: "nle-narrative",
             dependencies: [
                 "AutoEdit",
                 .product(name: "TimelineCore", package: "TimelineCore"),

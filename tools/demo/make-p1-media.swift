@@ -37,7 +37,7 @@ let palettes: [Palette] = [
     Palette(red: 0.10, green: 0.35, blue: 0.85),
     Palette(red: 0.85, green: 0.30, blue: 0.20),
     Palette(red: 0.15, green: 0.65, blue: 0.45),
-    Palette(red: 0.75, green: 0.55, blue: 0.12),
+    Palette(red: 0.98, green: 0.82, blue: 0.08),
     Palette(red: 0.45, green: 0.25, blue: 0.75),
     Palette(red: 0.20, green: 0.60, blue: 0.80)
 ]
@@ -197,7 +197,7 @@ func drawBackdrop(
     progress: Double
 ) {
     let palette = style.palette
-    let shade = 0.25 + 0.2 * sin(progress * .pi + style.phase)
+    let shade = 0.45 + 0.15 * sin(progress * .pi + style.phase)
     let widthValue = CGFloat(width)
     let heightValue = CGFloat(height)
     context.setFillColor(
@@ -240,7 +240,7 @@ func drawOrbit(
     let angle = CGFloat(progress * 2 * .pi + style.phase)
     let circleX = widthValue / 2 + cos(angle) * orbitRadius
     let circleY = heightValue / 2 + sin(angle) * orbitRadius
-    context.setFillColor(CGColor(red: 1, green: 0.92, blue: 0.35, alpha: 0.9))
+    context.setFillColor(CGColor(red: 0.96, green: 0.96, blue: 0.92, alpha: 0.9))
     context.fillEllipse(in: CGRect(
         x: circleX - 46,
         y: circleY - 46,
