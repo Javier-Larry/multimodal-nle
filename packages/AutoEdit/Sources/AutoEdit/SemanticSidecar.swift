@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public enum SemanticSidecarError: Error, Equatable, Sendable {
@@ -124,16 +125,17 @@ public final class SemanticSidecar {
     }
 
     public func stop() {
-        if let client = try? SemanticClient(socketPath: socketPath) {
-            try? client.shutdown()
-        }
-        if let process {
-            let deadline = Date().addingTimeInterval(2)
+        // The server is single-threaded, so a graceful shutdown request can
+        // wait forever behind an open client connection. Terminate instead;
+        // every cache write has already completed by the time we stop.
+        if let process, process.isRunning {
+            process.terminate()
+            let deadline = Date().addingTimeInterval(1)
             while process.isRunning, Date() < deadline {
-                Thread.sleep(forTimeInterval: 0.05)
+                Thread.sleep(forTimeInterval: 0.02)
             }
             if process.isRunning {
-                process.terminate()
+                kill(process.processIdentifier, SIGKILL)
             }
             process.waitUntilExit()
         }
