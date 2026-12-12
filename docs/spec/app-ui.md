@@ -17,6 +17,7 @@ with snapshot undo and rebuilds the preview.
 | 音频 | audio tracks / viewer / mixer + full-width timeline | gain, fades, original audio |
 | 调色 | clips / viewer / effect chain, bottom primaries + scopes | grade and key |
 | 交付 | render settings / summary / export history | render H.264/HEVC/ProRes |
+| AI 对话 | chat history + composer + generation settings | state intent, generate a candidate, apply |
 
 A bottom page switcher selects the page. Fusion, Fairlight, multicam, title and
 effects libraries, and node graphs are intentionally absent.
@@ -156,6 +157,17 @@ effects libraries, and node graphs are intentionally absent.
 - Export goes through `SequenceExporter`; progress and cancel update the current
   job.
 - Export history is in-memory (last 10 jobs). A persistent render queue is later.
+
+## AI conversation page
+
+- The toolbar AI button opens the dedicated **AI 对话** page (fifth page).
+- Left: chat history with user/assistant bubbles, generation stage, candidate
+  summary, apply button. Right: provider picker, model/key settings, theme,
+  style, pacing, duration, media count.
+- Local mode works without a key; cloud mode is disabled until Keychain has a
+  key. Errors are shown verbatim; nothing is applied without the button.
+- Template selection inside the conversation is the next increment; the P4
+  template engine is available through `nle-template`.
 
 ## Assistant panel
 

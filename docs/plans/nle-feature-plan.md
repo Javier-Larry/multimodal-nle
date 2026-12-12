@@ -523,6 +523,22 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
 - **未做**：流式输出、token 统计、把计划应用到已有时间线（缺 `create_sequence` 工具）、
   多候选搜索、字幕 burn-in。
 
+### P4 内容模板与独立 AI 对话页 — ✅ 已完成（2026-12-12）
+- 模板是数据计划，不是渲染分支：`TemplatePlan`（口播/画面/文字/音乐/总时长）由
+  `TemplateCompiler` 落成普通 V1/V2/文字/音频片段。
+- 测评模板：片头（标题 + 主播名字条）→ 按句铺照片/相机视频 → 片尾；照片按宽高比
+  满屏 fill，默认 Ken Burns；文字与运镜全部是普通关键帧。
+- Vlog 模板：BeatAnalyzer 节拍切点（fastCut 1 拍、moderate 2 拍、slowBurn 4 拍）、
+  音乐、片头/片尾。
+- 评分：`TemplateScore`（画面覆盖、片头片尾、技术项），gate 覆盖 ≥0.8。
+- App：新增独立「AI 对话」页（第五页），工具栏 AI 直接进入；对话历史、生成阶段、
+  候选摘要、应用（一步 undo）。设置页仍用厂商预设 + Keychain。
+- **出口**：`p4-review-demo.mp4`（18.5s、8 口播镜头、9 个 B-roll、3 个文字层、
+  覆盖 1.00、照片四角非黑）；`p4-vlog-demo.mp4`（12s、11 镜、128 BPM 卡点）。
+  AutoEdit 42、AppUI 73；SwiftLint 0；xcodebuild app test 通过。
+- **未做**：对话内模板选择、教程/访谈模板、逐字文字动画、照片 fit/fill 单张切换、
+  对话式重剪选中片段。
+
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。

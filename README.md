@@ -8,7 +8,7 @@ plays a preview of the layered timeline, and supports undo/redo; L2 uses a
 custom Metal compositor for transforms, opacity, blend modes, transitions,
 per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
 shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
-exports H.264/HEVC/ProRes, and saves `.mnle` project documents. A headless auto-edit loop analyzes music, plans seeded beat-montage candidates, scores them with a deterministic structural evaluator, refines the winner, and exports a probed MP4 plus a `.mnle` proposal and JSON report. A local semantic sidecar transcribes talking-head audio with whisper-small, detects shots, embeds frames with Chinese-CLIP, and drives a transcript/B-roll rough cut. A P3 planner layer adds a local theme planner plus a user-keyed cloud planner (OpenAI/Anthropic/DeepSeek/Gemini/custom) whose key lives in Keychain and whose vision input is a storyboard the sidecar extracts locally. The app now uses
+exports H.264/HEVC/ProRes, and saves `.mnle` project documents. A headless auto-edit loop analyzes music, plans seeded beat-montage candidates, scores them with a deterministic structural evaluator, refines the winner, and exports a probed MP4 plus a `.mnle` proposal and JSON report. A local semantic sidecar transcribes talking-head audio with whisper-small, detects shots, embeds frames with Chinese-CLIP, and drives a transcript/B-roll rough cut. A P3 planner layer adds a local theme planner plus a user-keyed cloud planner (OpenAI/Anthropic/DeepSeek/Gemini/custom) whose key lives in Keychain and whose vision input is a storyboard the sidecar extracts locally. P4 adds structured content templates (camera review, vlog) with first-class photos, Ken Burns/pan/push motion, animated titles/name cards, intro/outro, and a dedicated AI conversation page. The app now uses
 a Resolve-style four-page shell (剪辑 / 音频 / 调色 / 交付) with a CapCut-style action
 strip: icon + Chinese-label buttons, direct preview manipulation
 (move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
@@ -107,8 +107,11 @@ swiftlint --strict
   `SemanticClient`/`SemanticSidecar`, transcript-driven cuts with filler/pause
   removal, Chinese-CLIP B-roll retrieval, `nle-narrative`, and narrative scores
   (coverage, relevance). P3: `ThemeMontagePlanner`, `AgentClient`/`AgentSidecar`,
-  `LLMPlanCompiler`, and the `nle-agent` CLI. 39 tests. P1 is model-free; P2 uses
-  local models only; P3 cloud mode needs the user's key.
+  `LLMPlanCompiler`, and the `nle-agent` CLI. P4: `TemplatePlanner`/
+  `TemplateCompiler` for camera-review and vlog templates, first-class photos
+  with fill/Ken Burns, animated text and intro/outro, and the `nle-template`
+  CLI; 42 tests. P1 is model-free; P2 uses local models only; P3/P4 cloud mode
+  needs the user's key.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -135,7 +138,7 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 72 tests. Photos and transparent PNGs import as 3-second still clips
+  feature; 73 tests. Photos and transparent PNGs import as 3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
@@ -175,9 +178,10 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 
 ## Not implemented yet
 
-- Auto-edit limits: no streaming/token accounting, constant tempo only
-  (80...180 BPM), no subtitle burn-in, one talking asset per run, and a fresh
-  sequence is written rather than editing an existing timeline.
+- Auto-edit limits: template selection inside the chat, tutorials/interviews,
+  subtitle burn-in, streaming/token accounting, constant tempo only
+  (80...180 BPM), one talking asset per review, and a fresh sequence is written
+  rather than editing an existing timeline.
 - LanceDB (the v0 index is JSON/npz + brute-force cosine), CLIP/SAM.
 - Group transforms, ramps, and transitions on the nested clip itself; nested
   placement is not in the agent tool schema yet.
@@ -190,10 +194,12 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
   loop wiring.
 - Golden-file comparison for export.
 
-The next implementation step is P4: open creative/style transfer, applying a
-plan to an existing timeline (needs `create_sequence`/nested tools), subtitle
-tools, and a persistent render queue. The tool schema for nested-sequence
-placement will be designed together with that layer.
+The next step is P5: pick and switch templates inside the AI conversation,
+add tutorial/interview templates, conversational re-cutting of a selected
+segment, and style transfer. Applying a plan to an existing timeline still
+needs `create_sequence`/nested tools; subtitle tools and a persistent render
+queue remain open. The tool schema for nested-sequence placement will be
+designed together with that layer.
 
 ## Toolchain
 
