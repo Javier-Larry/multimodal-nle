@@ -1,12 +1,38 @@
 // Mask vertices use the conventional x/y pair; longer names hurt clarity.
 // swiftlint:disable identifier_name
 
-/// One normalized vertex of a clip mask.
+/// A cubic control handle relative to its mask vertex. Values are normalized
+/// offsets, so a handle at (0.1, 0) sits 10% of the frame to the right.
+public struct MaskHandle: Hashable, Sendable, Codable {
+    public let dx: Double
+    public let dy: Double
+
+    public init(dx: Double, dy: Double) throws(TimelineModelError) {
+        guard
+            dx.isFinite, dy.isFinite,
+            (-0.5...0.5).contains(dx),
+            (-0.5...0.5).contains(dy)
+        else {
+            throw .invalidMask
+        }
+        self.dx = dx
+        self.dy = dy
+    }
+}
+
+/// One normalized vertex of a clip mask, with optional cubic handles.
 public struct MaskPoint: Hashable, Sendable, Codable {
     public let x: Double
     public let y: Double
+    public let inHandle: MaskHandle?
+    public let outHandle: MaskHandle?
 
-    public init(x: Double, y: Double) throws(TimelineModelError) {
+    public init(
+        x: Double,
+        y: Double,
+        inHandle: MaskHandle? = nil,
+        outHandle: MaskHandle? = nil
+    ) throws(TimelineModelError) {
         guard
             x.isFinite, y.isFinite,
             (0...1).contains(x),
@@ -16,11 +42,15 @@ public struct MaskPoint: Hashable, Sendable, Codable {
         }
         self.x = x
         self.y = y
+        self.inHandle = inHandle
+        self.outHandle = outHandle
     }
 
     private enum CodingKeys: String, CodingKey {
         case x
         case y
+        case inHandle
+        case outHandle
     }
 
     public init(from decoder: Decoder) throws {
@@ -28,7 +58,15 @@ public struct MaskPoint: Hashable, Sendable, Codable {
         do {
             try self.init(
                 x: container.decode(Double.self, forKey: .x),
-                y: container.decode(Double.self, forKey: .y)
+                y: container.decode(Double.self, forKey: .y),
+                inHandle: container.decodeIfPresent(
+                    MaskHandle.self,
+                    forKey: .inHandle
+                ),
+                outHandle: container.decodeIfPresent(
+                    MaskHandle.self,
+                    forKey: .outHandle
+                )
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -37,6 +75,14 @@ public struct MaskPoint: Hashable, Sendable, Codable {
                 debugDescription: "Invalid mask point: \(error)"
             )
         }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(x, forKey: .x)
+        try container.encode(y, forKey: .y)
+        try container.encodeIfPresent(inHandle, forKey: .inHandle)
+        try container.encodeIfPresent(outHandle, forKey: .outHandle)
     }
 }
 

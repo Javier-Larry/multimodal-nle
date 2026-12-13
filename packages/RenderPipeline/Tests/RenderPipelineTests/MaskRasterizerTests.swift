@@ -132,3 +132,44 @@ struct SmoothMaskRasterizerTests {
         #expect(smoothCoverage.value(column: 32, row: 32) > 0.99)
     }
 }
+
+@Suite("Bezier mask rasterizer")
+struct BezierMaskRasterizerTests {
+    @Test("outward handles bulge the polygon edge")
+    func bulge() throws {
+        let straight = try [
+            MaskPoint(x: 0.2, y: 0.2),
+            MaskPoint(x: 0.8, y: 0.2),
+            MaskPoint(x: 0.8, y: 0.8),
+            MaskPoint(x: 0.2, y: 0.8)
+        ]
+        let curved = try [
+            MaskPoint(
+                x: 0.2,
+                y: 0.2,
+                outHandle: MaskHandle(dx: 0, dy: -0.2)
+            ),
+            MaskPoint(
+                x: 0.8,
+                y: 0.2,
+                inHandle: MaskHandle(dx: 0, dy: -0.2)
+            ),
+            MaskPoint(x: 0.8, y: 0.8),
+            MaskPoint(x: 0.2, y: 0.8)
+        ]
+        let sharp = try #require(
+            MaskRasterizer.coverage(
+                masks: [ClipMask(points: straight)],
+                size: 64
+            )
+        )
+        let smooth = try #require(
+            MaskRasterizer.coverage(
+                masks: [ClipMask(points: curved)],
+                size: 64
+            )
+        )
+        #expect(sharp.value(column: 32, row: 8) == 0)
+        #expect(smooth.value(column: 32, row: 8) > 0.5)
+    }
+}

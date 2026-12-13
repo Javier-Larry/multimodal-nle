@@ -180,4 +180,17 @@ struct ClipMaskTests {
             _ = try ClipMask(points: try triangle(), smoothing: 1.2)
         }
     }
+
+    @Test("bezier handles round-trip and are bounded")
+    func handles() throws {
+        let handle = try MaskHandle(dx: 0.1, dy: -0.2)
+        let point = try MaskPoint(x: 0.5, y: 0.5, outHandle: handle)
+        let data = try JSONEncoder().encode(point)
+        let decoded = try JSONDecoder().decode(MaskPoint.self, from: data)
+        #expect(decoded == point)
+        #expect(decoded.outHandle == handle)
+        #expect(throws: TimelineModelError.invalidMask) {
+            _ = try MaskHandle(dx: 0.8, dy: 0)
+        }
+    }
 }

@@ -64,6 +64,66 @@ public enum MaskRasterizer {
         return MaskCoverage(size: size, bytes: bytes)
     }
 
+    /// Flattens cubic segments when either endpoint carries a handle. Straight
+    /// edges stay one segment, so existing masks rasterize exactly as before.
+    private static func flattened(
+        _ points: [MaskPoint]
+    ) -> [(x: Double, y: Double)] {
+        guard points.contains(where: {
+            $0.inHandle != nil || $0.outHandle != nil
+        }) else {
+            return points.map { (x: $0.x, y: $0.y) }
+        }
+        var result: [(x: Double, y: Double)] = []
+        let steps = 12
+        for index in points.indices {
+            let start = points[index]
+            let end = points[(index + 1) % points.count]
+            let control1 = (
+                x: start.x + (start.outHandle?.dx ?? 0),
+                y: start.y + (start.outHandle?.dy ?? 0)
+            )
+            let control2 = (
+                x: end.x + (end.inHandle?.dx ?? 0),
+                y: end.y + (end.inHandle?.dy ?? 0)
+            )
+            if start.outHandle == nil, end.inHandle == nil {
+                result.append((x: start.x, y: start.y))
+                continue
+            }
+            for step in 0..<steps {
+                let progress = Double(step) / Double(steps)
+                result.append(cubic(
+                    start,
+                    control1,
+                    control2,
+                    end,
+                    progress
+                ))
+            }
+        }
+        return result
+    }
+
+    private static func cubic(
+        _ start: MaskPoint,
+        _ control1: (x: Double, y: Double),
+        _ control2: (x: Double, y: Double),
+        _ end: MaskPoint,
+        _ progress: Double
+    ) -> (x: Double, y: Double) {
+        let one = 1 - progress
+        let pointX = one * one * one * start.x
+            + 3 * one * one * progress * control1.x
+            + 3 * one * progress * progress * control2.x
+            + progress * progress * progress * end.x
+        let pointY = one * one * one * start.y
+            + 3 * one * one * progress * control1.y
+            + 3 * one * progress * progress * control2.y
+            + progress * progress * progress * end.y
+        return (x: pointX, y: pointY)
+    }
+
     /// Chaikin corner cutting: each edge becomes two points at 1/4 and 3/4.
     /// Three iterations approximate a rounded bezier outline without storing
     /// control handles in the model.
@@ -94,7 +154,7 @@ public enum MaskRasterizer {
         size: Int,
         step: Double
     ) {
-        var polygon = mask.points.map { (x: $0.x, y: $0.y) }
+        var polygon = flattened(mask.points)
         let iterations = Int((mask.smoothing * 3).rounded())
         for _ in 0..<iterations {
             polygon = smoothed(polygon)

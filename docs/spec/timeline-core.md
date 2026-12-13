@@ -185,6 +185,12 @@ ClipMask
 MaskPoint
   x: Double                     // 0...1 normalized clip coordinate
   y: Double                     // 0...1, top-down
+  inHandle: MaskHandle?         // cubic control offset into this vertex
+  outHandle: MaskHandle?        // cubic control offset out of this vertex
+
+MaskHandle
+  dx: Double                    // -0.5...0.5 normalized frame width
+  dy: Double                    // -0.5...0.5 normalized frame height
 
 Transition
   kind: crossDissolve | wipe | slide
