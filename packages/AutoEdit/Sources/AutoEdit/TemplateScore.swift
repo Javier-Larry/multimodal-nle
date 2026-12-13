@@ -123,7 +123,9 @@ public enum TemplateEvaluator {
         let covered = eligible.filter { clip in
             overlayStarts.contains { abs($0 - EditTime.seconds(clip.destRange.start)) <= 0.05 }
         }.count
-        let coverage = plan.template == .vlog || eligible.isEmpty
+        let coverage = plan.template == .vlog
+            || plan.template == .promo
+            || eligible.isEmpty
             ? 1
             : Double(covered) / Double(eligible.count)
         let hasIntro = plan.texts.contains { $0.role == .title }

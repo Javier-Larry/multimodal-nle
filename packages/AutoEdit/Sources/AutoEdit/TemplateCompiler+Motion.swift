@@ -13,15 +13,67 @@ extension TemplateCompiler {
             return nil
         }
         let range = try TimeRange(start: .zero, end: plan.totalDuration)
+        let gain = plan.template == .review || plan.template == .tutorial
+            || plan.template == .interview
+            ? 0.22
+            : 0.9
+        let keyframes = plan.duckMusic && !plan.speech.isEmpty
+            ? try duckingKeyframes(
+                speech: plan.speech.map(\.destRange),
+                total: plan.totalDuration
+            )
+            : []
         let clip = try Clip(
             assetID: musicID,
             sourceRange: range,
             destRange: range,
             audio: try ClipAudioSettings(
-                gain: plan.template == .review ? 0.22 : 0.9
+                gain: gain,
+                volumeKeyframes: keyframes
             )
         )
         return try Track(kind: .audio, name: "A1 · 音乐", clips: [clip])
+    }
+
+    /// Lowers the music bed while narration plays and restores it in gaps.
+    /// The keyframes are ordinary audio automation, so the user can edit them.
+    static func duckingKeyframes(
+        speech: [TimeRange],
+        total: RationalTime
+    ) throws -> [AudioKeyframe] {
+        let totalSeconds = EditTime.seconds(total)
+        guard totalSeconds > 0.2 else { return [] }
+        var events: [(Double, Double)] = [(0, 1)]
+        for range in speech.sorted(by: { $0.start < $1.start }) {
+            let start = max(0, EditTime.seconds(range.start) - 0.15)
+            let duckIn = EditTime.seconds(range.start) + 0.05
+            let duckOut = max(duckIn + 0.05, EditTime.seconds(range.end) - 0.05)
+            let release = EditTime.seconds(range.end) + 0.2
+            events.append((start, 1))
+            events.append((duckIn, 0.4))
+            events.append((duckOut, 0.4))
+            if release < totalSeconds {
+                events.append((release, 1))
+            }
+        }
+        var keyframes: [AudioKeyframe] = []
+        var previous: RationalTime?
+        for (time, gain) in events.sorted(by: { $0.0 < $1.0 }) {
+            guard time >= 0, time < totalSeconds,
+                  let moment = EditTime.time(
+                      seconds: time,
+                      denominator: 1000
+                  ),
+                  previous.map({ moment > $0 }) ?? true
+            else {
+                continue
+            }
+            keyframes.append(
+                try AudioKeyframe(time: moment, gain: gain)
+            )
+            previous = moment
+        }
+        return keyframes
     }
 
     static func animation(

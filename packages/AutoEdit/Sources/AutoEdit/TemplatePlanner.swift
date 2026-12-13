@@ -11,6 +11,11 @@ public struct TemplateRequest: Sendable {
     public let targetDuration: RationalTime?
     public let musicAssetID: AssetID?
     public let typewriterTitle: Bool
+    /// Marketing copy used by the promo template. Empty means the promo only
+    /// shows the title and outro.
+    public let tagline: String
+    public let subtitles: Bool
+    public let duckMusic: Bool
 
     public init(
         title: String,
@@ -20,7 +25,10 @@ public struct TemplateRequest: Sendable {
         pacing: EditPacing = .fastCut,
         targetDuration: RationalTime? = nil,
         musicAssetID: AssetID? = nil,
-        typewriterTitle: Bool = false
+        typewriterTitle: Bool = false,
+        tagline: String = "",
+        subtitles: Bool = false,
+        duckMusic: Bool = true
     ) {
         self.title = title
         self.template = template
@@ -30,6 +38,9 @@ public struct TemplateRequest: Sendable {
         self.targetDuration = targetDuration
         self.musicAssetID = musicAssetID
         self.typewriterTitle = typewriterTitle
+        self.tagline = tagline
+        self.subtitles = subtitles
+        self.duckMusic = duckMusic
     }
 }
 
@@ -55,6 +66,12 @@ public struct TemplatePlanner: Sendable {
             )
         case .vlog:
             return try vlogPlan(
+                request: request,
+                catalog: catalog,
+                beats: beats
+            )
+        case .promo:
+            return try promoPlan(
                 request: request,
                 catalog: catalog,
                 beats: beats

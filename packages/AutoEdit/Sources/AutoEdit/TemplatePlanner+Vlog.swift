@@ -53,6 +53,98 @@ extension TemplatePlanner {
         )
     }
 
+    func promoPlan(
+        request: TemplateRequest,
+        catalog: MediaCatalog,
+        beats: BeatGrid?
+    ) throws -> TemplatePlan {
+        let visuals = visualAssets(
+            catalog: catalog,
+            talkID: nil,
+            musicID: request.musicAssetID
+        )
+        guard !visuals.isEmpty else {
+            throw EditPlanError.noUsableAssets
+        }
+        let introSeconds = 1.4
+        let outroSeconds = 1.8
+        let layout = vlogLayout(
+            request: request,
+            visuals: visuals,
+            beats: beats,
+            introSeconds: introSeconds,
+            outroSeconds: outroSeconds
+        )
+        let total = layout.outroStart + outroSeconds
+        guard let totalTime = EditTime.time(seconds: total) else {
+            throw NarrativeError.invalidTime
+        }
+        return TemplatePlan(
+            title: request.title,
+            template: .promo,
+            speech: layout.clips,
+            overlays: [],
+            texts: try promoTexts(
+                request: request,
+                introSeconds: introSeconds,
+                outroStart: layout.outroStart,
+                outroSeconds: outroSeconds
+            ),
+            musicAssetID: request.musicAssetID,
+            totalDuration: totalTime,
+            warnings: layout.warnings
+        )
+    }
+
+    private func promoTexts(
+        request: TemplateRequest,
+        introSeconds: Double,
+        outroStart: Double,
+        outroSeconds: Double
+    ) throws -> [TemplateTextClip] {
+        guard let introRange = range(
+            start: 0.2,
+            duration: introSeconds - 0.1
+        ), let outroRange = range(
+            start: outroStart + 0.2,
+            duration: outroSeconds - 0.2
+        ) else {
+            throw NarrativeError.invalidTime
+        }
+        var texts = [
+            TemplateTextClip(
+                content: request.title,
+                destRange: introRange,
+                role: .title,
+                positionY: -0.16,
+                entrance: request.typewriterTitle ? .typewriter : .slideUp
+            )
+        ]
+        let tagline = request.tagline.trimmingCharacters(in: .whitespaces)
+        if !tagline.isEmpty,
+           let taglineRange = range(start: introSeconds + 0.15, duration: 2.2) {
+            texts.append(
+                TemplateTextClip(
+                    content: tagline,
+                    destRange: taglineRange,
+                    role: .chapter,
+                    positionY: 0,
+                    entrance: .fade
+                )
+            )
+        }
+        texts.append(
+            TemplateTextClip(
+                content: "了解更多",
+                destRange: outroRange,
+                role: .outro,
+                positionY: 0,
+                entrance: .fade
+            )
+        )
+        return texts
+    }
+
     private func vlogTexts(
         request: TemplateRequest,
         introSeconds: Double,

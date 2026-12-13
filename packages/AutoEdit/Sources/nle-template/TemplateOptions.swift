@@ -27,6 +27,9 @@ struct TemplateOptions {
     let pacing: EditPacing
     let frameRate: RationalTime
     let typewriterTitle: Bool
+    let tagline: String
+    let subtitles: Bool
+    let duckMusic: Bool
     let outputURL: URL
     let projectURL: URL
     let reportURL: URL
@@ -34,7 +37,8 @@ struct TemplateOptions {
     private static let allowedFlags: Set<String> = [
         "--template", "--talk", "--assets", "--asset", "--music", "--title",
         "--host", "--duration", "--style", "--pacing", "--frame-rate",
-        "--typewriter", "--output", "--project", "--report"
+        "--typewriter", "--tagline", "--subtitles", "--no-duck",
+        "--output", "--project", "--report"
     ]
 
     init(arguments: [String]) throws {
@@ -45,7 +49,7 @@ struct TemplateOptions {
         }
         let templateRaw = try Parser.single(values, "--template") ?? "review"
         guard let template = EditTemplateKind(rawValue: templateRaw) else {
-            throw ParseError.message("--template 只支持 review/vlog")
+            throw ParseError.message("--template 只支持 review/vlog/tutorial/interview/promo")
         }
         self.template = template
         self.title = try Parser.single(values, "--title") ?? "新视频"
@@ -73,15 +77,10 @@ struct TemplateOptions {
         self.style = try Parser.style(values)
         self.pacing = try Parser.pacing(values)
         self.typewriterTitle = values["--typewriter"] != nil
-        self.frameRate = try RationalTime(
-            num: Int64(try Parser.intValue(
-                values,
-                "--frame-rate",
-                fallback: 30,
-                range: 1...120
-            )),
-            den: 1
-        )
+        self.tagline = try Parser.single(values, "--tagline") ?? ""
+        self.subtitles = values["--subtitles"] != nil
+        self.duckMusic = values["--no-duck"] == nil
+        self.frameRate = try Parser.frameRate(values)
         let outputs = try Parser.outputs(values)
         self.outputURL = outputs.output
         self.projectURL = outputs.project
@@ -98,7 +97,7 @@ private enum Parser {
             if flag == "--help" || flag == "-h" {
                 throw TemplateOptions.ParseError.help
             }
-            if flag == "--typewriter" {
+            if ["--typewriter", "--subtitles", "--no-duck"].contains(flag) {
                 result[flag] = ["true"]
                 index += 1
                 continue
@@ -148,6 +147,18 @@ private enum Parser {
             throw TemplateOptions.ParseError.message("缺少 --assets")
         }
         return paths.map { URL(fileURLWithPath: $0).standardizedFileURL }
+    }
+
+    static func frameRate(
+        _ values: [String: [String]]
+    ) throws -> RationalTime {
+        let rate = try intValue(
+            values,
+            "--frame-rate",
+            fallback: 30,
+            range: 1...120
+        )
+        return try RationalTime(num: Int64(rate), den: 1)
     }
 
     static func style(_ values: [String: [String]]) throws -> EditStyle {

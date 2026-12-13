@@ -282,4 +282,117 @@ struct TemplatePlannerTests { // swiftlint:disable:this type_body_length
         #expect(!compiled.sequence.tracks.contains { $0.name.contains("B-roll") })
         #expect(TemplateGates.standard.passes(TemplateEvaluator.evaluate(plan: plan)))
     }
+
+    @Test("subtitles split long sentences and follow dest time")
+    func subtitleBuilder() throws {
+        let pieces = SubtitleBuilder.chunks(
+            "这是特别长的一句口播，需要被切成几行才放得下。",
+            maxCharacters: 10
+        )
+        #expect(pieces.count > 1)
+        #expect(pieces.allSatisfy { $0.count <= 10 })
+        guard let total = EditTime.time(seconds: 6),
+              let destination = try? TimeRange(start: .zero, end: total) else {
+            return
+        }
+        let clips = SubtitleBuilder.clips(
+            cuts: [SpeechSegment(start: 0, end: 6, text: "这是特别长的一句口播，需要被切开。")],
+            destinations: [destination],
+            maxCharacters: 8
+        )
+        #expect(clips.count > 1)
+        #expect(clips.allSatisfy { $0.role == .subtitle })
+        #expect(clips.first?.destRange.start == .zero)
+        #expect(clips.last?.destRange.end == total)
+        for pair in zip(clips, clips.dropFirst()) {
+            #expect(pair.0.destRange.end <= pair.1.destRange.start)
+        }
+    }
+
+    @Test("review plans subtitles and ducks music under narration")
+    func subtitlesPlan() throws {
+        let fixture = try makeFixture()
+        guard let musicDuration = EditTime.time(seconds: 30) else { return }
+        let music = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/music.m4a"),
+            duration: musicDuration
+        )
+        let catalog = try MediaCatalog(assets: fixture.catalog.assets + [music])
+        let plan = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "字幕测评",
+                template: .review,
+                hostName: "",
+                musicAssetID: music.id,
+                subtitles: true,
+                duckMusic: true
+            ),
+            analysis: fixture.analysis,
+            catalog: catalog,
+            beats: nil,
+            search: { self.search($0, fixture: fixture) }
+        )
+        #expect(!plan.subtitles.isEmpty)
+        #expect(plan.duckMusic)
+        let compiled = try TemplateCompiler.compile(
+            plan: plan,
+            catalog: catalog,
+            frameRate: try RationalTime(num: 30, den: 1)
+        )
+        #expect(compiled.sequence.tracks.contains { $0.name.contains("subtitle") })
+        let musicClip = try #require(
+            compiled.sequence.tracks
+                .first { $0.kind == .audio }?
+                .clips.first
+        )
+        let keyframes = musicClip.audio.volumeKeyframes
+        #expect(keyframes.count > 2)
+        #expect(zip(keyframes, keyframes.dropFirst()).allSatisfy { $0.time < $1.time })
+        #expect(keyframes.contains { $0.gain < 0.5 })
+    }
+
+    @Test("promo template is visual-only with title, tagline and outro")
+    func promoPlan() throws {
+        let fixture = try makeFixture()
+        guard let target = EditTime.time(seconds: 8),
+              let musicDuration = EditTime.time(seconds: 30) else { return }
+        let music = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/music.m4a"),
+            duration: musicDuration
+        )
+        let catalog = try MediaCatalog(
+            assets: [fixture.photo, fixture.broll, music]
+        )
+        let beats = try AutoEditFixtures.beats(bpm: 120, seconds: 20)
+        let plan = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "新品上架",
+                template: .promo,
+                targetDuration: target,
+                musicAssetID: music.id,
+                tagline: "轻一点，更快一点"
+            ),
+            analysis: nil,
+            catalog: catalog,
+            beats: beats,
+            search: { _ in [] }
+        )
+        #expect(plan.template == .promo)
+        #expect(!plan.speech.isEmpty)
+        #expect(plan.texts.contains { $0.role == .title })
+        #expect(plan.texts.contains { $0.content == "轻一点，更快一点" })
+        #expect(plan.texts.contains { $0.role == .outro })
+        #expect(abs(EditTime.seconds(plan.totalDuration) - 8) < 0.1)
+        #expect(!plan.duckMusic)
+        let score = TemplateEvaluator.evaluate(plan: plan)
+        #expect(score.transcriptCoverage == 1)
+        #expect(TemplateGates.standard.passes(score))
+        let compiled = try TemplateCompiler.compile(
+            plan: plan,
+            catalog: catalog,
+            frameRate: try RationalTime(num: 30, den: 1)
+        )
+        #expect(compiled.sequence.tracks.contains { $0.name == "V1 · 画面" })
+        #expect(!compiled.sequence.tracks.contains { $0.name.contains("口播") })
+    }
 }

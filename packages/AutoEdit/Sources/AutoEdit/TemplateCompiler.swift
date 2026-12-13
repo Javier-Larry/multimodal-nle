@@ -30,6 +30,12 @@ public struct CompiledTemplate: Sendable {
 }
 
 public enum TemplateCompiler {
+    static let narrationTemplates: Set<EditTemplateKind> = [
+        .review,
+        .tutorial,
+        .interview
+    ]
+
     public static func compile(
         plan: TemplatePlan,
         catalog: MediaCatalog,
@@ -46,7 +52,7 @@ public enum TemplateCompiler {
             throw NarrativeError.emptyPlan
         }
         var tracks: [Track] = []
-        tracks.append(contentsOf: try textTracks(plan.texts))
+        tracks.append(contentsOf: try textTracks(plan.texts + plan.subtitles))
         if !overlayClips.isEmpty {
             tracks.append(
                 try Track(kind: .video, name: "V2 · B-roll", clips: overlayClips)
@@ -56,7 +62,9 @@ public enum TemplateCompiler {
             tracks.append(
                 try Track(
                     kind: .video,
-                    name: plan.template == .review ? "V1 · 口播" : "V1 · 画面",
+                    name: narrationTemplates.contains(plan.template)
+                        ? "V1 · 口播"
+                        : "V1 · 画面",
                     clips: speechClips
                 )
             )
@@ -64,7 +72,7 @@ public enum TemplateCompiler {
         if let music = try musicTrack(plan: plan, catalog: catalog) {
             tracks.append(music)
         }
-        let markers = plan.texts.map {
+        let markers = (plan.texts + plan.subtitles).map {
             Marker(time: $0.destRange.start, name: $0.role.rawValue)
         }
         let sequence = try Sequence(
@@ -87,7 +95,13 @@ public enum TemplateCompiler {
     private static func textTracks(
         _ texts: [TemplateTextClip]
     ) throws -> [Track] {
-        let order: [TemplateTextRole] = [.title, .nameCard, .chapter, .outro]
+        let order: [TemplateTextRole] = [
+            .title,
+            .nameCard,
+            .chapter,
+            .outro,
+            .subtitle
+        ]
         var tracks: [Track] = []
         for role in order {
             let clips = try texts
@@ -141,16 +155,22 @@ public enum TemplateCompiler {
         source: TemplateTextClip,
         positionX: Double
     ) throws -> Clip {
+        let isSubtitle = source.role == .subtitle
         let text = try ClipText(
             content: content,
             fontName: "PingFangSC-Semibold",
             fontSize: fontSize(for: source.role),
             color: .white,
             alignment: .center,
-            strokeWidth: source.role == .nameCard ? 0 : 0.012,
+            strokeWidth: source.role == .nameCard
+                || isSubtitle
+                ? 0
+                : 0.012,
             strokeColor: .black,
-            backgroundColor: source.role == .nameCard ? .black : nil,
-            backgroundOpacity: 0.55
+            backgroundColor: source.role == .nameCard || isSubtitle
+                ? .black
+                : nil,
+            backgroundOpacity: isSubtitle ? 0.5 : 0.55
         )
         let animation = source.entrance == .typewriter
             ? try typewriterFade(duration: source.destRange.duration)
@@ -178,6 +198,7 @@ public enum TemplateCompiler {
         case .nameCard: 0.055
         case .outro: 0.1
         case .chapter: 0.08
+        case .subtitle: 0.048
         }
     }
 }

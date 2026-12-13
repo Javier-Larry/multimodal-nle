@@ -26,9 +26,9 @@ struct TemplateCommand {
     private static func printUsage() {
         print(
             """
-            用法：nle-template --template review|vlog --assets <素材...> [选项]
+            用法：nle-template --template review|vlog|tutorial|interview|promo --assets <素材...> [选项]
 
-              --template <name>     review（口播测评）或 vlog（卡点混剪）
+              --template <name>     review/tutorial/interview（口播）、vlog/promo（卡点）
               --talk <path>         review 的口播素材
               --assets <a,b,...>    照片和视频，逗号分隔；可重复 --asset
               --music <path>        vlog 背景音乐（review 可选）
@@ -39,6 +39,9 @@ struct TemplateCommand {
               --pacing <name>       fastCut | moderate | slowBurn
               --frame-rate <n>      默认 30
               --typewriter          标题逐字出现
+              --tagline <text>      宣传片副标题
+              --subtitles           口播生成字幕（烧录进导出）
+              --no-duck             不自动压低音乐
               --output <mp4>        默认 template.mp4
               --project <mnle>      默认与成片同名
               --report <json>       默认 <成片名>-report.json

@@ -77,17 +77,21 @@ enum TemplateRunner {
             pacing: options.pacing,
             targetDuration: options.targetDuration,
             musicAssetID: musicID,
-            typewriterTitle: options.typewriterTitle
+            typewriterTitle: options.typewriterTitle,
+            tagline: options.tagline,
+            subtitles: options.subtitles,
+            duckMusic: options.duckMusic
         )
         let plan: TemplatePlan
-        if options.template == .review {
+        switch options.template {
+        case .review, .tutorial, .interview:
             plan = try await reviewPlan(
                 request: request,
                 options: options,
                 catalog: catalog,
                 repoRoot: repoRoot
             )
-        } else {
+        case .vlog, .promo:
             plan = try await vlogPlan(
                 request: request,
                 options: options,

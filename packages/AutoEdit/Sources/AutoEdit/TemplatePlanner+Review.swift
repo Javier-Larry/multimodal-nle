@@ -8,7 +8,7 @@ struct TemplateReviewContext {
     let search: (String) throws -> [SemanticMatch]
 }
 
-private struct ReviewBody {
+struct ReviewBody {
     var speech: [TemplateClip] = []
     var overlays: [TemplateClip] = []
     var warnings: [String] = []
@@ -64,8 +64,35 @@ extension TemplatePlanner {
         guard let totalTime = EditTime.time(seconds: total) else {
             throw NarrativeError.invalidTime
         }
-        var texts = intro.texts
-        if let outroText {
+        return assembledPlan(
+            request: request,
+            inputs: inputs,
+            body: body,
+            assembly: ReviewAssembly(
+                intro: intro,
+                outroText: outroText,
+                overlays: overlays,
+                totalTime: totalTime
+            )
+        )
+    }
+
+    private struct ReviewAssembly {
+        let intro: ReviewIntro
+        let outroText: TemplateTextClip?
+        let overlays: [TemplateClip]
+        let totalTime: RationalTime
+    }
+
+    private func assembledPlan(
+        request: TemplateRequest,
+        inputs: ReviewInputs,
+        body sourceBody: ReviewBody,
+        assembly: ReviewAssembly
+    ) -> TemplatePlan {
+        var body = sourceBody
+        var texts = assembly.intro.texts
+        if let outroText = assembly.outroText {
             texts.append(outroText)
         }
         texts.append(contentsOf: variantTexts(
@@ -75,14 +102,22 @@ extension TemplatePlanner {
         body.warnings.append(contentsOf: visualWarnings(
             context: inputs.context
         ))
+        let subtitles = request.subtitles
+            ? SubtitleBuilder.clips(
+                cuts: inputs.cuts,
+                destinations: body.speech.map(\.destRange)
+            )
+            : []
         return TemplatePlan(
             title: request.title,
             template: request.template,
             speech: body.speech,
-            overlays: overlays,
+            overlays: assembly.overlays,
             texts: texts,
+            subtitles: subtitles,
             musicAssetID: request.musicAssetID,
-            totalDuration: totalTime,
+            duckMusic: request.duckMusic,
+            totalDuration: assembly.totalTime,
             warnings: body.warnings
         )
     }
@@ -131,54 +166,6 @@ extension TemplatePlanner {
             introSeconds: introSeconds,
             outroSeconds: outroSeconds
         )
-    }
-
-    private func variantTexts(
-        request: TemplateRequest,
-        body: ReviewBody
-    ) -> [TemplateTextClip] {
-        switch request.template {
-        case .tutorial:
-            return body.speech.enumerated().compactMap { index, clip in
-                guard index % 3 == 0,
-                      let range = range(
-                          start: EditTime.seconds(clip.destRange.start) + 0.1,
-                          duration: 1.3
-                      ) else {
-                    return nil
-                }
-                return TemplateTextClip(
-                    content: "第 \(index / 3 + 1) 步",
-                    destRange: range,
-                    role: .chapter,
-                    positionY: 0.28,
-                    entrance: .slideLeft
-                )
-            }
-        case .interview:
-            let host = request.hostName.trimmingCharacters(in: .whitespaces)
-            guard !host.isEmpty,
-                  let first = body.speech.first,
-                  let last = body.speech.last,
-                  let range = range(
-                      start: EditTime.seconds(first.destRange.start),
-                      duration: EditTime.seconds(last.destRange.end)
-                          - EditTime.seconds(first.destRange.start)
-                  ) else {
-                return []
-            }
-            return [
-                TemplateTextClip(
-                    content: host,
-                    destRange: range,
-                    role: .nameCard,
-                    positionY: 0.28,
-                    entrance: .none
-                )
-            ]
-        case .review, .vlog:
-            return []
-        }
     }
 
     private func assembledOverlays(

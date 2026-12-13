@@ -7,6 +7,7 @@ public enum EditTemplateKind: String, CaseIterable, Codable, Hashable, Sendable 
     case vlog
     case tutorial
     case interview
+    case promo
 
     public var displayName: String {
         switch self {
@@ -14,6 +15,15 @@ public enum EditTemplateKind: String, CaseIterable, Codable, Hashable, Sendable 
         case .vlog: "Vlog"
         case .tutorial: "教程"
         case .interview: "访谈"
+        case .promo: "宣传片"
+        }
+    }
+
+    /// Templates whose structure is driven by a talking-head transcript.
+    public var needsNarration: Bool {
+        switch self {
+        case .review, .tutorial, .interview: true
+        case .vlog, .promo: false
         }
     }
 }
@@ -42,6 +52,7 @@ public enum TemplateTextRole: String, Codable, Hashable, Sendable {
     case nameCard
     case outro
     case chapter
+    case subtitle
 }
 
 public struct TemplateClip: Codable, Hashable, Sendable {
@@ -119,7 +130,11 @@ public struct TemplatePlan: Codable, Sendable {
     public let speech: [TemplateClip]
     public let overlays: [TemplateClip]
     public let texts: [TemplateTextClip]
+    /// Narration subtitles mapped onto destination time. They are ordinary
+    /// text clips, so exporting the timeline burns them in.
+    public let subtitles: [TemplateTextClip]
     public let musicAssetID: AssetID?
+    public let duckMusic: Bool
     public let totalDuration: RationalTime
     public let warnings: [String]
 
@@ -129,7 +144,9 @@ public struct TemplatePlan: Codable, Sendable {
         speech: [TemplateClip],
         overlays: [TemplateClip],
         texts: [TemplateTextClip],
+        subtitles: [TemplateTextClip] = [],
         musicAssetID: AssetID?,
+        duckMusic: Bool = false,
         totalDuration: RationalTime,
         warnings: [String]
     ) {
@@ -138,7 +155,9 @@ public struct TemplatePlan: Codable, Sendable {
         self.speech = speech
         self.overlays = overlays
         self.texts = texts
+        self.subtitles = subtitles
         self.musicAssetID = musicAssetID
+        self.duckMusic = duckMusic
         self.totalDuration = totalDuration
         self.warnings = warnings
     }
@@ -149,8 +168,52 @@ public struct TemplatePlan: Codable, Sendable {
         case speech
         case overlays
         case texts
+        case subtitles
         case musicAssetID = "music_asset_id"
+        case duckMusic = "duck_music"
         case totalDuration = "total_duration"
         case warnings
+    }
+
+    /// Older reports predate subtitles and ducking, so both are optional.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.template = try container.decode(
+            EditTemplateKind.self,
+            forKey: .template
+        )
+        self.speech = try container.decode(
+            [TemplateClip].self,
+            forKey: .speech
+        )
+        self.overlays = try container.decode(
+            [TemplateClip].self,
+            forKey: .overlays
+        )
+        self.texts = try container.decode(
+            [TemplateTextClip].self,
+            forKey: .texts
+        )
+        self.subtitles = try container.decodeIfPresent(
+            [TemplateTextClip].self,
+            forKey: .subtitles
+        ) ?? []
+        self.musicAssetID = try container.decodeIfPresent(
+            AssetID.self,
+            forKey: .musicAssetID
+        )
+        self.duckMusic = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .duckMusic
+        ) ?? false
+        self.totalDuration = try container.decode(
+            RationalTime.self,
+            forKey: .totalDuration
+        )
+        self.warnings = try container.decode(
+            [String].self,
+            forKey: .warnings
+        )
     }
 }
