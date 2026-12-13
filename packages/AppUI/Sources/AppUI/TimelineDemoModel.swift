@@ -51,6 +51,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var renderJobs: [RenderJob] = []
     @Published public internal(set) var currentRenderJobID: UUID?
     @Published public internal(set) var missingAssetRefs: [AssetReference] = []
+    @Published public internal(set) var isTimeEffectProcessing = false
     @Published public internal(set) var assistantStage: String?
     @Published public internal(set) var assistantError: String?
     @Published public internal(set) var assistantCandidate: AssistantCandidate?

@@ -141,6 +141,10 @@ struct BasicClipTab: View {
                     Button("冻结帧") {
                         Task { await model.freezeFrameAtPlayhead() }
                     }
+                    Button("倒放") {
+                        Task { await model.reverseSelectedClip() }
+                    }
+                    .disabled(model.isTimeEffectProcessing)
                     Spacer()
                 }
                 .controlSize(.small)
