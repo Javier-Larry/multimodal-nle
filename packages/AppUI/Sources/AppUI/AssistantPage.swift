@@ -246,15 +246,13 @@ extension AssistantPage {
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
         }
-        if template != .tutorial && template != .interview {
-            Picker("背景音乐（可空）", selection: $musicID) {
-                Text("无").tag(AssetID?.none)
-                ForEach(model.musicAssetChoices, id: \.id) { choice in
-                    Text(choice.name).tag(AssetID?.some(choice.id))
-                }
+        Picker("背景音乐（可空）", selection: $musicID) {
+            Text("无").tag(AssetID?.none)
+            ForEach(model.musicAssetChoices, id: \.id) { choice in
+                Text(choice.name).tag(AssetID?.some(choice.id))
             }
-            .controlSize(.small)
         }
+        .controlSize(.small)
         if template == .promo {
             TextField("宣传语（可空）", text: $tagline)
                 .textFieldStyle(.roundedBorder)
