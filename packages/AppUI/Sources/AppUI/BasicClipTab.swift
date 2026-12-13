@@ -124,7 +124,30 @@ struct BasicClipTab: View {
                 }
                 Spacer()
             }
-            InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
+            if clip.sourceKind == .video {
+                HStack(spacing: 6) {
+                    Button("慢→快") {
+                        model.applySpeedRamp(
+                            startMultiplier: 0.6,
+                            endMultiplier: 1.6
+                        )
+                    }
+                    Button("快→慢") {
+                        model.applySpeedRamp(
+                            startMultiplier: 1.6,
+                            endMultiplier: 0.6
+                        )
+                    }
+                    Button("冻结帧") {
+                        Task { await model.freezeFrameAtPlayhead() }
+                    }
+                    Spacer()
+                }
+                .controlSize(.small)
+                InspectorHint("速度渐变会拆成 8 段普通片段，总时长不变。")
+            } else {
+                InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
+            }
         }
     }
 

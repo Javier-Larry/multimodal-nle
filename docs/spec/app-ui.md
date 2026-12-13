@@ -149,6 +149,11 @@ effects libraries, and node graphs are intentionally absent.
 - Lift/gamma/gain exposes R/G/B sliders for shadows, midtones, and highlights.
   Shot matching samples the selected clip and the previous clip on the same
   track, then writes a bounded exposure + per-channel gain grade.
+- Masks expose a smoothing slider: 0 keeps the polygon, 1 applies three rounds
+  of corner cutting for a bezier-like outline.
+- The clip inspector has “慢→快 / 快→慢” speed ramps (8 ordinary clips, total
+  duration unchanged) and “冻结帧” (renders the playhead frame to PNG and
+  inserts a 2-second image clip).
 
 
 - Clip strip selects the grading target.
