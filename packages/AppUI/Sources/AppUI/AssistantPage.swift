@@ -8,13 +8,14 @@ import TimelineCore
 /// without approval.
 struct AssistantPage: View {
     @ObservedObject var model: TimelineDemoModel
-    @StateObject private var settings = LLMSettingsStore()
-    private enum PageMode: String, CaseIterable {
+    @StateObject var settings = LLMSettingsStore()
+    enum PageMode: String, CaseIterable {
         case template = "模板"
         case free = "自由主题"
+        case agent = "剪辑指令"
     }
 
-    @State private var draft = ""
+    @State var draft = ""
     @State private var mode: PageMode = .template
     @State private var template: EditTemplateKind = .review
     @State private var talkID: AssetID?
@@ -29,7 +30,8 @@ struct AssistantPage: View {
     @State private var style: EditStyle = .energetic
     @State private var pacing: EditPacing = .fastCut
     @State private var duration: Double = 15
-    @State private var showsSettings = false
+    @State var showsSettings = false
+    @State var agentCandidateCount = 1
     @FocusState private var composerFocused: Bool
 
     var body: some View {
@@ -53,6 +55,9 @@ struct AssistantPage: View {
                         ForEach(model.assistantMessages) { message in
                             messageRow(message)
                         }
+                        if !model.agentStreamingText.isEmpty {
+                            agentStreamingBubble
+                        }
                         if let stage = model.assistantStage {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
@@ -61,6 +66,9 @@ struct AssistantPage: View {
                                     .foregroundStyle(EditorPalette.secondaryText)
                             }
                             .padding(.leading, 6)
+                        }
+                        if !model.agentCandidates.isEmpty {
+                            agentCandidateSection
                         }
                         if let candidate = model.templateCandidate {
                             templateCandidateCard(candidate).id("candidate")
@@ -119,6 +127,10 @@ struct AssistantPage: View {
         guard !text.isEmpty else { return }
         draft = ""
         model.appendAssistantMessage(.user, text)
+        if mode == .agent {
+            sendAgent(text: text)
+            return
+        }
         if mode == .template {
             sendTemplate(text: text)
             return
@@ -217,7 +229,9 @@ extension AssistantPage {
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
-            if mode == .template {
+            if mode == .agent {
+                agentControls
+            } else if mode == .template {
                 templateControls
                 TemplatePresetsView(current: currentPreset) { preset in
                     apply(preset)
@@ -335,53 +349,5 @@ extension AssistantPage {
             }
             .controlSize(.small)
         }
-    }
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sparkles")
-                .foregroundStyle(EditorPalette.accent)
-            Text("AI 剪辑对话")
-                .font(.system(size: 13, weight: .semibold))
-            Spacer()
-            Text(settings.kind.displayName)
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
-            Button {
-                showsSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .buttonStyle(.borderless)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(EditorPalette.stroke).frame(height: 1)
-        }
-    }
-
-    private func messageRow(_ message: AssistantChatMessage) -> some View {
-        HStack {
-            if message.role == .user { Spacer(minLength: 60) }
-            Text(message.text)
-                .font(.system(size: 12))
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 9)
-                        .fill(
-                            message.role == .user
-                                ? EditorPalette.accentSoft
-                                : Color.white.opacity(0.06)
-                        )
-                )
-                .fixedSize(horizontal: false, vertical: true)
-            if message.role == .assistant { Spacer(minLength: 60) }
-        }
-        .id(message.id)
-    }
-
-    private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && model.assistantStage == nil
     }
 }

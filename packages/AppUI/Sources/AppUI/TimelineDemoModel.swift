@@ -1,3 +1,4 @@
+import AutoEdit
 import AVFoundation
 import Combine
 import Foundation
@@ -57,6 +58,13 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
     @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
     @Published public internal(set) var autosavedAt: Date?
+    @Published public internal(set) var agentCandidates: [AgentEditCandidate] = []
+    @Published public internal(set) var agentStreamingText = ""
+    @Published public internal(set) var agentStreamingCandidate = 0
+    @Published public internal(set) var agentStage: String?
+    @Published public internal(set) var agentError: String?
+    @Published public internal(set) var agentReview: DraftReviewReport?
+    @Published public internal(set) var agentReviewCandidateID: UUID?
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,

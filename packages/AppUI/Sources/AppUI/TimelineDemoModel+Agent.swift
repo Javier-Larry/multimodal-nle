@@ -1,0 +1,276 @@
+import AutoEdit
+import EditTools
+import Foundation
+import RenderPipeline
+import TimelineCore
+
+extension TimelineDemoModel {
+    private struct AgentRunSetup: Sendable {
+        let instruction: String
+        let project: Project
+        let sequenceID: SequenceID
+        let frameRate: RationalTime
+        let assets: [AgentAsset]
+        let provider: LLMProviderSettings
+        let key: String
+        let count: Int
+        let repoRoot: URL
+        let onDelta: @Sendable (Int, String) -> Void
+    }
+
+    /// Runs the tool-loop agent against the current sequence. The project is
+    /// never mutated here: candidates keep their own edited copy until the
+    /// user applies one.
+    public func runAgentInstruction(
+        _ instruction: String,
+        candidateCount: Int,
+        provider: LLMProviderSettings,
+        apiKey: String?
+    ) async {
+        resetAgentRun()
+        guard let setup = await makeAgentSetup(
+            instruction,
+            candidateCount: candidateCount,
+            provider: provider,
+            apiKey: apiKey
+        ) else { return }
+        agentStage = "连接 \(provider.kind.displayName)…"
+        do {
+            let outcomes = try await Self.performAgentRun(setup)
+            agentCandidates = outcomes.map { AgentEditCandidate(outcome: $0) }
+            agentStreamingText = ""
+            agentStage = nil
+            if let first = agentCandidates.first {
+                appendAssistantMessage(
+                    .assistant,
+                    "给出 \(agentCandidates.count) 个候选，最高分：\(first.summary)。"
+                        + "确认后应用；应用可以一次撤销。"
+                )
+            }
+        } catch {
+            agentStage = nil
+            agentStreamingText = ""
+            agentError = String(describing: error)
+            appendAssistantMessage(.assistant, "这次没有改成：\(error)")
+        }
+    }
+
+    private func resetAgentRun() {
+        agentError = nil
+        agentReview = nil
+        agentReviewCandidateID = nil
+        agentCandidates = []
+        agentStreamingText = ""
+    }
+
+    private func makeAgentSetup(
+        _ instruction: String,
+        candidateCount: Int,
+        provider: LLMProviderSettings,
+        apiKey: String?
+    ) async -> AgentRunSetup? {
+        guard let sequence = currentSequence else {
+            agentError = "当前没有可编辑的序列。"
+            return nil
+        }
+        guard provider.kind != .local else {
+            agentError = "剪辑指令需要云端模型或自定义端点；本地模式只用于生成初剪。"
+            return nil
+        }
+        let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !key.isEmpty || provider.kind == .custom else {
+            agentError = "先在这个厂商的设置里填入 API key。"
+            return nil
+        }
+        guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
+            agentError = "找不到仓库内的 agent sidecar。"
+            return nil
+        }
+        let project = self.project
+        let onDelta: @Sendable (Int, String) -> Void = { [weak self] index, text in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.agentStreamingCandidate != index {
+                    self.agentStreamingCandidate = index
+                    self.agentStreamingText = ""
+                }
+                self.agentStreamingText += text
+            }
+        }
+        return AgentRunSetup(
+            instruction: instruction,
+            project: project,
+            sequenceID: sequence.id,
+            frameRate: sequence.frameRate ?? project.frameRate,
+            assets: await makeAgentAssets(),
+            provider: provider,
+            key: key,
+            count: max(1, min(3, candidateCount)),
+            repoRoot: repoRoot,
+            onDelta: onDelta
+        )
+    }
+
+    private nonisolated static func performAgentRun(
+        _ setup: AgentRunSetup
+    ) async throws -> [EditAgentOutcome] {
+        try await Task.detached(priority: .userInitiated) {
+            let sidecar = AgentSidecar(repoRoot: setup.repoRoot)
+            try sidecar.start()
+            defer { sidecar.stop() }
+            let client = try sidecar.client()
+            let conversation = CloudAgentConversation(
+                client: client,
+                provider: setup.provider,
+                apiKey: setup.key.isEmpty ? "local" : setup.key,
+                temperature: 0.3,
+                maxOutputTokens: 1500
+            )
+            let agent = EditAgent(conversation: conversation)
+            var results: [EditAgentOutcome] = []
+            for index in 0..<setup.count {
+                let request = EditAgentRequest(
+                    instruction: setup.instruction,
+                    project: setup.project,
+                    sequenceID: setup.sequenceID,
+                    assets: setup.assets,
+                    provider: setup.provider,
+                    apiKey: setup.key.isEmpty ? "local" : setup.key,
+                    frameRate: setup.frameRate,
+                    style: .vlog,
+                    pacing: .moderate,
+                    maxSteps: 8,
+                    maxRepairRounds: 2,
+                    maxReviewRounds: 1,
+                    temperature: 0.3,
+                    maxOutputTokens: 1500,
+                    onDelta: { text in setup.onDelta(index, text) }
+                )
+                results.append(try agent.run(request))
+            }
+            return results.sorted { $0.rank > $1.rank }
+        }.value
+    }
+
+    /// Deterministic review always runs; vision review needs a provider that
+    /// accepts image paths over the sidecar.
+    public func reviewAgentCandidate(
+        _ candidate: AgentEditCandidate,
+        provider: LLMProviderSettings,
+        apiKey: String?
+    ) async {
+        guard let sequence = candidate.sequence else { return }
+        guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
+            agentError = "找不到仓库内的 agent sidecar。"
+            return
+        }
+        let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !key.isEmpty || provider.kind == .custom else {
+            agentError = "视觉复审需要 API key。"
+            return
+        }
+        agentStage = "视觉复审…"
+        agentReviewCandidateID = candidate.id
+        let project = candidate.outcome.project
+        let frameRate = sequence.frameRate ?? project.frameRate
+        do {
+            let sidecar = AgentSidecar(repoRoot: repoRoot)
+            try sidecar.start()
+            defer { sidecar.stop() }
+            let service = CloudDraftCritiqueService(
+                client: try sidecar.client(),
+                provider: provider,
+                apiKey: key.isEmpty ? "local" : key
+            )
+            let report = try await DraftReviewPipeline.review(
+                DraftReviewRequest(
+                    project: project,
+                    sequenceID: candidate.outcome.sequenceID,
+                    assets: assetURLs,
+                    settings: try RenderSettings(
+                        width: 960,
+                        height: 540,
+                        frameRate: frameRate
+                    ),
+                    frameRate: frameRate,
+                    aspectRatio: 16.0 / 9.0,
+                    style: .vlog,
+                    pacing: .moderate,
+                    maximumFrames: 4,
+                    directory: reviewDirectory(),
+                    critiqueService: service
+                )
+            )
+            agentReview = report
+            agentStage = nil
+        } catch {
+            agentStage = nil
+            agentError = String(describing: error)
+        }
+    }
+
+    public func applyAgentCandidate(_ candidate: AgentEditCandidate) {
+        guard let edited = candidate.sequence else {
+            agentError = "候选序列已经不存在。"
+            return
+        }
+        let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
+        do {
+            let sequences = project.sequences.map {
+                $0.id == edited.id ? edited : $0
+            }
+            project = try Project(
+                schemaVersion: project.schemaVersion,
+                frameRate: project.frameRate,
+                sequences: sequences
+            )
+            undoStack.append(snapshot)
+            redoStack.removeAll()
+            syncHistoryAvailability()
+            activate(edited)
+            agentCandidates = []
+            agentReview = nil
+            agentReviewCandidateID = nil
+            agentError = nil
+            succeed(
+                "已应用 AI 剪辑「\(candidate.outcome.summary.isEmpty ? "未命名" : candidate.outcome.summary)」。"
+            )
+        } catch {
+            fail("应用 AI 剪辑失败：\(error)")
+        }
+    }
+
+    public func discardAgentCandidates() {
+        agentCandidates = []
+        agentReview = nil
+        agentReviewCandidateID = nil
+        agentStreamingText = ""
+        agentError = nil
+    }
+
+    private func makeAgentAssets() async -> [AgentAsset] {
+        var assets: [AgentAsset] = []
+        for (assetID, url) in assetURLs.sorted(by: { $0.value.path < $1.value.path }) {
+            let facts = try? await AssetPerceptionProbe.inspect(url: url)
+            let duration = assetDurations[assetID]
+                .map { Double($0.num) / Double($0.den) }
+                ?? facts?.durationSeconds
+                ?? 1
+            assets.append(
+                AgentAsset(
+                    id: assetID,
+                    url: url,
+                    label: url.lastPathComponent,
+                    durationSeconds: max(0.1, duration),
+                    facts: facts
+                )
+            )
+        }
+        return assets
+    }
+
+    private func reviewDirectory() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("nle-agent-review", isDirectory: true)
+    }
+}

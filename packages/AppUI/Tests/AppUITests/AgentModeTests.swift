@@ -1,0 +1,132 @@
+import AutoEdit
+import EditTools
+import Foundation
+import Testing
+import TimelineCore
+@testable import AppUI
+
+@Suite("Agent edit mode")
+@MainActor
+struct AgentModeTests {
+    private func makeEditedOutcome(
+        changing model: TimelineDemoModel
+    ) throws -> EditAgentOutcome {
+        let original = try #require(model.currentSequence)
+        let video = try #require(original.tracks.first { $0.kind == .video })
+        let audio = try #require(original.tracks.first { $0.kind == .audio })
+        let trimmedClips = Array(video.clips.dropLast())
+        let editedVideo = try Track(
+            id: video.id,
+            kind: .video,
+            name: video.name,
+            clips: trimmedClips
+        )
+        let edited = try Sequence(
+            id: original.id,
+            name: original.name,
+            tracks: [editedVideo, audio]
+        )
+        let sibling = try Sequence(name: "未受影响的序列")
+        let project = try Project(
+            schemaVersion: model.project.schemaVersion,
+            frameRate: model.project.frameRate,
+            sequences: [edited, sibling]
+        )
+        return EditAgentOutcome(
+            project: project,
+            timelineVersion: 1,
+            sequenceID: edited.id,
+            summary: "去掉最后一镜",
+            steps: [],
+            usage: AgentUsage(
+                promptTokens: 100,
+                completionTokens: 20,
+                totalTokens: 120
+            ),
+            findings: [],
+            score: nil,
+            messages: [],
+            didReachLimit: false
+        )
+    }
+
+    @Test("applying a candidate swaps only the current sequence in one undoable step")
+    func applyCandidate() throws {
+        let model = TimelineDemoModel()
+        let originalClips = model.videoClips
+        let outcome = try makeEditedOutcome(changing: model)
+        let candidate = AgentEditCandidate(outcome: outcome)
+
+        model.agentCandidates = [candidate]
+        model.applyAgentCandidate(candidate)
+
+        #expect(model.videoClips.count == originalClips.count - 1)
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.statusIsError == false)
+        #expect(model.canUndo)
+        // Other sequences the model saw are not copied in: the editor only
+        // swaps the sequence the user was looking at.
+        #expect(model.project.sequences.count == 1)
+
+        model.undo()
+        #expect(model.videoClips == originalClips)
+    }
+
+    @Test("discarding candidates leaves the project untouched")
+    func discardCandidates() throws {
+        let model = TimelineDemoModel()
+        let originalClips = model.videoClips
+        let outcome = try makeEditedOutcome(changing: model)
+        model.agentCandidates = [AgentEditCandidate(outcome: outcome)]
+        model.agentStreamingText = "正在思考"
+        model.agentError = "旧错误"
+
+        model.discardAgentCandidates()
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentStreamingText.isEmpty)
+        #expect(model.agentError == nil)
+        #expect(model.videoClips == originalClips)
+        #expect(!model.canUndo)
+    }
+
+    @Test("local provider is rejected before starting the sidecar")
+    func localProviderRejected() async {
+        let model = TimelineDemoModel()
+        await model.runAgentInstruction(
+            "删掉最后一个镜头",
+            candidateCount: 1,
+            provider: LLMProviderSettings(kind: .local),
+            apiKey: nil
+        )
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentError?.contains("云端模型") == true)
+    }
+
+    @Test("cloud provider without a key is rejected before starting the sidecar")
+    func missingKeyRejected() async {
+        let model = TimelineDemoModel()
+        await model.runAgentInstruction(
+            "删掉最后一个镜头",
+            candidateCount: 1,
+            provider: LLMProviderSettings(kind: .deepseek),
+            apiKey: "   "
+        )
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentError?.contains("API key") == true)
+    }
+
+    @Test("candidate summary exposes shape, duration, and token count")
+    func candidateSummary() throws {
+        let model = TimelineDemoModel()
+        let outcome = try makeEditedOutcome(changing: model)
+        let candidate = AgentEditCandidate(outcome: outcome)
+
+        #expect(candidate.summary.contains("tokens"))
+        #expect(candidate.rankText.count == 5)
+        #expect(candidate.didReachLimit == false)
+        #expect(candidate.findings.isEmpty)
+    }
+}
