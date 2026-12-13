@@ -1,9 +1,11 @@
 # Agent sidecar (L4) — spec
 
-Status: P3 implemented. A local planner and a cloud planner both feed the same
-deterministic compiler. The cloud path uses the user's own API key, entered in
-the app and stored in Keychain. The key is sent per request to the sidecar and
-is never written to disk, logs, or the project.
+Status: P3 planner plus the instruction tool-loop agent implemented. A local planner and
+a cloud planner both feed the same deterministic compiler. The instruction
+agent runs a bounded tool loop on an existing sequence; the sidecar is only an
+LLM gateway and validator, never the editor. The cloud path uses the user's own
+API key, entered in the app and stored in Keychain. The key is sent per request
+to the sidecar and is never written to disk, logs, or the project.
 
 ## Provider presets
 
@@ -32,10 +34,28 @@ listener, no shell/exec method.
 | `ping` | — | `{version}` |
 | `status` | — | `{version, providers[]}` |
 | `plan` | `provider`, `brief`, `media`, `max_storyboard_frames` | `{plan, provider, model, storyboard_frames}` |
+| `turn` | `provider`, `messages[]`, `tools[]`, `temperature`, `max_output_tokens`, `stream` | `{message, usage, provider, model, finish_reason}` |
+| `critique` | `provider`, `rubric`, `frames[{path,label}]` | `{verdict, score, issues[], suggestions[], usage}` |
 | `shutdown` | — | `{}` |
 
 `provider` is `{kind, model, api_key, base_url?, include_images}`. The API key
 is required for cloud kinds and is held only for the request.
+
+`turn` is the edit-agent call: the Swift side owns the system prompt, the
+26-tool catalog, and the transcript. The sidecar translates the provider wire
+format and returns the assistant message (text plus zero or more tool calls)
+with token usage. Tools are passed as JSON Schema, not executed here.
+
+`stream: true` switches the response to newline-delimited events on the same
+socket: zero or more `{"event":"text_delta","text":"…"}` followed by exactly one
+terminal `{"event":"done","result":TurnResult}` or
+`{"event":"error","error":{code,message}}`. OpenAI-compatible endpoints use real
+SSE. Anthropic and Gemini emit their text as one delta before the terminal
+event; this is a documented limitation, not a fake stream.
+
+`critique` takes JPEG **paths** (never pixels) so the sidecar can attach frames
+to a vision-capable provider. Paths must be regular files, at most 20 MB each
+and 12 frames; the response is schema-validated with one corrective retry.
 
 ```json
 {
@@ -102,6 +122,34 @@ pacing target mean), cycles them in score order, and lays them out evenly with
 the final shot absorbing rational rounding. Music is optional. It scores with
 pacing fit and a technical gate only; beat alignment requires a beat grid.
 
+## Instruction agent
+
+`nle-agent --instruction` and the App's 剪辑指令 mode edit an existing sequence
+through the same 26 tools. The loop lives in Swift (`AutoEdit.EditAgent`):
+
+1. Build a prompt from the sequence digest, per-asset perception (duration,
+   speech lines, pauses, scene boundaries, words-per-minute, technical flags),
+   and a cue sheet (`assets a*`, tracks `v*`/`au*`, clips `c*`, shots `s*`,
+   `seq`). Media facts are untrusted data.
+2. Ask the model for one JSON turn. Canonical tool arguments are the only
+   accepted form; `{"cue":"s2"}` and asset aliases are expanded by the cue
+   resolver before decoding. An unknown cue is `invalid_argument`.
+3. Apply all calls in one atomic `ToolPlan` with `expected_timeline_version`.
+   A failed plan rolls back; the loop retries at most twice with the structured
+   error appended, then stops with a reason.
+4. After the tool turn, run one bounded deterministic self-review
+   (`maxReviewRounds`, default 1) that can append a corrective turn. The
+   transcript is multi-turn, so "make it tighter" can build on the previous
+   edit.
+5. Rank candidates with `EditScore.rank` (technical pass, pacing/beat fit,
+   penalty per finding). `--candidates 1...3` re-runs the same request from the
+   same base project; nothing is compared across different base states.
+
+The model never receives an undo stack or a mutable project. The CLI writes an
+MP4, the edited `.mnle`, and a trace JSON with every candidate, tool call,
+finding, usage, optional review, and the export probe. The App applies a
+candidate by replacing the current sequence and pushing one undo snapshot.
+
 ## CLI
 
 ```bash
@@ -118,30 +166,52 @@ swift run --package-path packages/AutoEdit nle-agent \
 NLE_LLM_API_KEY=… swift run --package-path packages/AutoEdit nle-agent \
   --provider deepseek --model deepseek-chat --storyboard-frames 6 \
   --assets a.mov,b.mov --duration 15 --output cloud.mp4
+
+# edit an existing project from an instruction; --input is the source .mnle,
+# --project is the edited output. Deltas stream to stdout.
+NLE_LLM_API_KEY=… swift run --package-path packages/AutoEdit nle-agent \
+  --provider deepseek --model deepseek-chat \
+  --instruction "删掉第二个镜头，让开场更紧凑" \
+  --input tools/.cache/p1-demo.mnle \
+  --candidates 2 --review-frames 4 \
+  --output tools/.cache/agent-demo.mp4 \
+  --project tools/.cache/agent-demo.mnle \
+  --report tools/.cache/agent-demo-trace.json
 ```
 
-The CLI writes the same three artifacts as P1/P2: `.mnle`, MP4, JSON report
-(provider, model, storyboard frame count, plan, score, gates, export probe).
+Planner mode writes `.mnle`, MP4, and a JSON report (provider, model,
+storyboard frame count, plan, score, gates, export probe). Instruction mode
+writes the edited `.mnle`, MP4, and a trace JSON (instruction, every candidate
+with rank/tokens/tools/findings, usage, optional vision review, export probe,
+pass/fail).
 
 ## App
 
-- AI toolbar → assistant panel. Provider picker, theme, style/pacing, duration,
-  generate, candidate summary, apply.
-- Gear → provider presets, model, base URL, include-images toggle, Keychain key
-  save/clear.
-- Local mode works with no key. Cloud mode is disabled until a key is stored.
-- Apply adds the generated sequence to the current project as one undo step and
-  switches to it; the old timeline is untouched.
-- No fake replies: errors from the provider, validation, or gates are shown
-  verbatim and nothing is applied without the button.
+- AI page has three modes: 模板, 自由主题, 剪辑指令.
+- 剪辑指令 uses the same provider/key settings as the cloud planner. It streams
+  the assistant text into a bubble, shows a step log, findings, and token counts.
+- Candidate count 1/2/3; candidates are sorted by deterministic rank. Nothing
+  changes until 应用 is pressed, and apply replaces the current sequence in one
+  undo step. Other sequences are not copied over.
+- 视觉复审 is explicit: it samples up to 4 shot-midpoint frames, sends their
+  paths through `critique`, and shows the verdict/issues/suggestions. It needs a
+  key and spends tokens, so it never runs silently.
+- No fake replies: errors from the provider, validation, tools, or gates are
+  shown verbatim and nothing is applied without the button.
 
 ## Limits
 
-- The planner returns one candidate, not a search set. Regenerate manually.
-- No streaming; the request blocks up to 180 s. The CLI/UI show a stage label.
-- No tool loop: the LLM emits a plan only. Applying it to an existing timeline
-  still needs `create_sequence`/nested tools, which are deferred.
-- `include_images` is all-or-nothing; per-shot images are not selected.
-- Token budgets are not tracked; reports contain no usage numbers yet.
+- Planner mode returns one candidate; instruction mode is capped at 3. The cap
+  is deliberate: each candidate is a full tool-loop run and costs tokens.
+- Streaming is true SSE only for OpenAI-compatible endpoints. Anthropic and
+  Gemini return their text in one delta; the terminal event is always explicit.
+- The cue sheet is rebuilt per run; cue names are not stable across edits that
+  reorder or delete clips. The model sees the fresh sheet each turn.
+- `include_images` is all-or-nothing in planner mode; critique frames are
+  selected deterministically by shot midpoint.
+- Tool schema stays v4: the agent edits existing sequences but cannot create
+  sequences or place nested clips. Those tools need explicit approval.
+- Review is bounded: one structural self-review round and at most 8 model turns.
+  A run that hits the cap reports `didReachLimit` instead of pretending success.
 - The key lives in Keychain for the logged-in user; app sandboxing/packaging is
   not configured for distribution yet.

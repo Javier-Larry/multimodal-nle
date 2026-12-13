@@ -14,8 +14,11 @@ strip: icon + Chinese-label buttons, direct preview manipulation
 (move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
 panel, and a first-run walkthrough. The timeline draws real thumbnails and audio
 peaks; the grading page has live scopes; the deliver page handles presets,
-progress, cancel, and export history. The AI tool engine exists as a headless
-library; transport, agent wiring, and the new UI are deliberately later.
+progress, cancel, and export history. A Swift tool-loop agent edits an existing
+sequence from a natural-language instruction through the 26 typed tools, streams
+the model's text, self-reviews deterministically, ranks up to three candidates,
+and optionally sends sampled draft frames for vision critique; every apply is
+one undo step. The AI tool engine remains headless and transport-agnostic.
 
 ## Quick start
 
@@ -88,17 +91,18 @@ swiftlint --strict
   validated JSON and v1/v2→v3 migration, nested-sequence references with cycle/depth checks, trim/insert/overwrite/ripple, razor
   split, slide, slip, marker, and track edits, constant rational speed, transform
   keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, still-image/text sources, nested-sequence references, and normalized polygon masks; 259 tests and
+  references, Cb/Cr chroma keys, still-image/text sources, nested-sequence references, and normalized polygon masks; 262 tests and
   94.9% line coverage.
 - `packages/EditTools`: transport-agnostic AI tool engine. 26 typed tool
   invocations (placement, trim, markers, tracks, plus `set_clip_*` for
   transform/blend/transition/speed/animation/audio/color/LUT/chroma-key/masks),
   `expected_timeline_version`, atomic plans with rollback, structured error
   codes, generated-ID results, and JSON in/out, plus a deterministic versioned
-  structural evaluator (`EditScore`, beat alignment, style-conditioned pacing
-  fit); 42 tests. The contract is `docs/spec/agent-tools.yaml` (v4); the agent
-  system prompt lives in `services/agent/prompts/system.md` and is drift-checked
-  against the schema.
+  structural evaluator (`EditScore` v2: beat alignment, style-conditioned pacing
+  fit, jump cuts, text layout, hook time, aspect ratio); 56 tests. The contract
+  is `docs/spec/agent-tools.yaml` (v4); the 26-tool catalog is mirrored in Swift
+  for the agent prompt and drift-tested against the YAML. The agent system prompt
+  lives in `services/agent/prompts/system.md`.
 - `packages/AutoEdit`: auto-edit orchestration. P1: `CreativeBrief` (style,
   pacing, music, target duration, platform, must-include media, seed),
   `EditPlan` plus a deterministic compiler, seeded beat-montage candidates, a
@@ -111,10 +115,14 @@ swiftlint --strict
   `TemplateCompiler` for review, vlog, tutorial, interview, and promo templates,
   first-class photos with fill/Ken Burns, multiline typewriter text, narration
   subtitles, music ducking, tutorial step markers, intro/outro, and the
-  `nle-template` CLI; 51 tests. The AI conversation page selects a template,
-  saves reusable presets, applies as a new sequence or appends to the current
-  timeline, and can re-cut the selected B-roll segment. P1 is model-free; P2
-  uses local models only; P3/P4 cloud mode needs the user's key.
+  `nle-template` CLI. The instruction agent adds `EditAgent` tool loop on
+  existing sequences, cue resolver, media perception, deterministic
+  self-review, candidate ranking, streaming conversation, and opt-in vision
+  review; 66 tests. The AI conversation page selects a template, saves reusable
+  presets, applies as a new sequence or appends to the current timeline,
+  re-cuts the selected B-roll segment, or edits the current sequence from an
+  instruction. P1 is model-free; P2 uses local models only; P3/P4/agent cloud
+  mode needs the user's key.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -142,7 +150,7 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 88 tests. A 5-second autosave writes a recovery document and the
+  feature; 93 tests. A 5-second autosave writes a recovery document and the
   project browser can restore it; exports queue and persist, missing media can
   be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page; the clip inspector adds a draggable speed curve, freeze frames with duration choices, reverse with audio, and editable bezier mask handles.
   Photos and transparent PNGs import as 3-second still clips
@@ -154,11 +162,13 @@ swiftlint --strict
   Chinese-CLIP ViT-B/16 embeddings, a fingerprint cache, brute-force cosine
   search, and a Unix-domain-socket JSON-lines server; 13 pytest tests plus
   ruff/mypy strict. Weights live in `tools/.cache/semantic`.
-- `services/agent`: Python 3.12 sidecar for cloud planning. Provider presets
-  (OpenAI, Anthropic, DeepSeek, Gemini, custom OpenAI-compatible), PyAV
-  storyboard extraction, strict JSON plan validation with one corrective retry,
-  and a Unix-domain-socket JSON-lines server; 23 pytest tests plus ruff/mypy
-  strict. API keys are per-request and never persisted.
+- `services/agent`: Python 3.12 sidecar for cloud planning and the tool loop.
+  Provider presets (OpenAI, Anthropic, DeepSeek, Gemini, custom
+  OpenAI-compatible), PyAV storyboard extraction, JSON plan validation with one
+  corrective retry, conversational `turn` with tool schemas and token usage,
+  OpenAI-compatible SSE streaming, schema-validated vision `critique` on frame
+  paths, and a Unix-domain-socket JSON-lines server; 33 pytest tests plus
+  ruff/mypy strict. API keys are per-request and never persisted.
 - `project.yml` -> XcodeGen project; app builds and tests on macOS.
 
 ## AI tool surface
@@ -188,29 +198,29 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Auto-edit limits: multi-template composition and visual template editing,
   style transfer from a reference clip, re-cutting is a deterministic same-kind
   shot swap (not semantic sentence re-planning), constant tempo only
-  (80...180 BPM), and one talking asset per narration template. Candidates can
-  be appended to the current timeline but not rewrite the current sequence in
-  place.
+  (80...180 BPM), and one talking asset per narration template. Planner
+  candidates can be appended to the current timeline; the instruction agent
+  rewrites the current sequence in place using the existing 26 tools.
 - Tutorial steps use text markers with a fixed cadence fallback (not semantic
   step detection); interviews show one name card (no diarization/speaker
   switching).
 - Subtitles have no word-level karaoke timing, style presets, or SRT export.
 - LanceDB (the v0 index is JSON/npz + brute-force cosine), CLIP/SAM.
 - Group transforms, ramps, and transitions on the nested clip itself; nested
-  placement is not in the agent tool schema yet.
+  placement is not in the agent tool schema yet. Creating/nesting sequences
+  from the agent needs an explicit tool-schema change.
 - Title templates/effects libraries, true color wheels/secondary qualifiers,
   and animated mask paths.
 - Real-time audio meters.
 - Transition audio crossfades and rotated transition sources.
-- MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
-  loop wiring.
+- MCP/HTTP transport for the tool engine and per-launch auth; the current
+  transport is the Unix-socket sidecar with per-command validation.
 - Golden-file comparison for export; the CI workflow has not run on a remote
   runner yet, and distribution signing/notarization is not configured.
 
 The next step is P8: animated mask paths, multi-template composition, style
-transfer, and multi-speaker interviews. Rewriting an existing
-sequence in place still needs nested-sequence tools; the tool schema for nested
-placement will be designed together with that layer.
+transfer, and multi-speaker interviews. In-place agent edits are done; creating
+or nesting sequences is explicitly out of v1 until the tool schema is approved.
 
 ## Toolchain
 
@@ -234,7 +244,7 @@ packages/EditTools/          AI tool engine, depends only on L1
 packages/RenderPipeline/     L2 layered Metal compositor, export
 packages/AppUI/              SwiftUI views
 services/semantic/           L3 Python sidecar (ML later)
-services/agent/              L4 Python/MCP sidecar (LLM later)
+services/agent/              L4 Python sidecar: LLM gateway + validation
 docs/spec/                   layer specs; timeline-core is the first one
 docs/adr/                    architecture decisions
 tests/                       app tests and future golden/integration tests

@@ -97,6 +97,13 @@ enum AgentInstructionRunner {
         )
         let sidecar = AgentSidecar(repoRoot: repoRoot)
         try sidecar.start()
+        let client: AgentClient
+        do {
+            client = try sidecar.client()
+        } catch {
+            sidecar.stop()
+            throw error
+        }
         return Context(
             options: options,
             project: project,
@@ -106,7 +113,7 @@ enum AgentInstructionRunner {
             assetURLs: loaded.assets,
             settings: settings,
             key: key,
-            client: try sidecar.client(),
+            client: client,
             sidecar: sidecar
         )
     }

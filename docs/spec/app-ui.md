@@ -185,7 +185,8 @@ effects libraries, and node graphs are intentionally absent.
   summary, apply button. Right: provider picker, model/key settings, theme,
   style, pacing, duration, media count.
 - Local mode works without a key; template mode is always local. Cloud mode in
-  free-theme mode is disabled until Keychain has a key. Errors are shown verbatim; nothing is applied without the button.
+  free-theme mode and 剪辑指令 mode is disabled until Keychain has a key. Errors
+  are shown verbatim; nothing is applied without the button.
 - Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
   narration templates, optionally pick imported music, set title/host/tagline/
   style/pacing/duration, and toggle typewriter titles, subtitles, and music
@@ -193,6 +194,20 @@ effects libraries, and node graphs are intentionally absent.
   it after the current timeline. The media import panel accepts audio files for
   the music list. Free-theme mode keeps the provider/key planner. Template
   generation is local and needs no key; both apply paths are one undo step.
+- 剪辑指令 mode runs the tool-loop agent on the current sequence:
+  - provider/model/key come from the same settings gear; local mode is rejected
+    because the agent needs a cloud or custom endpoint;
+  - 1/2/3 candidates; the streaming assistant text appears in a bubble while
+    the turn runs, then candidate cards show rank, shot count/duration, token
+    usage, a disclosure with every tool call and result, and the deterministic
+    findings;
+  - **应用（可撤销）** replaces the current sequence in one undo step. Other
+    sequences are not copied over; the user's manual work outside this sequence
+    stays untouched;
+  - **视觉复审** is explicit, samples up to 4 frames, and spends tokens; the
+    result shows verdict, score, issues, and suggestions. It never auto-applies
+    a fix;
+  - **全部放弃** clears candidates without touching the project.
 - **我的模板** saves/loads named parameter presets (template, title, host,
   tagline, style, pacing, duration, typewriter/subtitles/ducking). Music and
   assets stay project-specific. Presets are stored in UserDefaults.
@@ -223,6 +238,8 @@ effects libraries, and node graphs are intentionally absent.
 ## Auto edit
 
 P1/P2 also have headless CLIs (`nle-autocut`, `nle-narrative`) for reproducible
-runs. P3 adds the in-app entry described above. Template and AI candidates can
-be applied as a new sequence or appended after the current timeline; rewriting
-the current sequence in place still needs nested-sequence tools.
+runs. P3 adds the in-app entry described above. Template and AI planner
+candidates can be applied as a new sequence or appended after the current
+timeline; the 剪辑指令 agent edits the current sequence in place. All apply paths
+are one undo step. Creating/nesting sequences from the agent still needs a
+tool-schema change and is not in v1.
