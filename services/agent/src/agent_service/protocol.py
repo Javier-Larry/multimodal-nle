@@ -59,8 +59,86 @@ class PlanRequest(BaseModel):
     max_storyboard_frames: int = Field(default=6, ge=0, le=12)
 
 
+class ToolDefinition(BaseModel):
+    """One tool the model may call, with its JSON Schema arguments."""
+
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1)
+    parameters: dict[str, Any]
+
+
+class ToolCallPayload(BaseModel):
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    # Normalised to an object for every provider. OpenAI sends a JSON string,
+    # Anthropic and Gemini send objects; the caller never sees that difference.
+    arguments: dict[str, Any]
+
+
+class ChatMessage(BaseModel):
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str | None = None
+    tool_calls: list[ToolCallPayload] = Field(default_factory=list)
+    tool_call_id: str | None = None
+    name: str | None = None
+
+
+class Usage(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+class TurnRequest(BaseModel):
+    method: Literal["turn"]
+    provider: ProviderConfig
+    messages: list[ChatMessage] = Field(min_length=1)
+    tools: list[ToolDefinition] = Field(default_factory=list)
+    temperature: float = Field(default=0.4, ge=0, le=2)
+    max_output_tokens: int = Field(default=1200, ge=1, le=16000)
+    stream: bool = False
+
+
+class TurnResult(BaseModel):
+    message: ChatMessage
+    usage: Usage
+    provider: str
+    model: str
+    finish_reason: str | None = None
+
+
+class FrameRef(BaseModel):
+    path: str = Field(min_length=1)
+    label: str | None = None
+
+
+class CritiqueRequest(BaseModel):
+    method: Literal["critique"]
+    provider: ProviderConfig
+    rubric: str = Field(min_length=1, max_length=4000)
+    frames: list[FrameRef] = Field(min_length=1, max_length=12)
+
+
+class CritiquePayload(BaseModel):
+    verdict: Literal["pass", "revise"]
+    score: int = Field(ge=0, le=100)
+    issues: list[str] = Field(default_factory=list)
+    suggestions: list[str] = Field(default_factory=list)
+
+
+class CritiqueResult(CritiquePayload):
+    usage: Usage
+    provider: str
+    model: str
+
+
 Request = Annotated[
-    PingRequest | StatusRequest | ShutdownRequest | PlanRequest,
+    PingRequest
+    | StatusRequest
+    | ShutdownRequest
+    | PlanRequest
+    | TurnRequest
+    | CritiqueRequest,
     Field(discriminator="method"),
 ]
 
@@ -123,4 +201,3 @@ def success(result: BaseModel) -> Response:
 
 def failure(code: str, message: str) -> Response:
     return Response(ok=False, error=ErrorInfo(code=code, message=message))
-

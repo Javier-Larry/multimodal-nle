@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import traceback
 from pathlib import Path
+from typing import BinaryIO
 
-from .protocol import ProtocolError, Response, failure, parse_request
+from .protocol import (
+    ErrorInfo,
+    ProtocolError,
+    Response,
+    TurnRequest,
+    failure,
+    parse_request,
+)
 from .service import AgentService
 
 
@@ -41,8 +50,9 @@ class AgentServer:
             for raw_line in reader:
                 if not raw_line.strip():
                     continue
-                response = self._dispatch(raw_line)
-                writer.write(response.model_dump_json().encode("utf-8") + b"\n")
+                response = self._dispatch(raw_line, writer)
+                if response is not None:
+                    writer.write(response.model_dump_json().encode("utf-8") + b"\n")
                 writer.flush()
                 if self._shutdown:
                     self._running = False
@@ -51,12 +61,35 @@ class AgentServer:
             reader.close()
             writer.close()
 
-    def _dispatch(self, raw_line: bytes) -> Response:
+    def _dispatch(self, raw_line: bytes, writer: BinaryIO) -> Response | None:
+        """Return a response, or None when the call already wrote a stream."""
         self._shutdown = False
         try:
             request = parse_request(raw_line)
         except ProtocolError as error:
             return failure("invalid_request", str(error))
+        if isinstance(request, TurnRequest) and request.stream:
+
+            def emit(event: dict[str, object]) -> None:
+                writer.write(
+                    json.dumps(event, ensure_ascii=False).encode("utf-8") + b"\n"
+                )
+                writer.flush()
+
+            try:
+                self._service.stream_turn(request, emit)
+            except Exception as error:  # noqa: BLE001 - the stream must terminate
+                traceback.print_exc()
+                emit(
+                    {
+                        "event": "error",
+                        "error": ErrorInfo(
+                            code="internal_error",
+                            message=f"{type(error).__name__}: {error}",
+                        ).model_dump(),
+                    }
+                )
+            return None
         try:
             response, shutdown = self._service.handle(request)
         except Exception as error:  # noqa: BLE001 - the server must stay alive
