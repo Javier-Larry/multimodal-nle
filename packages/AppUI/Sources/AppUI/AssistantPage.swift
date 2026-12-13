@@ -58,7 +58,7 @@ struct AssistantPage: View {
                         if !model.agentStreamingText.isEmpty {
                             agentStreamingBubble
                         }
-                        if let stage = model.assistantStage {
+                        if let stage = model.agentStage ?? model.assistantStage {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
                                 Text(stage)
@@ -66,6 +66,17 @@ struct AssistantPage: View {
                                     .foregroundStyle(EditorPalette.secondaryText)
                             }
                             .padding(.leading, 6)
+                        }
+                        if let error = model.agentError {
+                            Text(error)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.orange)
+                                .padding(8)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .fill(Color.orange.opacity(0.08))
+                                )
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         if !model.agentCandidates.isEmpty {
                             agentCandidateSection
@@ -111,10 +122,14 @@ struct AssistantPage: View {
                 .buttonStyle(.plain)
                 .disabled(!canSend)
             }
-            Text("本地模式无需 key；云端调用只在点发送时发生，key 存 Keychain。")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(
+                mode == .agent
+                    ? "剪辑指令需要云端或自定义端点；key 存 Keychain，只在点发送时使用。"
+                    : "本地模式无需 key；云端调用只在点发送时发生，key 存 Keychain。"
+            )
+            .font(.system(size: 9))
+            .foregroundStyle(EditorPalette.tertiaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
         .overlay(alignment: .top) {
