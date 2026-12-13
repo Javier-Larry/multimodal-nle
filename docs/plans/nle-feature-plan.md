@@ -575,18 +575,18 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
   Developer ID 签名/公证、CI 远端实际运行。
 
 ### P7 时间效果与平滑遮罩 — ✅ 已完成（2026-12-13）
-- 速度渐变：选中片段按线性速度曲线拆成 8 段普通片段，源/目标窗口都不变，
-  总时长不变，整段可 undo；关键帧/音量窗口化沿用 split 语义。
-- 冻结帧：FrameSampler 取播放头帧 → PNG → 2 秒图片片段，保留在普通时间线上，
-  可继续裁剪/调色/删除。
-- 倒放：AVAssetImageGenerator 按目标帧率从后向前取帧，AVAssetWriter 重编码为
-  普通 H.264 文件，替换原片段并保留时间窗/效果；音频省略，状态栏明确说明。
-- 遮罩平滑：`ClipMask.smoothing` 0...1，渲染器用 Chaikin 角切三次做 bezier 近似；
-  检查器可调，JSON 省略中性值。
-- **出口**：L1 261、RenderPipeline 98、AppUI 87、AutoEdit 51、EditTools 42；
+- 速度曲线：预设“慢→快/快→慢”加一个 5 点可拖拽曲线编辑器；任意采样倍率拆成
+  普通片段，源/目标窗口和总时长不变，整段 undo；关键帧/音量窗口化沿用 split 语义。
+- 冻结帧：FrameSampler 取播放头帧 → PNG → 图片片段，时长可选 1/2/3/5 秒，
+  保留在普通时间线上，可继续裁剪/调色/删除。
+- 倒放：AVAssetImageGenerator 按目标帧率从后向前取帧，音频用 AVAssetReader
+  读 PCM、按帧倒序写 WAV，最后 AVMutableComposition 合成；保留源显示分辨率
+  （含竖屏/4K），替换原片段并保留时间窗/效果。
+- 贝塞尔遮罩：`MaskPoint` 增加 in/out 手柄；渲染器展开三次曲线。检查器有形状
+  编辑器，可拖顶点、生成并拖动手柄；`smoothing` 仍可做额外角切。
+- **出口**：L1 262、RenderPipeline 99、AppUI 88、AutoEdit 51、EditTools 42；
   SwiftLint 0；xcodebuild app test 通过。
-- **未做**：任意速度曲线（当前是线性渐变）、真正的贝塞尔控制手柄/逐帧遮罩动画、
-  倒放音频、真实音频表。
+- **未做**：逐帧遮罩路径动画（关键帧化路径）、真实音频表。
 
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
