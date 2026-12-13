@@ -252,3 +252,143 @@ public final class AgentClient {
         return descriptor
     }
 }
+
+// MARK: - Tool loop turns and vision critique
+
+struct TurnWireRequest: Encodable {
+    let method = "turn"
+    let provider: ProviderWire
+    let messages: [AgentMessage]
+    let tools: [AgentToolDefinition]
+    let temperature: Double
+    let maxOutputTokens: Int
+    let stream: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case method
+        case provider
+        case messages
+        case tools
+        case temperature
+        case maxOutputTokens = "max_output_tokens"
+        case stream
+    }
+}
+
+struct CritiqueFrameWire: Encodable {
+    let path: String
+    let label: String?
+}
+
+struct CritiqueWireRequest: Encodable {
+    let method = "critique"
+    let provider: ProviderWire
+    let rubric: String
+    let frames: [CritiqueFrameWire]
+}
+
+extension AgentClient {
+    public func turn(
+        messages: [AgentMessage],
+        tools: [AgentToolDefinition],
+        provider: LLMProviderSettings,
+        apiKey: String,
+        temperature: Double = 0.4,
+        maxOutputTokens: Int = 1200
+    ) throws -> AgentTurnResult {
+        let request = TurnWireRequest(
+            provider: Self.wire(provider, apiKey: apiKey),
+            messages: messages,
+            tools: tools,
+            temperature: temperature,
+            maxOutputTokens: maxOutputTokens,
+            stream: false
+        )
+        let data = try send(request)
+        return try Self.decode(AgentTurnResult.self, from: data)
+    }
+
+    public func streamTurn(
+        messages: [AgentMessage],
+        tools: [AgentToolDefinition],
+        provider: LLMProviderSettings,
+        apiKey: String,
+        temperature: Double = 0.4,
+        maxOutputTokens: Int = 1200,
+        onDelta: @escaping @Sendable (String) -> Void
+    ) throws -> AgentTurnResult {
+        let request = TurnWireRequest(
+            provider: Self.wire(provider, apiKey: apiKey),
+            messages: messages,
+            tools: tools,
+            temperature: temperature,
+            maxOutputTokens: maxOutputTokens,
+            stream: true
+        )
+        var payload = try JSONEncoder().encode(request)
+        payload.append(0x0A)
+        try writeAll(payload)
+        while true {
+            let line = try readLine()
+            let object = try? JSONSerialization.jsonObject(with: line)
+            guard let json = object as? [String: Any] else {
+                throw AgentClientError.decoding("invalid stream event")
+            }
+            switch json["event"] as? String {
+            case "text_delta":
+                if let text = json["text"] as? String {
+                    onDelta(text)
+                }
+            case "done":
+                guard let raw = json["result"], !(raw is NSNull) else {
+                    throw AgentClientError.decoding("stream finished without a result")
+                }
+                return try Self.decode(
+                    AgentTurnResult.self,
+                    from: try Self.resultData(raw)
+                )
+            case "error":
+                let error = json["error"] as? [String: Any]
+                throw AgentClientError.server(
+                    code: error?["code"] as? String ?? "error",
+                    message: error?["message"] as? String ?? "agent stream failed"
+                )
+            default:
+                throw AgentClientError.decoding("unknown stream event")
+            }
+        }
+    }
+
+    public func critique(
+        rubric: String,
+        frames: [(path: String, label: String?)],
+        provider: LLMProviderSettings,
+        apiKey: String
+    ) throws -> AgentCritique {
+        let request = CritiqueWireRequest(
+            provider: Self.wire(provider, apiKey: apiKey),
+            rubric: rubric,
+            frames: frames.map { CritiqueFrameWire(path: $0.path, label: $0.label) }
+        )
+        let data = try send(request)
+        return try Self.decode(AgentCritique.self, from: data)
+    }
+
+    static func wire(_ provider: LLMProviderSettings, apiKey: String) -> ProviderWire {
+        ProviderWire(
+            kind: provider.kind.rawValue,
+            model: provider.model,
+            apiKey: apiKey,
+            baseURL: provider.baseURL.isEmpty ? nil : provider.baseURL,
+            includeImages: provider.includeImages
+        )
+    }
+
+    static func resultData(_ raw: Any) throws -> Data {
+        guard JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw) else {
+            throw AgentClientError.decoding("invalid result payload")
+        }
+        return data
+    }
+}

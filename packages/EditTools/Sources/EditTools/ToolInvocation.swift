@@ -61,7 +61,7 @@ public enum ToolInvocation: Sendable {
         "set_clip_text"
     ]
 
-    static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
+    public static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
         if let invocation = try placementTool(tool, arguments) {
             return invocation
         }

@@ -1,0 +1,167 @@
+import EditTools
+import Foundation
+import TimelineCore
+
+// Applying one model turn: resolve cues, run one atomic plan, feed the result
+// back, and build the deterministic review of the final sequence.
+extension EditAgentSession {
+    enum Resolution {
+        case success([ToolInvocation], [JSONValue])
+        case failure(ToolError)
+    }
+
+    func apply(_ result: AgentTurnResult) -> ApplyResult {
+        let calls = result.message.toolCalls
+        switch resolveCalls(calls) {
+        case let .failure(error):
+            appendToolErrors(calls, error: error, version: engine.timelineVersion)
+            recordStep(
+                result,
+                calls: calls.map { stepCall($0, resolvedArguments: nil) },
+                toolResult: nil
+            )
+            return .rejected(error)
+        case let .success(invocations, arguments):
+            let plan = ToolPlan(
+                planID: UUID(),
+                expectedTimelineVersion: engine.timelineVersion,
+                invocations: invocations
+            )
+            let toolResult = engine.apply(plan)
+            let stepCalls = zip(calls, arguments).map { call, resolved in
+                stepCall(call, resolvedArguments: resolved)
+            }
+            recordStep(result, calls: stepCalls, toolResult: toolResult)
+            let payload = Self.encode(toolResult)
+            for call in calls {
+                messages.append(
+                    AgentMessage(
+                        role: .tool,
+                        content: payload,
+                        toolCallID: call.id,
+                        name: call.name
+                    )
+                )
+            }
+            if toolResult.isOK {
+                return .applied
+            }
+            return .rejected(
+                toolResult.error ?? ToolError(.internalError, "unknown failure")
+            )
+        }
+    }
+
+    func resolveCalls(_ calls: [AgentToolCall]) -> Resolution {
+        let cues = CueSheet.make(
+            project: engine.project,
+            sequenceID: configuration.sequenceID,
+            assets: configuration.assets.map { (id: $0.id, label: $0.label) },
+            frameRate: configuration.frameRate
+        )
+        var invocations: [ToolInvocation] = []
+        var arguments: [JSONValue] = []
+        for call in calls {
+            do {
+                let resolved = try cues.resolve(tool: call.name, arguments: call.arguments)
+                invocations.append(
+                    try ToolInvocation.make(tool: call.name, arguments: resolved)
+                )
+                arguments.append(resolved)
+            } catch let error as ToolError {
+                return .failure(error)
+            } catch {
+                return .failure(ToolError(.invalidArgument, "\(error)"))
+            }
+        }
+        return .success(invocations, arguments)
+    }
+
+    func appendToolErrors(
+        _ calls: [AgentToolCall],
+        error: ToolError,
+        version: Int
+    ) {
+        let payload = Self.encode(
+            ToolResult(isOK: false, timelineVersion: version, error: error)
+        )
+        for call in calls {
+            messages.append(
+                AgentMessage(
+                    role: .tool,
+                    content: payload,
+                    toolCallID: call.id,
+                    name: call.name
+                )
+            )
+        }
+    }
+
+    func stepCall(
+        _ call: AgentToolCall,
+        resolvedArguments: JSONValue?
+    ) -> AgentStepCall {
+        AgentStepCall(
+            id: call.id,
+            tool: call.name,
+            arguments: call.arguments,
+            resolvedArguments: resolvedArguments
+        )
+    }
+
+    func repairPrompt(error: ToolError) -> String {
+        """
+        The last tool call was rejected and the plan was rolled back: \(error.message)
+        Re-read the timeline and cue sheet, then retry with corrected arguments.
+        Do not repeat the same call.
+        """
+    }
+
+    func outcome(
+        summary: String,
+        didReachLimit: Bool,
+        reviewRounds: Int
+    ) -> EditAgentOutcome {
+        let sequence = engine.project.sequences.first { $0.id == configuration.sequenceID }
+        let findings = sequence.map {
+            StructuralEvaluator.findings(
+                sequence: $0,
+                aspectRatio: configuration.aspectRatio,
+                frameRate: configuration.frameRate
+            )
+        } ?? []
+        let score = sequence.map {
+            StructuralEvaluator.evaluate(
+                sequence: $0,
+                context: EditScoreContext(
+                    style: configuration.style,
+                    pacing: configuration.pacing,
+                    frameRate: configuration.frameRate,
+                    beats: nil,
+                    aspectRatio: configuration.aspectRatio
+                )
+            )
+        }
+        return EditAgentOutcome(
+            project: engine.project,
+            timelineVersion: engine.timelineVersion,
+            sequenceID: configuration.sequenceID,
+            summary: summary,
+            steps: steps,
+            usage: usage,
+            findings: findings,
+            score: score,
+            messages: messages,
+            didReachLimit: didReachLimit,
+            reviewRounds: reviewRounds
+        )
+    }
+
+    static func encode(_ result: ToolResult) -> String {
+        guard let data = try? JSONEncoder().encode(result),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{\"ok\":false,\"error\":{\"code\":\"internal_error\",\"message\":\"cannot encode result\"}}"
+        }
+        return text
+    }
+}
