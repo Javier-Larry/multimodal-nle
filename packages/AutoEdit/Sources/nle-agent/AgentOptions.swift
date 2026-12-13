@@ -20,6 +20,10 @@ struct AgentOptions {
 
     let title: String
     let theme: String
+    let instruction: String?
+    let inputURL: URL?
+    let candidates: Int
+    let reviewFrames: Int
     let provider: LLMProviderKind
     let model: String
     let baseURL: String
@@ -38,7 +42,8 @@ struct AgentOptions {
     private static let allowedFlags: Set<String> = [
         "--provider", "--model", "--base-url", "--api-key-env", "--theme",
         "--assets", "--music", "--duration", "--style", "--pacing",
-        "--frame-rate", "--storyboard-frames", "--title",
+        "--frame-rate", "--storyboard-frames", "--title", "--instruction",
+        "--input", "--candidates", "--review-frames",
         "--output", "--project", "--report"
     ]
 
@@ -49,40 +54,31 @@ struct AgentOptions {
             throw ParseError.message("未知参数 \(first)")
         }
         let provider = try OptionParsing.provider(values)
-        self.title = try OptionParsing.single(values, "--title") ?? "主题混剪"
-        self.theme = try OptionParsing.single(values, "--theme") ?? "蓝色 科技感"
+        let editMode = try OptionParsing.editMode(values)
+        let planner = try OptionParsing.planner(values, provider: provider)
+        let cut = try OptionParsing.cut(values)
+        self.instruction = editMode.instruction
+        self.inputURL = editMode.inputURL
+        self.candidates = editMode.candidates
+        self.reviewFrames = editMode.reviewFrames
+        self.title = planner.title
+        self.theme = planner.theme
         self.provider = provider
-        self.model = try OptionParsing.single(values, "--model") ?? provider.defaultModel
-        self.baseURL = try OptionParsing.single(values, "--base-url") ?? provider.defaultBaseURL
-        self.apiKeyEnv = try OptionParsing.single(values, "--api-key-env") ?? "NLE_LLM_API_KEY"
+        self.model = planner.model
+        self.baseURL = planner.baseURL
+        self.apiKeyEnv = planner.apiKeyEnv
         let assets = try OptionParsing.assets(values)
+        if editMode.instruction == nil, assets.isEmpty {
+            throw ParseError.message("缺少 --assets")
+        }
         self.assetURLs = assets
-        if let music = try OptionParsing.single(values, "--music") {
-            self.musicURL = URL(fileURLWithPath: music).standardizedFileURL
-        } else {
-            self.musicURL = nil
+        self.musicURL = try OptionParsing.single(values, "--music").map {
+            URL(fileURLWithPath: $0).standardizedFileURL
         }
-        let duration = try OptionParsing.doubleValue(
-            values,
-            "--duration",
-            fallback: 15,
-            range: 0.5...600
-        )
-        guard let target = EditTime.time(seconds: duration, denominator: 1000) else {
-            throw ParseError.message("--duration 无法表示为时间")
-        }
-        self.targetDuration = target
-        self.style = try OptionParsing.style(values)
-        self.pacing = try OptionParsing.pacing(values)
-        self.frameRate = try RationalTime(
-            num: Int64(try OptionParsing.intValue(
-                values,
-                "--frame-rate",
-                fallback: 30,
-                range: 1...120
-            )),
-            den: 1
-        )
+        self.targetDuration = cut.duration
+        self.style = cut.style
+        self.pacing = cut.pacing
+        self.frameRate = cut.frameRate
         self.storyboardFrames = try OptionParsing.intValue(
             values,
             "--storyboard-frames",
@@ -158,10 +154,80 @@ private enum OptionParsing {
         for group in values["--assets"] ?? [] {
             paths.append(contentsOf: group.split(separator: ",").map(String.init))
         }
-        guard !paths.isEmpty else {
-            throw AgentOptions.ParseError.message("缺少 --assets")
-        }
         return paths.map { URL(fileURLWithPath: $0).standardizedFileURL }
+    }
+
+    struct PlannerOptions {
+        let title: String
+        let theme: String
+        let model: String
+        let baseURL: String
+        let apiKeyEnv: String
+    }
+
+    static func planner(
+        _ values: [String: [String]],
+        provider: LLMProviderKind
+    ) throws -> PlannerOptions {
+        PlannerOptions(
+            title: try single(values, "--title") ?? "主题混剪",
+            theme: try single(values, "--theme") ?? "蓝色 科技感",
+            model: try single(values, "--model") ?? provider.defaultModel,
+            baseURL: try single(values, "--base-url") ?? provider.defaultBaseURL,
+            apiKeyEnv: try single(values, "--api-key-env") ?? "NLE_LLM_API_KEY"
+        )
+    }
+
+    struct CutOptions {
+        let duration: RationalTime
+        let style: EditStyle
+        let pacing: EditPacing
+        let frameRate: RationalTime
+    }
+
+    static func cut(_ values: [String: [String]]) throws -> CutOptions {
+        let seconds = try doubleValue(
+            values,
+            "--duration",
+            fallback: 15,
+            range: 0.5...600
+        )
+        guard let duration = EditTime.time(seconds: seconds, denominator: 1000) else {
+            throw AgentOptions.ParseError.message("--duration 无法表示为时间")
+        }
+        let fps = try RationalTime(
+            num: Int64(try intValue(values, "--frame-rate", fallback: 30, range: 1...120)),
+            den: 1
+        )
+        return CutOptions(
+            duration: duration,
+            style: try style(values),
+            pacing: try pacing(values),
+            frameRate: fps
+        )
+    }
+
+    struct EditMode {
+        let instruction: String?
+        let inputURL: URL?
+        let candidates: Int
+        let reviewFrames: Int
+    }
+
+    static func editMode(_ values: [String: [String]]) throws -> EditMode {
+        let instruction = try single(values, "--instruction")
+        let inputURL = try single(values, "--input").map {
+            standardized(URL(fileURLWithPath: $0))
+        }
+        if instruction != nil, inputURL == nil {
+            throw AgentOptions.ParseError.message("--instruction 需要 --input <工程.mnle>")
+        }
+        return EditMode(
+            instruction: instruction,
+            inputURL: inputURL,
+            candidates: try intValue(values, "--candidates", fallback: 1, range: 1...3),
+            reviewFrames: try intValue(values, "--review-frames", fallback: 0, range: 0...8)
+        )
     }
 
     static func provider(_ values: [String: [String]]) throws -> LLMProviderKind {

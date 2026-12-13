@@ -82,6 +82,36 @@ class UrllibTransport:
             raise ProviderError("invalid_response", "provider returned a non-object")
         return cast(dict[str, object], decoded)
 
+    def post_sse(
+        self,
+        url: str,
+        headers: dict[str, str],
+        payload: dict[str, object],
+        timeout: float,
+    ) -> Iterator[str]:
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                **headers,
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            },
+            method="POST",
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")[:400]
+            raise ProviderError("http_error", f"{error.code}: {detail}") from error
+        except OSError as error:
+            raise ProviderError("network_error", str(error)) from error
+        try:
+            for raw in response:
+                yield raw.decode("utf-8", "replace").rstrip("\r\n")
+        finally:
+            response.close()
+
 
 class Provider(Protocol):
     """One-shot completion, used by the JSON planner."""

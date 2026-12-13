@@ -7,7 +7,12 @@ struct AgentCommand {
     static func main() async {
         do {
             let options = try AgentOptions(arguments: CommandLine.arguments)
-            let status = try await AgentRunner.run(options)
+            let status: Int32
+            if options.instruction != nil {
+                status = try await AgentInstructionRunner.run(options)
+            } else {
+                status = try await AgentRunner.run(options)
+            }
             exit(status)
         } catch let error as AgentOptions.ParseError {
             if case .help = error {
@@ -29,6 +34,10 @@ struct AgentCommand {
             用法：nle-agent [--provider local|openai|anthropic|deepseek|gemini|custom] ...
 
               --provider <name>      默认 local（本地语义检索，无需 key）
+              --instruction <text>   直接对现有工程下剪辑指令（需 --input）
+              --input <mnle>         指令模式的输入工程
+              --candidates <1-3>     同一指令生成多个候选并按评分排序
+              --review-frames <n>    视觉复审抽帧数 0...8，默认 0
               --theme <text>         主题描述，默认「蓝色 科技感」
               --assets <a,b,...>     素材，逗号分隔；可重复 --asset
               --music <path>         可选背景音乐

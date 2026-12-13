@@ -164,6 +164,8 @@ public struct DraftReviewRequest {
     public var settings: RenderSettings
     public var frameRate: RationalTime
     public var aspectRatio: Double
+    public var style: EditStyle
+    public var pacing: EditPacing
     public var maximumFrames: Int
     public var directory: URL
     public var critiqueService: (any DraftCritiqueService)?
@@ -175,6 +177,8 @@ public struct DraftReviewRequest {
         settings: RenderSettings,
         frameRate: RationalTime,
         aspectRatio: Double,
+        style: EditStyle = .vlog,
+        pacing: EditPacing = .moderate,
         maximumFrames: Int,
         directory: URL,
         critiqueService: (any DraftCritiqueService)? = nil
@@ -185,6 +189,8 @@ public struct DraftReviewRequest {
         self.settings = settings
         self.frameRate = frameRate
         self.aspectRatio = aspectRatio
+        self.style = style
+        self.pacing = pacing
         self.maximumFrames = maximumFrames
         self.directory = directory
         self.critiqueService = critiqueService
@@ -289,8 +295,8 @@ public enum DraftReviewPipeline {
         let score = StructuralEvaluator.evaluate(
             sequence: sequence,
             context: EditScoreContext(
-                style: .vlog,
-                pacing: .moderate,
+                style: request.style,
+                pacing: request.pacing,
                 frameRate: request.frameRate,
                 beats: nil,
                 aspectRatio: request.aspectRatio
