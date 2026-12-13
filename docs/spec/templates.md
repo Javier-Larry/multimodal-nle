@@ -102,10 +102,11 @@ Motion recipes are deterministic keyframe generators applied to normal clips:
 They are ordinary `ClipAnimation` tracks, so the user can edit them like any
 hand-made keyframe. No new render path is involved.
 
-**Typewriter titles** are a composition, not a shader: the compiler measures the
-title line with CoreText and emits one text clip per character, each on its own
-track with 55 ms stagger and a 180 ms fade. Positions are normalized against a
-1920×1080 reference, so the effect is resolution-independent. Cap: 18 visible
+**Typewriter titles** are a composition, not a shader: the compiler measures
+each title line with CoreText and emits one text clip per character, each on its
+own track with 55 ms stagger and a 180 ms fade. Positions are normalized against
+a 1920×1080 reference, so the effect is resolution-independent. Explicit line
+breaks are supported (lines are stacked and centered); cap: 32 visible
 characters.
 
 **Subtitles** are generated from the same speech cuts that feed the narration
@@ -184,6 +185,12 @@ it). It offers two modes:
   sidebar. The model swaps in the next same-kind asset, keeps the destination
   window and effects, and records one undo step. Narration and text tracks are
   protected.
+- **追加到当前时间线**: template and free-theme candidates can be appended
+  after the current sequence instead of becoming a new sequence. Generated
+  tracks are offset, clip IDs regenerated, video tracks placed on top, and the
+  merge is one undo step.
+- **我的模板**: named presets persist template/title/host/tagline/style/pacing/
+  duration/typewriter/subtitles/ducking; assets and music stay project-specific.
 - **自由主题**: the P3 theme planner / cloud planner with provider settings and
   Keychain key.
 
@@ -204,7 +211,8 @@ and audio tracks.
 - Vlog/promo use catalog order; theme-ranked ordering is future work.
 - The AI page's template mode is deterministic retrieval + templates; cloud
   models are used by the free-theme mode, not to generate template shots.
-- Tutorial steps are every third sentence, not semantic step detection;
-  interview shows one speaker name card, not diarized speaker switches.
+- Tutorial steps use text markers (首先/然后/接下来/最后…) and fall back to
+  every third sentence; this is not model-based semantic step detection.
+  Interview shows one speaker name card, not diarized speaker switches.
 - Templates are code-level planners; user-editable template configuration comes
   later.

@@ -97,7 +97,8 @@ extension TemplatePlanner {
         }
         texts.append(contentsOf: variantTexts(
             request: request,
-            body: body
+            body: body,
+            cuts: inputs.cuts
         ))
         body.warnings.append(contentsOf: visualWarnings(
             context: inputs.context

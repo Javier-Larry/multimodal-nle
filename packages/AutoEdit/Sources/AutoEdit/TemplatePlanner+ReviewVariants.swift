@@ -5,20 +5,26 @@ import TimelineCore
 extension TemplatePlanner {
     func variantTexts(
         request: TemplateRequest,
-        body: ReviewBody
+        body: ReviewBody,
+        cuts: [SpeechSegment]
     ) -> [TemplateTextClip] {
         switch request.template {
         case .tutorial:
-            return body.speech.enumerated().compactMap { index, clip in
-                guard index % 3 == 0,
+            let stepIndices = TutorialStepDetector.indices(
+                texts: cuts.map(\.text)
+            )
+            return stepIndices.enumerated().compactMap { order, index in
+                guard body.speech.indices.contains(index),
                       let range = range(
-                          start: EditTime.seconds(clip.destRange.start) + 0.1,
+                          start: EditTime.seconds(
+                              body.speech[index].destRange.start
+                          ) + 0.1,
                           duration: 1.3
                       ) else {
                     return nil
                 }
                 return TemplateTextClip(
-                    content: "第 \(index / 3 + 1) 步",
+                    content: "第 \(order + 1) 步",
                     destRange: range,
                     role: .chapter,
                     positionY: 0.28,
