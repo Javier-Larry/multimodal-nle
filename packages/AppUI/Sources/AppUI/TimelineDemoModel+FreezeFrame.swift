@@ -6,7 +6,7 @@ extension TimelineDemoModel {
     /// Samples the current frame, writes it as a PNG, and inserts a 2-second
     /// still at the playhead. The result is an ordinary image clip, so it can
     /// be trimmed, extended, graded, or deleted.
-    public func freezeFrameAtPlayhead() async {
+    public func freezeFrameAtPlayhead(durationSeconds: Double = 2) async {
         guard let sequence = currentSequence,
               !assetURLs.isEmpty,
               let track = selectedTrack,
@@ -46,7 +46,8 @@ extension TimelineDemoModel {
                     den: 600
                 )) ?? .zero,
                 trackID: track.id,
-                sequenceID: sequence.id
+                sequenceID: sequence.id,
+                seconds: durationSeconds
             )
         } catch {
             fail("冻结帧失败：\(error.localizedDescription)")
@@ -57,9 +58,14 @@ extension TimelineDemoModel {
         url: URL,
         at time: RationalTime,
         trackID: TrackID,
-        sequenceID: SequenceID
+        sequenceID: SequenceID,
+        seconds: Double
     ) throws {
-        let duration = try RationalTime(num: 2, den: 1)
+        let clamped = min(max(seconds, 0.5), 60)
+        let duration = try RationalTime(
+            num: Int64((clamped * 1000).rounded()),
+            den: 1000
+        )
         let range = try TimeRange(start: .zero, end: duration)
         let assetID = AssetID()
         let clipID = ClipID()
@@ -83,6 +89,6 @@ extension TimelineDemoModel {
         selectedTrackID = trackID
         syncTimelineDuration()
         rebuildPreview()
-        succeed("已在播放头插入 2 秒冻结帧。")
+        succeed("已在播放头插入 \(String(format: "%.1f", clamped)) 秒冻结帧。")
     }
 }

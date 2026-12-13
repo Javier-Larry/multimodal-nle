@@ -32,13 +32,32 @@ public enum SpeedRampPlanner {
         let count = max(2, min(steps, 32))
         let start = clamp(startMultiplier, 0.1...8)
         let end = clamp(endMultiplier, 0.1...8)
+        let multipliers = (0..<count).map { index in
+            start + (end - start) * ((Double(index) + 0.5) / Double(count))
+        }
+        return pieces(
+            source: source,
+            destination: destination,
+            multipliers: multipliers
+        )
+    }
+
+    /// A free-form curve: each value is a speed multiplier sampled evenly
+    /// across the destination window. Values are normalized to preserve the
+    /// original source and destination windows.
+    public static func pieces(
+        source: TimeRange,
+        destination: TimeRange,
+        multipliers: [Double]
+    ) -> [SpeedRampPiece] {
+        let values = multipliers.map { clamp($0, 0.1...8) }
+        let count = values.count
+        guard count >= 2 else { return [] }
         let destSeconds = EditTime.seconds(destination.duration)
         let sourceSeconds = EditTime.seconds(source.duration)
         guard destSeconds > 0.05, sourceSeconds > 0.05 else { return [] }
         let base = sourceSeconds / destSeconds
-        let weights = (0..<count).map { index in
-            start + (end - start) * ((Double(index) + 0.5) / Double(count))
-        }
+        let weights = values
         let mean = weights.reduce(0, +) / Double(count)
         guard mean > 0.0001 else { return [] }
         let destStep = destSeconds / Double(count)

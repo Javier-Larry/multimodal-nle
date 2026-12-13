@@ -8,17 +8,28 @@ public enum ReverseMovieError: Error {
     case noVideoTrack
     case cannotStartWriting
     case cannotAppendFrame
+    case readFailed
     case writeFailed
 }
 
 /// Re-encodes a source window backwards at a fixed frame rate. AVFoundation
 /// cannot play a track in reverse, so this materializes a normal forward movie
-/// whose frames are reversed. Audio is intentionally omitted.
+/// whose frames and audio are reversed. The output keeps the source display
+/// resolution (up to 4K) instead of forcing 1080p.
 public enum ReverseMovieWriter {
     private struct MovieOutput {
         let writer: AVAssetWriter
         let input: AVAssetWriterInput
         let adaptor: AVAssetWriterInputPixelBufferAdaptor
+    }
+
+    private struct VideoJob {
+        let asset: AVAsset
+        let size: CGSize
+        let fps: Double
+        let sourceStart: Double
+        let sourceDuration: Double
+        let url: URL
     }
 
     private struct FrameContext {
@@ -36,12 +47,18 @@ public enum ReverseMovieWriter {
         sourceRange: TimeRange,
         frameRate: RationalTime,
         output: URL,
-        size: CGSize = CGSize(width: 1920, height: 1080)
+        size: CGSize? = nil
     ) async throws {
         let asset = AVURLAsset(url: source)
         let tracks = try await asset.loadTracks(withMediaType: .video)
-        guard !tracks.isEmpty else {
+        guard let videoTrack = tracks.first else {
             throw ReverseMovieError.noVideoTrack
+        }
+        let resolvedSize: CGSize
+        if let size {
+            resolvedSize = size
+        } else {
+            resolvedSize = try await displaySize(of: videoTrack)
         }
         let fps = max(
             1.0,
@@ -57,21 +74,53 @@ public enum ReverseMovieWriter {
             at: output.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        let movie = try makeOutput(at: output, size: size, fps: fps)
-        let generator = AVAssetImageGenerator(asset: asset)
+        let temporary = FileManager.default.temporaryDirectory
+            .appendingPathComponent("reverse-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: temporary,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let videoURL = temporary.appendingPathComponent("video.mp4")
+        try await writeVideo(
+            VideoJob(
+                asset: asset,
+                size: resolvedSize,
+                fps: fps,
+                sourceStart: sourceStart,
+                sourceDuration: sourceDuration,
+                url: videoURL
+            )
+        )
+        try await attachAudio(
+            asset: asset,
+            video: videoURL,
+            temporary: temporary,
+            output: output,
+            range: sourceRange
+        )
+    }
+
+    private static func writeVideo(_ job: VideoJob) async throws {
+        let movie = try makeOutput(at: job.url, size: job.size, fps: job.fps)
+        let generator = AVAssetImageGenerator(asset: job.asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = size
+        generator.maximumSize = job.size
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
+        let frameCount = max(
+            1,
+            Int(ceil(job.sourceDuration * job.fps))
+        )
         try await appendFrames(
             FrameContext(
                 generator: generator,
                 output: movie,
                 frameCount: frameCount,
-                fps: fps,
-                sourceStart: sourceStart,
-                sourceDuration: sourceDuration,
-                size: size
+                fps: job.fps,
+                sourceStart: job.sourceStart,
+                sourceDuration: job.sourceDuration,
+                size: job.size
             )
         )
         movie.input.markAsFinished()
@@ -208,7 +257,7 @@ public enum ReverseMovieWriter {
         return pixelBuffer
     }
 
-    private static func seconds(_ time: RationalTime) -> Double {
+    static func seconds(_ time: RationalTime) -> Double {
         Double(time.num) / Double(time.den)
     }
 }

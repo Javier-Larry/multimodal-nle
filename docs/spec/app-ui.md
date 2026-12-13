@@ -149,13 +149,15 @@ effects libraries, and node graphs are intentionally absent.
 - Lift/gamma/gain exposes R/G/B sliders for shadows, midtones, and highlights.
   Shot matching samples the selected clip and the previous clip on the same
   track, then writes a bounded exposure + per-channel gain grade.
-- Masks expose a smoothing slider: 0 keeps the polygon, 1 applies three rounds
-  of corner cutting for a bezier-like outline.
-- The clip inspector has “慢→快 / 快→慢” speed ramps (8 ordinary clips, total
-  duration unchanged), “冻结帧” (renders the playhead frame to PNG and inserts a
-  2-second image clip), and “倒放” (re-encodes the source window backwards at
-  the project frame rate; audio is omitted and the clip keeps its timing and
-  effects).
+- Masks expose a smoothing slider (0…1 Chaikin corner cutting) and an
+  “编辑形状” editor: drag vertices on a 16:9 canvas, generate cubic handles, and
+  drag either handle. Apply commits one mask update.
+- The clip inspector has “慢→快 / 快→慢” presets, a five-point draggable speed
+  curve (compiled to ordinary clips, total duration unchanged), “冻结帧”
+  (renders the playhead frame to PNG and inserts an image clip at 1/2/3/5 s),
+  and “倒放” (re-encodes the source window backwards at the project frame rate
+  with reversed audio; it keeps the source display resolution and the clip
+  timing/effects).
 
 
 - Clip strip selects the grading target.

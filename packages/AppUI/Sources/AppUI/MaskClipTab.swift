@@ -4,6 +4,7 @@ import TimelineCore
 struct MaskClipTab: View {
     @ObservedObject var model: TimelineDemoModel
     let clip: Clip
+    @State private var editingMask: ClipMask?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -26,6 +27,11 @@ struct MaskClipTab: View {
                 }
             }
         }
+        .sheet(item: $editingMask) { mask in
+            MaskShapeEditor(mask: mask) { updated in
+                replaceWholeMask(updated)
+            }
+        }
     }
 
     private func maskCard(_ mask: ClipMask, index: Int) -> some View {
@@ -34,6 +40,10 @@ struct MaskClipTab: View {
                 Text("\(mask.editorTitle) \(index + 1)")
                     .font(.system(size: 11, weight: .medium))
                 Spacer()
+                Button("编辑形状") {
+                    editingMask = mask
+                }
+                .controlSize(.mini)
                 Button(role: .destructive) {
                     removeMask(mask)
                 } label: {
@@ -79,6 +89,15 @@ struct MaskClipTab: View {
             return
         }
         model.setSelectedClipMasks(clip.masks + [mask])
+    }
+
+    private func replaceWholeMask(_ mask: ClipMask) {
+        guard let index = clip.masks.firstIndex(where: { $0.id == mask.id }) else {
+            return
+        }
+        var masks = clip.masks
+        masks[index] = mask
+        model.setSelectedClipMasks(masks)
     }
 
     private func removeMask(_ mask: ClipMask) {

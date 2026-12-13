@@ -38,6 +38,33 @@ struct SpeedRampTests {
         #expect(first < last)
     }
 
+    @Test("an arbitrary multiplier curve compiles into adjacent pieces")
+    func curve() throws {
+        let source = try TimeRange(
+            start: .zero,
+            end: RationalTime(num: 6, den: 1)
+        )
+        let destination = try TimeRange(
+            start: .zero,
+            end: RationalTime(num: 3, den: 1)
+        )
+        let pieces = SpeedRampPlanner.pieces(
+            source: source,
+            destination: destination,
+            multipliers: [0.5, 0.5, 2, 2]
+        )
+        #expect(pieces.count == 4)
+        #expect(pieces.first?.sourceRange.start == source.start)
+        #expect(pieces.last?.sourceRange.end == source.end)
+        #expect(pieces.last?.destRange.end == destination.end)
+        let firstSpeed = try #require(pieces.first?.speed)
+        let lastSpeed = try #require(pieces.last?.speed)
+        #expect(
+            Double(firstSpeed.num) / Double(firstSpeed.den)
+                < Double(lastSpeed.num) / Double(lastSpeed.den)
+        )
+    }
+
     @Test("applying a ramp keeps duration and is undoable")
     func apply() throws {
         let model = TimelineDemoModel()

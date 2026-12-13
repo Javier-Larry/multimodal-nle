@@ -77,7 +77,7 @@ extension TimelineDemoModel {
         selectedTrackID = track.id
         syncTimelineDuration()
         rebuildPreview()
-        succeed("已倒放这一段（无音频）。")
+        succeed("已倒放这一段（含倒放音频）。")
     }
 
     private func reversedClip(
@@ -90,7 +90,7 @@ extension TimelineDemoModel {
             assetID: assetID,
             sourceRange: try TimeRange(start: .zero, end: duration),
             destRange: clip.destRange,
-            audioMode: .muted,
+            audioMode: .embedded,
             transform: clip.transform,
             blendMode: clip.blendMode,
             transitionOut: clip.transitionOut,

@@ -7,6 +7,8 @@ struct BasicClipTab: View {
 
     @State private var transitionKind: TransitionKind = .crossDissolve
     @State private var transitionDuration: Double = 0.5
+    @State private var speedCurve = [0.8, 1.0, 1.2, 0.9, 1.4]
+    @State private var freezeSeconds = 2.0
 
     var body: some View {
         VStack(spacing: 10) {
@@ -139,7 +141,11 @@ struct BasicClipTab: View {
                         )
                     }
                     Button("冻结帧") {
-                        Task { await model.freezeFrameAtPlayhead() }
+                        Task {
+                            await model.freezeFrameAtPlayhead(
+                                durationSeconds: freezeSeconds
+                            )
+                        }
                     }
                     Button("倒放") {
                         Task { await model.reverseSelectedClip() }
@@ -148,6 +154,34 @@ struct BasicClipTab: View {
                     Spacer()
                 }
                 .controlSize(.small)
+                HStack(spacing: 4) {
+                    Text("冻结时长")
+                        .font(.system(size: 9))
+                    Picker("", selection: $freezeSeconds) {
+                        ForEach([1.0, 2.0, 3.0, 5.0], id: \.self) { value in
+                            Text("\(Int(value))s").tag(value)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .controlSize(.mini)
+                }
+                DisclosureGroup("自定义速度曲线") {
+                    SpeedCurveEditor(values: $speedCurve)
+                    HStack {
+                        Button("应用曲线") {
+                            model.applySpeedCurve(speedCurve)
+                        }
+                        .controlSize(.small)
+                        Button("重置") {
+                            speedCurve = [1, 1, 1, 1, 1]
+                        }
+                        .controlSize(.small)
+                        Spacer()
+                    }
+                    InspectorHint("拖动 5 个点改变速度；应用后仍是普通片段。")
+                }
+                .font(.system(size: 10))
                 InspectorHint("速度渐变会拆成 8 段普通片段，总时长不变。")
             } else {
                 InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")

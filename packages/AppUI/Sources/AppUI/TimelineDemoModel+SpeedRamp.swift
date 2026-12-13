@@ -15,6 +15,16 @@ extension TimelineDemoModel {
         endMultiplier: Double,
         steps: Int = 8
     ) {
+        let multipliers = (0..<max(2, steps)).map { index in
+            startMultiplier
+                + (endMultiplier - startMultiplier)
+                    * ((Double(index) + 0.5) / Double(max(2, steps)))
+        }
+        applySpeedCurve(multipliers)
+    }
+
+    /// Applies an arbitrary speed curve (up to 32 sampled multipliers).
+    public func applySpeedCurve(_ multipliers: [Double]) {
         guard let clip = selectedClip,
               clip.sourceKind == .video,
               let track = tracks.first(where: {
@@ -27,9 +37,7 @@ extension TimelineDemoModel {
         let pieces = SpeedRampPlanner.pieces(
             source: clip.sourceRange,
             destination: clip.destRange,
-            startMultiplier: startMultiplier,
-            endMultiplier: endMultiplier,
-            steps: steps
+            multipliers: multipliers
         )
         guard pieces.count >= 2 else {
             fail("片段太短，做不了速度渐变。")
