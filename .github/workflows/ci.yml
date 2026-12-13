@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  swift:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Build and test core packages
+        shell: bash
+        run: |
+          source tools/env.sh
+          swift build --package-path packages/TimelineCore
+          swift test --package-path packages/TimelineCore
+          swift test --package-path packages/EditTools
+          swift test --package-path packages/RenderPipeline
+          swift test --package-path packages/AutoEdit
+          swift test --package-path packages/AppUI
+      - name: Coverage gate
+        shell: bash
+        run: |
+          source tools/env.sh
+          tools/coverage.sh
+      - name: Lint
+        shell: bash
+        run: |
+          brew install swiftlint
+          swiftlint --strict
+      - name: Generate Xcode project
+        shell: bash
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: App build and tests
+        run: |
+          xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
+            -destination 'platform=macOS' \
+            -derivedDataPath tools/.cache/DerivedData test
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Semantic sidecar checks
+        working-directory: services/semantic
+        run: |
+          uv sync --locked
+          uv run ruff check .
+          uv run mypy --strict .
+          uv run pytest
+      - name: Agent sidecar checks
+        working-directory: services/agent
+        run: |
+          uv sync --locked
+          uv run ruff check .
+          uv run mypy --strict .
+          uv run pytest
