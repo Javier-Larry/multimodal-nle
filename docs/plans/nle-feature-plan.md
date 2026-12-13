@@ -574,6 +574,18 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
   多机位/说话人分离/场景人物识别、LanceDB、LLM 流式输出/token 统计、花字/商店、
   Developer ID 签名/公证、CI 远端实际运行。
 
+### P7 时间效果与平滑遮罩 — ✅ 已完成（2026-12-13）
+- 速度渐变：选中片段按线性速度曲线拆成 8 段普通片段，源/目标窗口都不变，
+  总时长不变，整段可 undo；关键帧/音量窗口化沿用 split 语义。
+- 冻结帧：FrameSampler 取播放头帧 → PNG → 2 秒图片片段，保留在普通时间线上，
+  可继续裁剪/调色/删除。
+- 遮罩平滑：`ClipMask.smoothing` 0...1，渲染器用 Chaikin 角切三次做 bezier 近似；
+  检查器可调，JSON 省略中性值。
+- **出口**：L1 261、RenderPipeline 98、AppUI 86、AutoEdit 51、EditTools 42；
+  SwiftLint 0；xcodebuild app test 通过。
+- **未做**：倒放（需要帧序列重编码）、任意速度曲线（当前是线性渐变）、真正的
+  贝塞尔控制手柄/逐帧遮罩动画、真实音频表。
+
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。

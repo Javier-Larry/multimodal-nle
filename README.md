@@ -127,7 +127,7 @@ swiftlint --strict
   with security-scoped bookmarks, still/text layers with a generated base track,
   a `ShotMatcher`/`FrameColorStats` pair for bounded shot matching, and a
   headless `nle-export` command that can wrap a file or replay a saved project;
-  97 tests, including nested-sequence expansion and export.
+  98 tests, including nested-sequence expansion and export.
 - `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
   (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
   thumbnails and double-click append, viewer with timecode transport, five-tab
@@ -142,9 +142,9 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 83 tests. A 5-second autosave writes a recovery document and the
+  feature; 86 tests. A 5-second autosave writes a recovery document and the
   project browser can restore it; exports queue and persist, missing media can
-  be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page.
+  be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page; the clip inspector adds speed ramps, freeze frames, and mask smoothing.
   Photos and transparent PNGs import as 3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
@@ -199,7 +199,7 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Group transforms, ramps, and transitions on the nested clip itself; nested
   placement is not in the agent tool schema yet.
 - Title templates/effects libraries, true color wheels/secondary qualifiers,
-  animated/bezier masks, speed ramps, reverse, and freeze.
+  reverse, arbitrary speed curves, and animated masks with bezier handles.
 - Real-time audio meters.
 - Transition audio crossfades and rotated transition sources.
 - MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
@@ -207,8 +207,9 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Golden-file comparison for export; the CI workflow has not run on a remote
   runner yet, and distribution signing/notarization is not configured.
 
-The next step is P7: speed curves/reverse/freeze, bezier masks, multi-template
-composition, style transfer, and multi-speaker interviews. Rewriting an existing
+The next step is P8: reverse (frame-sequence re-encoding), arbitrary speed
+curves, true bezier mask handles, multi-template composition, style transfer,
+and multi-speaker interviews. Rewriting an existing
 sequence in place still needs nested-sequence tools; the tool schema for nested
 placement will be designed together with that layer.
 
