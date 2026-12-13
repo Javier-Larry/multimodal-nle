@@ -1,7 +1,8 @@
 # Content templates — spec
 
-Status: P4 implemented. Two structured templates (`review`, `vlog`) plus the
-reusable motion/text/photo primitives they are built from. Templates are data
+Status: P4/P5 implemented. Four structured templates (`review`, `vlog`,
+`tutorial`, `interview`) plus the reusable motion/text/photo primitives they are
+built from. Templates are data
 plans, not code branches: the planner picks and orders content, the compiler
 turns it into ordinary timeline clips.
 
@@ -14,6 +15,9 @@ implements two templates that cover the two most common shapes:
 - **review**: spoken script is the spine; photos and camera clips illustrate it;
   intro, host name card, outro.
 - **vlog**: visual-first, music-driven beat cuts, title card and outro.
+- **tutorial**: review body plus “第 N 步” chapter labels every third sentence.
+- **interview**: review body plus one persistent speaker name card across the
+  body; the intro does not repeat the name card.
 
 The engine (photos, text, motion, intro/outro, scoring) is reusable; future
 templates are new configurations/planners, not a new renderer.
@@ -94,6 +98,12 @@ Motion recipes are deterministic keyframe generators applied to normal clips:
 They are ordinary `ClipAnimation` tracks, so the user can edit them like any
 hand-made keyframe. No new render path is involved.
 
+**Typewriter titles** are a composition, not a shader: the compiler measures the
+title line with CoreText and emits one text clip per character, each on its own
+track with 55 ms stagger and a 180 ms fade. Positions are normalized against a
+1920×1080 reference, so the effect is resolution-independent. Cap: 18 visible
+characters.
+
 ## Compiler
 
 `TemplateCompiler` builds:
@@ -133,17 +143,21 @@ swift run --package-path packages/AutoEdit nle-template \
 Demo results (2026-12-12):
 
 - review: 18.5 s, 8 speech cuts, 9 overlays (7 body + intro + outro), 3 texts,
-  coverage 1.00, intro/outro present; photo corners are non-black (fill).
+    coverage 1.00, intro/outro present; photo corners are non-black (fill).
 - vlog: 12.0 s, 11 visual shots on 128 BPM beats, music, title/outro; gate and
-  export probe pass.
+    export probe pass.
+- App review route: 18.0 s, coverage 1.00 → `p4-app-demo.mp4` (video+audio).
+- App Vlog route with imported music + typewriter: 10.0 s, 9 shots →
+  `p4-app-vlog-demo.mp4`.
 
 ## AI surface
 
 The app has a dedicated **AI 对话** page (fifth page; toolbar AI button opens
 it). It offers two modes:
 
-- **模板**: pick 测评 or Vlog, pick the talking-head asset for review, set title,
-  host name, style, pacing, duration, then generate. The page calls
+- **模板**: pick 测评/Vlog/教程/访谈, pick the talking-head asset for non-Vlog
+  templates, optionally pick imported music, set title/host/style/pacing,
+  duration, and “标题逐字出现”, then generate. The page calls
   `TemplatePlanner`/`TemplateCompiler` through `TimelineDemoModel`, shows the
   `TemplateScore` (coverage, intro/outro, B-roll count, warnings), and applies
   the result as one undo step.
@@ -164,5 +178,7 @@ and audio tracks.
   future work.
 - The AI page's template mode is deterministic retrieval + templates; cloud
   models are used by the free-theme mode, not to generate template shots.
+- Tutorial/interview variants differ in text layers and pacing, not in a fully
+  separate narrative model yet.
 - Templates are code-level planners; user-editable template configuration comes
   after the two templates stabilize.

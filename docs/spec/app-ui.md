@@ -164,10 +164,12 @@ effects libraries, and node graphs are intentionally absent.
 - Left: chat history with user/assistant bubbles, generation stage, candidate
   summary, apply button. Right: provider picker, model/key settings, theme,
   style, pacing, duration, media count.
-- Local mode works without a key; cloud mode is disabled until Keychain has a
-  key. Errors are shown verbatim; nothing is applied without the button.
-- Template mode: pick 测评/Vlog, pick the talking-head asset for review, set
-  title/host/style/pacing/duration, generate, inspect TemplateScore, apply.
+- Local mode works without a key; template mode is always local. Cloud mode in
+  free-theme mode is disabled until Keychain has a key. Errors are shown verbatim; nothing is applied without the button.
+- Template mode: pick 测评/Vlog/教程/访谈, pick the talking-head asset for
+  non-Vlog templates, optionally pick imported music, set title/host/style/
+  pacing/duration and a typewriter-title toggle, generate, inspect TemplateScore,
+  apply. The media import panel accepts audio files for the music list.
   Free-theme mode keeps the provider/key planner. Template generation is local
   and needs no key; applying is one undo step.
 

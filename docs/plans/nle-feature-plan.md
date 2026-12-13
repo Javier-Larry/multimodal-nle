@@ -536,9 +536,10 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
 - **出口**：`p4-review-demo.mp4`（18.5s、8 口播镜头、9 个 B-roll、3 个文字层、
   覆盖 1.00、照片四角非黑）；`p4-vlog-demo.mp4`（12s、11 镜、128 BPM 卡点）。
   AutoEdit 42、AppUI 73；SwiftLint 0；xcodebuild app test 通过。
-- **未做**：教程/访谈模板、逐字文字动画、照片 fit/fill 单张切换、对话式重剪选中片段、
-  App 内单独导入音乐。
-- App 路径验证：模板模式生成 18s 测评、覆盖 1.00，导出 `p4-app-demo.mp4`（含音轨）。
+- **未做**：宣传片模板、对话式重剪选中片段、多模板配置、字幕 burn-in。
+- App 路径验证：测评生成 18s、覆盖 1.00 → `p4-app-demo.mp4`；Vlog 导入音乐 + 逐字标题
+  生成 10s、9 镜 → `p4-app-vlog-demo.mp4`。教程/访谈模板、照片填充切换、逐字标题、
+  App 音频导入已完成。
 
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
