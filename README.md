@@ -107,13 +107,14 @@ swiftlint --strict
   `SemanticClient`/`SemanticSidecar`, transcript-driven cuts with filler/pause
   removal, Chinese-CLIP B-roll retrieval, `nle-narrative`, and narrative scores
   (coverage, relevance). P3: `ThemeMontagePlanner`, `AgentClient`/`AgentSidecar`,
-  `LLMPlanCompiler`, and the `nle-agent` CLI. P4: `TemplatePlanner`/
-  `TemplateCompiler` for camera-review and vlog templates, first-class photos
-  with fill/Ken Burns, animated text and intro/outro, and the `nle-template`
-  CLI; 44 tests. The AI conversation page selects 测评/Vlog/教程/访谈 templates,
-  a talking asset, optional music, and typewriter titles; it shows TemplateScore
-  and applies the cut. P1 is model-free; P2
-  uses local models only; P3/P4 cloud mode needs the user's key.
+  `LLMPlanCompiler`, and the `nle-agent` CLI. P4/P5: `TemplatePlanner`/
+  `TemplateCompiler` for review, vlog, tutorial, interview, and promo templates,
+  first-class photos with fill/Ken Burns, animated/typewriter text, narration
+  subtitles, music ducking, intro/outro, and the `nle-template` CLI; 48 tests.
+  The AI conversation page selects a template, talking asset, optional music,
+  subtitles/ducking, and typewriter titles; it shows TemplateScore, applies the
+  cut, and can re-cut the selected B-roll segment. P1 is model-free; P2 uses
+  local models only; P3/P4 cloud mode needs the user's key.
 - `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
   visible video track, per-track audio, embedded video audio), exact `CMTime`
   conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
@@ -140,7 +141,9 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 75 tests. Photos and transparent PNGs import as 3-second still clips
+  feature; 79 tests. A 5-second autosave writes a recovery document and the
+  project browser can restore it. Photos and transparent PNGs import as
+  3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
 - `apps/MultimodalNLE`: SwiftUI app using AppUI.
@@ -180,10 +183,14 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 
 ## Not implemented yet
 
-- Auto-edit limits: conversational re-cutting of a selected segment, marketing
-  promo templates, subtitle burn-in, streaming/token accounting, constant tempo only
-  (80...180 BPM), one talking asset per review, and a fresh sequence is written
-  rather than editing an existing timeline.
+- Auto-edit limits: user-editable/multi-template combinations, style transfer
+  from a reference clip, re-cutting is a deterministic same-kind shot swap (not
+  semantic sentence re-planning), constant tempo only (80...180 BPM), one
+  talking asset per narration template, and a fresh sequence is written rather
+  than editing an existing timeline.
+- Tutorial steps are every third sentence (not semantic step detection);
+  interviews show one name card (no diarization/speaker switching).
+- Subtitles have no word-level karaoke timing, style presets, or SRT export.
 - LanceDB (the v0 index is JSON/npz + brute-force cosine), CLIP/SAM.
 - Group transforms, ramps, and transitions on the nested clip itself; nested
   placement is not in the agent tool schema yet.
@@ -191,16 +198,16 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
   animated/bezier masks, speed ramps, reverse, and freeze.
 - Persistent render queue, real audio meters, and media relinking UI.
 - Transition audio crossfades and rotated transition sources.
-- Autosave wiring; the engine can already save/open.
 - MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
   loop wiring.
-- Golden-file comparison for export.
+- Golden-file comparison for export; the CI workflow has not run on a remote
+  runner yet, and distribution signing/notarization is not configured.
 
-The next step is P5: marketing-promo templates, conversational re-cutting of a
-selected segment, style transfer, multi-template configuration, and subtitles. Applying a plan to an existing timeline still
-needs `create_sequence`/nested tools; subtitle tools and a persistent render
-queue remain open. The tool schema for nested-sequence placement will be
-designed together with that layer.
+The next step is P5: user-editable/multi-template configuration, style transfer,
+applying plans to existing timelines, semantic tutorial steps, and multi-speaker
+interviews. Applying a plan to an existing timeline still needs
+`create_sequence`/nested tools; a persistent render queue remains open. The tool
+schema for nested-sequence placement will be designed together with that layer.
 
 ## Toolchain
 

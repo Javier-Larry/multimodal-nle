@@ -166,12 +166,26 @@ effects libraries, and node graphs are intentionally absent.
   style, pacing, duration, media count.
 - Local mode works without a key; template mode is always local. Cloud mode in
   free-theme mode is disabled until Keychain has a key. Errors are shown verbatim; nothing is applied without the button.
-- Template mode: pick 测评/Vlog/教程/访谈, pick the talking-head asset for
-  non-Vlog templates, optionally pick imported music, set title/host/style/
-  pacing/duration and a typewriter-title toggle, generate, inspect TemplateScore,
-  apply. The media import panel accepts audio files for the music list.
-  Free-theme mode keeps the provider/key planner. Template generation is local
-  and needs no key; applying is one undo step.
+- Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
+  narration templates, optionally pick imported music, set title/host/tagline/
+  style/pacing/duration, and toggle typewriter titles, subtitles, and music
+  ducking; generate, inspect TemplateScore, apply. The media import panel accepts
+  audio files for the music list. Free-theme mode keeps the provider/key planner.
+  Template generation is local and needs no key; applying is one undo step.
+- The sidebar shows the current selection and a **只重剪这一段** button for
+  B-roll/visual clips. It replaces the shot, keeps timing/effects, and is one
+  undo step; narration/text clips are rejected with a reason.
+
+## Autosave and recovery
+
+- The editor writes a recovery document every 5 seconds when the project or
+  asset table changed, to
+  `~/Library/Application Support/MultimodalNLE/Recovery/autosave.mnle`.
+- An explicit save clears the recovery copy; the user file stays authoritative.
+- The project browser shows a recovery banner when the file exists and loads it
+  as an unsaved project. Autosave never overwrites a user file.
+- The timer only starts from the editor view, so model-only tests do not write
+  to Application Support.
 
 ## Non-goals
 

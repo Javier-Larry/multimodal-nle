@@ -1,8 +1,8 @@
 # Content templates — spec
 
-Status: P4/P5 implemented. Four structured templates (`review`, `vlog`,
-`tutorial`, `interview`) plus the reusable motion/text/photo primitives they are
-built from. Templates are data
+Status: P4/P5 implemented. Five structured templates (`review`, `vlog`,
+`tutorial`, `interview`, `promo`) plus the reusable motion/text/photo primitives
+they are built from. Templates are data
 plans, not code branches: the planner picks and orders content, the compiler
 turns it into ordinary timeline clips.
 
@@ -18,6 +18,8 @@ implements two templates that cover the two most common shapes:
 - **tutorial**: review body plus “第 N 步” chapter labels every third sentence.
 - **interview**: review body plus one persistent speaker name card across the
   body; the intro does not repeat the name card.
+- **promo**: visual-only marketing cut on beats, with title, optional tagline
+  card, and an outro; no talking-head required.
 
 The engine (photos, text, motion, intro/outro, scoring) is reusable; future
 templates are new configurations/planners, not a new renderer.
@@ -51,7 +53,9 @@ templates are new configurations/planners, not a new renderer.
       "role": "title", "position_y": -0.18, "entrance": "slideUp"
     }
   ],
+  "subtitles": [],
   "music_asset_id": null,
+  "duck_music": false,
   "total_duration": {"num":37,"den":2},
   "warnings": []
 }
@@ -104,16 +108,30 @@ track with 55 ms stagger and a 180 ms fade. Positions are normalized against a
 1920×1080 reference, so the effect is resolution-independent. Cap: 18 visible
 characters.
 
+**Subtitles** are generated from the same speech cuts that feed the narration
+track: each sentence is split near punctuation into lines of at most 16
+characters, and each line's destination range is proportional to its character
+count. They are ordinary `.text` clips on a `文字 · subtitle` track at
+`positionY = -0.36` with a 48% black background, so the existing compositor
+burns them into preview and export. No subtitle shader or sidecar call exists.
+
+**Music ducking** writes audio automation on the music clip: gain 1.0 outside
+narration, 0.4 during each speech range, with 150 ms/200 ms ramps. Because it is
+`ClipAudioSettings.volumeKeyframes`, the user can see and edit it in the audio
+inspector. Ducking is only added when the plan has narration and music.
+
 ## Compiler
 
 `TemplateCompiler` builds:
 
-- one video track per text role (`title`, `nameCard`, `outro`, `chapter`) because
-  title and name card intentionally overlap in time; a track may not contain
-  overlapping clips.
+- one video track per text role (`title`, `nameCard`, `outro`, `chapter`,
+  `subtitle`) because title, name card, and subtitles overlap in time; a track
+  may not contain overlapping clips.
 - `V2 · B-roll` for review overlays (sorted by destination time).
-- `V1 · 口播` for review speech, or `V1 · 画面` for vlog.
-- `A1 · 音乐` when music is present (gain 0.22 for review, 0.9 for vlog).
+- `V1 · 口播` for review/tutorial/interview speech, or `V1 · 画面` for
+  vlog/promo.
+- `A1 · 音乐` when music is present (gain 0.22 for narration templates, 0.9 for
+  vlog/promo), with ducking keyframes when narration exists.
 - still clips use `sourceKind: .image` with source range mirrored to the
   destination; text clips use `sourceKind: .text` with a `ClipText`.
 
@@ -155,12 +173,17 @@ Demo results (2026-12-12):
 The app has a dedicated **AI 对话** page (fifth page; toolbar AI button opens
 it). It offers two modes:
 
-- **模板**: pick 测评/Vlog/教程/访谈, pick the talking-head asset for non-Vlog
-  templates, optionally pick imported music, set title/host/style/pacing,
-  duration, and “标题逐字出现”, then generate. The page calls
+- **模板**: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
+  narration templates, optionally pick imported music, set title/host/style/
+  pacing, duration, “标题逐字出现”, “生成口播字幕”, and “口播时压低音乐”
+  (promo also takes a tagline), then generate. The page calls
   `TemplatePlanner`/`TemplateCompiler` through `TimelineDemoModel`, shows the
   `TemplateScore` (coverage, intro/outro, B-roll count, warnings), and applies
   the result as one undo step.
+- **只重剪这一段**: select a B-roll/visual clip and press the button in the AI
+  sidebar. The model swaps in the next same-kind asset, keeps the destination
+  window and effects, and records one undo step. Narration and text tracks are
+  protected.
 - **自由主题**: the P3 theme planner / cloud planner with provider settings and
   Keychain key.
 
@@ -171,14 +194,17 @@ and audio tracks.
 
 ## Limits
 
-- Review supports one talk asset and no chapter markers yet.
+- Review/tutorial/interview support one talk asset.
+- Re-cut swaps among same-kind assets in filename order; it is not semantic
+  retrieval and does not re-plan a sentence.
+- Subtitles are sentence-aligned and split by characters; no word-level karaoke
+  timing, style presets, or SRT sidecar yet.
 - Motion recipes are fixed presets, not an arbitrary animation editor.
-- Photos are full-frame by default; per-photo fit/fill toggle is not exposed.
-- Vlog uses catalog order; theme-ranked ordering and music import in the app are
-  future work.
+- Promo copy is user-supplied; the planner does not generate marketing text.
+- Vlog/promo use catalog order; theme-ranked ordering is future work.
 - The AI page's template mode is deterministic retrieval + templates; cloud
   models are used by the free-theme mode, not to generate template shots.
-- Tutorial/interview variants differ in text layers and pacing, not in a fully
-  separate narrative model yet.
+- Tutorial steps are every third sentence, not semantic step detection;
+  interview shows one speaker name card, not diarized speaker switches.
 - Templates are code-level planners; user-editable template configuration comes
-  after the two templates stabilize.
+  later.

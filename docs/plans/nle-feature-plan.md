@@ -535,17 +535,31 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
   候选摘要、应用（一步 undo）。设置页仍用厂商预设 + Keychain。
 - **出口**：`p4-review-demo.mp4`（18.5s、8 口播镜头、9 个 B-roll、3 个文字层、
   覆盖 1.00、照片四角非黑）；`p4-vlog-demo.mp4`（12s、11 镜、128 BPM 卡点）。
-  AutoEdit 42、AppUI 73；SwiftLint 0；xcodebuild app test 通过。
-- **未做**：宣传片模板、对话式重剪选中片段、多模板配置、字幕 burn-in。
+  AutoEdit 48、AppUI 79；SwiftLint 0；xcodebuild app test 通过。
 - App 路径验证：测评生成 18s、覆盖 1.00 → `p4-app-demo.mp4`；Vlog 导入音乐 + 逐字标题
   生成 10s、9 镜 → `p4-app-vlog-demo.mp4`。教程/访谈模板、照片填充切换、逐字标题、
   App 音频导入已完成。
+
+### P5 模板补齐、口播字幕、重剪与自动保存 — ✅ 已完成（2026-12-13）
+- 宣传片模板 `promo`：无口播，纯卡点画面 + 标题 + 可选宣传语 + 片尾；音乐 gain 0.9。
+- 口播字幕：从 SpeechCutter 的句子生成 `文字 · subtitle` 轨，按标点/长度切行（≤16 字），
+  时间按字数分配，`positionY=-0.36`、48% 黑底；普通文字片段直接烧录进导出。
+- 音乐 ducking：在有口播和音乐时给音乐片段写音量关键帧（口播区间 0.4、150/200ms 斜坡），
+  用户可在音频检查器里继续编辑。
+- App：模板页新增宣传片/宣传语/字幕/ducking 开关；侧栏「只重剪这一段」对选中 B-roll
+  换下一个同类素材，保留时间窗与效果，一步 undo，口播/文字轨受保护。
+- 自动保存：编辑视图每 5 秒写 `Application Support/MultimodalNLE/Recovery/autosave.mnle`，
+  工程浏览器可恢复；显式保存会清掉恢复文件，绝不覆盖用户工程。
+- CLI：`nle-template --tagline/--subtitles/--no-duck`，模板参数支持 promo/tutorial/interview。
+- **出口**：AutoEdit 48、AppUI 79 测试；SwiftLint 0；xcodebuild app test 通过。
+- **未做**：用户自定义/多模板组合、风格迁移、应用到已有时间线、教程语义步骤、多人访谈、
+  词级字幕/SRT、持久渲染队列。
 
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
 同时落地工具层的 L3 查询工具（"找到他说到 XX 的片段"）。
 **前置决策**：L3 IPC 已定（ADR 0014，Unix domain socket）；whisper-small 已获准下载。
-**出口**：导入 → 自动转写 → 一键上字幕全链路。
+**出口**：导入 → 自动转写 → 一键上字幕全链路（P5 已做句级字幕；词级/样式/SRT 待补）。
 
 ### M9 高级项（按需排序）
 2.6 二级调色、2.7 镜头匹配、2.10 运动跟踪、3.4 降噪、3.5 去齿音、3.6 闪避、
