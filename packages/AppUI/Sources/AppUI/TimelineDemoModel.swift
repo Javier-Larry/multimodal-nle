@@ -50,6 +50,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var recentProjects: [RecentProject] = []
     @Published public internal(set) var renderJobs: [RenderJob] = []
     @Published public internal(set) var currentRenderJobID: UUID?
+    @Published public internal(set) var missingAssetRefs: [AssetReference] = []
     @Published public internal(set) var assistantStage: String?
     @Published public internal(set) var assistantError: String?
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
@@ -78,6 +79,7 @@ public final class TimelineDemoModel: ObservableObject {
     var playheadTimer: Timer?
     var autosaveTimer: Timer?
     var autosaveStore = AutosaveStore()
+    var renderJobStore = RenderJobStore()
     var lastAutosavedProject: Project?
     var lastAutosavedAssetURLs: [AssetID: URL] = [:]
     var undoStack: [Snapshot] = []
@@ -102,6 +104,7 @@ public final class TimelineDemoModel: ObservableObject {
         self.selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         self.statusMessage = "示例项目已载入。点击片段可选中，拖动画布上的编辑点。"
         self.hasSeenOnboarding = OnboardingStore.seen
+        self.renderJobs = renderJobStore.load()
     }
 
     public func reset() {

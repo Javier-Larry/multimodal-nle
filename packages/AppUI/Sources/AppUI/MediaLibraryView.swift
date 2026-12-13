@@ -1,5 +1,8 @@
+import AppKit
+import RenderPipeline
 import SwiftUI
 import TimelineCore
+import UniformTypeIdentifiers
 
 struct MediaLibraryView: View {
     @ObservedObject var model: TimelineDemoModel
@@ -15,6 +18,10 @@ struct MediaLibraryView: View {
             Divider().overlay(EditorPalette.stroke)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    if !model.missingAssetRefs.isEmpty {
+                        missingSection
+                        Divider().overlay(EditorPalette.stroke)
+                    }
                     sequencesSection
                     Divider().overlay(EditorPalette.stroke)
                     if model.mediaAssets.isEmpty {
@@ -48,6 +55,44 @@ struct MediaLibraryView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+    }
+
+    private var missingSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("缺失素材")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.orange)
+            ForEach(model.missingAssetRefs, id: \.id) { reference in
+                HStack(spacing: 6) {
+                    Image(systemName: "questionmark.folder")
+                        .foregroundStyle(.orange)
+                    Text(reference.displayName)
+                        .font(.system(size: 10))
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Button("重新链接…") {
+                        relink(reference)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 9))
+                }
+            }
+            Text("工程记录的文件已移动或删除，重新链接后所有片段保持不变。")
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func relink(_ reference: AssetReference) {
+        let panel = NSOpenPanel()
+        panel.title = "重新链接 \(reference.displayName)"
+        panel.allowedContentTypes = [.movie, .image, .audiovisualContent]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            await model.relinkAsset(reference.id, to: url)
+        }
     }
 
     private var sequencesSection: some View {

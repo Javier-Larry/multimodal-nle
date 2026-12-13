@@ -32,6 +32,10 @@ effects libraries, and node graphs are intentionally absent.
 - Recent paths are stored in `UserDefaults`, capped at 8.
 
 ## Media pool
+- Missing files from a loaded project appear in a “缺失素材” section with a
+  per-file relink button. Relinking refreshes URL, duration, and kind without
+  touching clips or effects.
+
 
 - Grid of 160×90-ish cards: async first-frame thumbnail, filename, duration.
 - Double-click appends the asset to the selected video track; the first append
@@ -142,6 +146,10 @@ effects libraries, and node graphs are intentionally absent.
   inverse position keyframes; the source file is untouched.
 
 ## Color page
+- Lift/gamma/gain exposes R/G/B sliders for shadows, midtones, and highlights.
+  Shot matching samples the selected clip and the previous clip on the same
+  track, then writes a bounded exposure + per-channel gain grade.
+
 
 - Clip strip selects the grading target.
 - Primaries: temperature/tint wheel plus exposure/contrast/saturation/temperature/
@@ -152,6 +160,9 @@ effects libraries, and node graphs are intentionally absent.
   real data; a missing asset shows a hint instead of a blank fake scope.
 
 ## Deliver page
+- Exports can be started immediately or queued. The queue and history persist
+  across launches; interrupted exports reload as failed with a reason.
+
 
 - Preset picker (抖音 / 小红书 / YouTube / B站 / 视频号 / ProRes), output path.
 - Export goes through `SequenceExporter`; progress and cancel update the current
@@ -169,9 +180,13 @@ effects libraries, and node graphs are intentionally absent.
 - Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
   narration templates, optionally pick imported music, set title/host/tagline/
   style/pacing/duration, and toggle typewriter titles, subtitles, and music
-  ducking; generate, inspect TemplateScore, apply. The media import panel accepts
-  audio files for the music list. Free-theme mode keeps the provider/key planner.
-  Template generation is local and needs no key; applying is one undo step.
+  ducking; generate, inspect TemplateScore, apply as a new sequence, or append
+  it after the current timeline. The media import panel accepts audio files for
+  the music list. Free-theme mode keeps the provider/key planner. Template
+  generation is local and needs no key; both apply paths are one undo step.
+- **我的模板** saves/loads named parameter presets (template, title, host,
+  tagline, style, pacing, duration, typewriter/subtitles/ducking). Music and
+  assets stay project-specific. Presets are stored in UserDefaults.
 - The sidebar shows the current selection and a **只重剪这一段** button for
   B-roll/visual clips. It replaces the shot, keeps timing/effects, and is one
   undo step; narration/text clips are rejected with a reason.
@@ -191,12 +206,14 @@ effects libraries, and node graphs are intentionally absent.
 
 - Titles, transitions library, effects browser, Fusion, Fairlight, multicam.
 - Node graph until an effect DAG exists.
-- Lift/gamma/gain wheels until L1 grows a zoned grade model.
-- Persistent render queue and real audio meters.
+- True color wheels, secondary qualifiers, and per-region grades beyond the
+  lift/gamma/gain sliders.
+- Real-time audio meters.
 
 
 ## Auto edit
 
 P1/P2 also have headless CLIs (`nle-autocut`, `nle-narrative`) for reproducible
-runs. P3 adds the in-app entry described above; it writes a new sequence, not an
-edit of the sequence you are currently inside.
+runs. P3 adds the in-app entry described above. Template and AI candidates can
+be applied as a new sequence or appended after the current timeline; rewriting
+the current sequence in place still needs nested-sequence tools.

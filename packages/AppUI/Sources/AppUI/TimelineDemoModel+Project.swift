@@ -95,6 +95,9 @@ extension TimelineDemoModel {
             .flatMap(\.clips)
             .contains { $0.sourceKind != .video }
         isImportedTimeline = !assetURLs.isEmpty || hasNonVideoClip
+        missingAssetRefs = loaded.document.assets.filter {
+            loaded.missingAssets.contains($0.id)
+        }
         undoStack.removeAll()
         redoStack.removeAll()
         syncHistoryAvailability()

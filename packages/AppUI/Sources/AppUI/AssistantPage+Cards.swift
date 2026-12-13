@@ -29,11 +29,17 @@ extension AssistantPage {
                     .font(.system(size: 9))
                     .foregroundStyle(.orange)
             }
-            Button("应用到时间轴") {
-                model.applyTemplateCandidate()
+            HStack {
+                Button("应用为新序列") {
+                    model.applyTemplateCandidate()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                Button("追加到当前时间线") {
+                    model.appendTemplateCandidateToCurrentTimeline()
+                }
+                .controlSize(.small)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
         }
         .padding(12)
         .background(
@@ -56,11 +62,17 @@ extension AssistantPage {
                     .font(.system(size: 9))
                     .foregroundStyle(.orange)
             }
-            Button("应用到时间轴") {
-                model.applyAssistantCandidate()
+            HStack {
+                Button("应用为新序列") {
+                    model.applyAssistantCandidate()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                Button("追加到当前时间线") {
+                    model.appendAssistantCandidateToCurrentTimeline()
+                }
+                .controlSize(.small)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
         }
         .padding(12)
         .background(

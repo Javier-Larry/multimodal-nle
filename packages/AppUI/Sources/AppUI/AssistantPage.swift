@@ -144,6 +144,35 @@ struct AssistantPage: View {
         }
     }
 
+    private var currentPreset: TemplatePreset {
+        TemplatePreset(
+            name: title.isEmpty ? "未命名" : title,
+            template: template,
+            title: title,
+            hostName: hostName,
+            tagline: tagline,
+            style: style,
+            pacing: pacing,
+            durationSeconds: duration,
+            typewriterTitle: typewriterTitle,
+            subtitles: subtitles,
+            duckMusic: duckMusic
+        )
+    }
+
+    private func apply(_ preset: TemplatePreset) {
+        template = preset.template
+        title = preset.title
+        hostName = preset.hostName
+        tagline = preset.tagline
+        style = preset.style
+        pacing = preset.pacing
+        duration = preset.durationSeconds
+        typewriterTitle = preset.typewriterTitle
+        subtitles = preset.subtitles
+        duckMusic = preset.duckMusic
+    }
+
     private func sendTemplate(text: String) {
         if template.needsNarration, talkID == nil {
             model.appendAssistantMessage(
@@ -190,6 +219,9 @@ extension AssistantPage {
             .controlSize(.small)
             if mode == .template {
                 templateControls
+                TemplatePresetsView(current: currentPreset) { preset in
+                    apply(preset)
+                }
             } else {
                 freeControls
             }

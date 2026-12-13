@@ -7,6 +7,7 @@ struct ColorPage: View {
     @State private var report: ScopeReport?
     @State private var scopeMode: ScopeMode = .waveform
     @State private var scopeError: String?
+    @State private var matchMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,91 +42,6 @@ struct ColorPage: View {
         }
     }
 
-    private var clipStrip: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("片段")
-                .font(.system(size: 11, weight: .semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-            Divider().overlay(EditorPalette.stroke)
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(model.videoTracks.flatMap(\.clips), id: \.id) { clip in
-                        clipCard(clip)
-                    }
-                }
-                .padding(8)
-            }
-        }
-        .background(EditorPalette.panel)
-    }
-
-    private func clipCard(_ clip: Clip) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if let url = model.assetURLs[clip.assetID] {
-                    MediaThumbnailView(
-                        url: url,
-                        time: Double(clip.sourceRange.start.num)
-                            / Double(clip.sourceRange.start.den)
-                    )
-                } else {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(EditorPalette.panelRaised)
-                        .overlay(
-                            Image(systemName: "film")
-                                .foregroundStyle(EditorPalette.tertiaryText)
-                        )
-                }
-            }
-            .frame(height: 72)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            Text(String(format: "%.2fs", Double(clip.destRange.start.num) / Double(clip.destRange.start.den)))
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(EditorPalette.tertiaryText)
-        }
-        .padding(5)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(
-                    clip.id == model.selectedClipID
-                        ? EditorPalette.accentSoft
-                        : Color.white.opacity(0.03)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(
-                    clip.id == model.selectedClipID
-                        ? EditorPalette.accent.opacity(0.7)
-                        : Color.clear
-                )
-        )
-        .onTapGesture {
-            model.selectClip(clip.id)
-        }
-    }
-
-    private var viewer: some View {
-        ZStack {
-            PlayerSurface(player: model.playback.player)
-                .frame(height: 300)
-            if model.previewMessage != nil {
-                Text(model.previewMessage ?? "")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(12)
-                    .background(
-                        Color.black.opacity(0.6),
-                        in: RoundedRectangle(cornerRadius: 8)
-                    )
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .background(Color.black)
-        .padding(12)
-    }
-
     private var primaries: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 14) {
@@ -136,7 +52,18 @@ struct ColorPage: View {
                 }
                 .frame(width: 132, height: 132)
                 if let clip = model.selectedClip {
-                    ColorClipTab(model: model, clip: clip)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ColorClipTab(model: model, clip: clip)
+                        Button("匹配上一镜") {
+                            Task { await matchPreviousShot(clip) }
+                        }
+                        .controlSize(.small)
+                        if let matchMessage {
+                            Text(matchMessage)
+                                .font(.system(size: 9))
+                                .foregroundStyle(EditorPalette.tertiaryText)
+                        }
+                    }
                 } else {
                     InspectorEmptyState()
                 }
@@ -194,6 +121,94 @@ struct ColorPage: View {
             return
         }
         model.setSelectedClipColor(color)
+    }
+
+    private func matchPreviousShot(_ clip: Clip) async {
+        guard let targetClip = previousClip(for: clip) else { return }
+        do {
+            let plan = try model.compositionPlan()
+            let settings = try RenderSettings(
+                width: 160,
+                height: 90,
+                frameRate: model.project.frameRate
+            )
+            let sampler = FrameSampler()
+            let source = try await sample(
+                clip,
+                plan: plan,
+                assets: model.assetURLs,
+                settings: settings,
+                sampler: sampler
+            )
+            let target = try await sample(
+                targetClip,
+                plan: plan,
+                assets: model.assetURLs,
+                settings: settings,
+                sampler: sampler
+            )
+            let color = try ShotMatcher.match(
+                source,
+                to: target,
+                base: clip.color
+            )
+            model.setSelectedClipColor(color)
+            matchMessage = String(
+                format: "已匹配上一镜：曝光 %+.2f，通道倍率 %.2f/%.2f/%.2f",
+                color.exposure,
+                color.gain.red,
+                color.gain.green,
+                color.gain.blue
+            )
+        } catch {
+            matchMessage = "匹配失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func previousClip(for clip: Clip) -> Clip? {
+        guard let track = model.tracks.first(where: {
+            $0.clips.contains { $0.id == clip.id }
+        }) else {
+            matchMessage = "找不到当前片段所在轨道。"
+            return nil
+        }
+        let sorted = track.clips.sorted {
+            $0.destRange.start < $1.destRange.start
+        }
+        guard let index = sorted.firstIndex(where: { $0.id == clip.id }),
+              index > 0 else {
+            matchMessage = "这条轨道上没有上一镜。"
+            return nil
+        }
+        return sorted[index - 1]
+    }
+
+    private func sample(
+        _ clip: Clip,
+        plan: CompositionPlan,
+        assets: [AssetID: URL],
+        settings: RenderSettings,
+        sampler: FrameSampler
+    ) async throws -> ShotColorStats {
+        let midpoint = try clip.destRange.start
+            + RationalTime(
+                num: clip.destRange.duration.num,
+                den: clip.destRange.duration.den * 2
+            )
+        let buffer = try await sampler.bgraFrame(
+            plan: plan,
+            assets: assets,
+            settings: settings,
+            at: midpoint
+        )
+        guard let stats = FrameColorStats.average(of: buffer) else {
+            throw ColorMatchError.emptyFrame
+        }
+        return stats
+    }
+
+    private enum ColorMatchError: Error {
+        case emptyFrame
     }
 
     private func refreshScopes() async {

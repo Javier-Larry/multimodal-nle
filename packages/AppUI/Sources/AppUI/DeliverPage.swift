@@ -62,12 +62,24 @@ struct DeliverPage: View {
                     .buttonStyle(.borderedProminent)
                     .tint(EditorPalette.accent)
                     .disabled(model.isExporting || model.mediaAssets.isEmpty)
+                    Button("加入队列") {
+                        model.enqueueExport(to: outputURL, preset: preset)
+                    }
+                    .controlSize(.small)
+                    .disabled(model.mediaAssets.isEmpty)
                     if model.isExporting {
                         Button("取消", role: .destructive) {
                             model.cancelExport()
                         }
                         .controlSize(.small)
                     }
+                }
+                if !model.queuedRenderJobs.isEmpty {
+                    Button("开始队列（\(model.queuedRenderJobs.count)）") {
+                        Task { await model.processRenderQueue() }
+                    }
+                    .controlSize(.small)
+                    .disabled(model.isExporting)
                 }
                 if model.mediaAssets.isEmpty {
                     InspectorHint("先导入真实视频，示例时间轴不能导出。")
@@ -183,23 +195,31 @@ struct DeliverPage: View {
 
     private func statusIcon(_ status: RenderJob.Status) -> String {
         switch status {
+        case .queued:
+            "clock"
         case .exporting:
             "arrow.triangle.2.circlepath"
         case .done:
             "checkmark.circle.fill"
         case .failed:
             "xmark.circle.fill"
+        case .cancelled:
+            "slash.circle"
         }
     }
 
     private func statusColor(_ status: RenderJob.Status) -> Color {
         switch status {
+        case .queued:
+            EditorPalette.secondaryText
         case .exporting:
             EditorPalette.accent
         case .done:
             .green
         case .failed:
             .red
+        case .cancelled:
+            .orange
         }
     }
 

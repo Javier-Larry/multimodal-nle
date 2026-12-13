@@ -1,4 +1,5 @@
 import Foundation
+import RenderPipeline
 import Testing
 import TimelineCore
 @testable import AppUI
@@ -88,5 +89,49 @@ struct TimelineDemoShellTests {
         #expect(model.canUndo)
         model.undo()
         #expect(!model.videoTracks.flatMap(\.clips).contains { $0.assetID == assetID })
+    }
+
+    @Test("loading a project with a missing file exposes a relink entry")
+    func missingAssetDetection() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nle-missing-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Missing.mnle")
+        let assetID = AssetID()
+        let duration = try RationalTime(num: 2, den: 1)
+        let range = try TimeRange(start: .zero, end: duration)
+        let clip = try Clip(
+            assetID: assetID,
+            sourceRange: range,
+            destRange: range
+        )
+        let sequence = try Sequence(
+            name: "缺失素材",
+            tracks: [try Track(kind: .video, clips: [clip])]
+        )
+        let project = try Project(
+            frameRate: try RationalTime(num: 30, den: 1),
+            sequences: [sequence]
+        )
+        let ghost = AssetReference(
+            id: assetID,
+            url: directory.appendingPathComponent("gone.mov"),
+            duration: duration
+        )
+        try ProjectDocumentStore.save(
+            ProjectDocument(project: project, assets: [ghost]),
+            to: url
+        )
+
+        let model = TimelineDemoModel()
+        model.loadProject(from: url)
+
+        #expect(model.missingAssetRefs.count == 1)
+        #expect(model.missingAssetRefs.first?.displayName == "gone.mov")
+        #expect(model.statusIsError)
     }
 }

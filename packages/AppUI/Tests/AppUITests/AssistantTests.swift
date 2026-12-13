@@ -130,6 +130,33 @@ struct AssistantTests {
         #expect(last.text.contains(candidate.plan.title))
     }
 
+    @Test("template candidate can be appended to the current timeline")
+    func appendTemplateCandidate() throws {
+        let model = TimelineDemoModel()
+        guard let candidate = try makeTemplateCandidate() else { return }
+        let originalSequenceID = model.sequenceID
+        let beforeTracks = model.tracks.count
+        let beforeDuration = try #require(model.currentSequence?.duration)
+        model.templateCandidate = candidate
+
+        #expect(model.appendTemplateCandidateToCurrentTimeline())
+
+        #expect(model.sequenceID == originalSequenceID)
+        #expect(model.tracks.count > beforeTracks)
+        #expect(model.tracks.contains { $0.name.hasPrefix("AI · ") })
+        let fourSeconds = try RationalTime(num: 4, den: 1)
+        let expectedDuration = try beforeDuration + fourSeconds
+        #expect(model.currentSequence?.duration == expectedDuration)
+        let candidateClipID = candidate.sequence.tracks
+            .flatMap(\.clips)
+            .first?
+            .id
+        #expect(model.allClips.contains { $0.id == candidateClipID } == false)
+
+        model.undo()
+        #expect(model.tracks.count == beforeTracks)
+    }
+
     private func makeTemplateCandidate() throws -> TemplateAssistantCandidate? {
         let assetID = AssetID()
         let url = URL(fileURLWithPath: "/tmp/template-generated.mov")

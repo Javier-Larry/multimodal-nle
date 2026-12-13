@@ -32,11 +32,78 @@ struct ColorClipTab: View {
                 }
                 .controlSize(.small)
             }
+            shadowHighlightSection
             lutSection
         }
         .onAppear(perform: syncLUT)
         .onChange(of: clip.id) { _, _ in syncLUT() }
         .onChange(of: clip.lut) { _, _ in syncLUT() }
+    }
+
+    private var shadowHighlightSection: some View {
+        InspectorSection("Lift / Gamma / Gain") {
+            rgbControls(
+                "阴影 Lift",
+                color: clip.color.lift,
+                range: -0.5...0.5
+            ) { red, green, blue in
+                updateColor(
+                    lift: try? ColorGradeRGB(
+                        red: red,
+                        green: green,
+                        blue: blue
+                    )
+                )
+            }
+            rgbControls(
+                "中间调 Gamma",
+                color: clip.color.gamma,
+                range: 0.4...2
+            ) { red, green, blue in
+                updateColor(
+                    gamma: try? ColorGradeRGB(
+                        red: red,
+                        green: green,
+                        blue: blue
+                    )
+                )
+            }
+            rgbControls(
+                "高光 Gain",
+                color: clip.color.gain,
+                range: 0.4...2
+            ) { red, green, blue in
+                updateColor(
+                    gain: try? ColorGradeRGB(
+                        red: red,
+                        green: green,
+                        blue: blue
+                    )
+                )
+            }
+            InspectorHint("三组各通道独立；中性值：Lift 0，Gamma/Gain 1。")
+        }
+    }
+
+    private func rgbControls(
+        _ title: String,
+        color: ColorGradeRGB,
+        range: ClosedRange<Double>,
+        onChange: @escaping (Double, Double, Double) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+            InspectorSlider("R", range: range, value: color.red) {
+                onChange($0, color.green, color.blue)
+            }
+            InspectorSlider("G", range: range, value: color.green) {
+                onChange(color.red, $0, color.blue)
+            }
+            InspectorSlider("B", range: range, value: color.blue) {
+                onChange(color.red, color.green, $0)
+            }
+        }
     }
 
     private var lutSection: some View {
@@ -76,7 +143,10 @@ struct ColorClipTab: View {
         contrast: Double? = nil,
         saturation: Double? = nil,
         temperature: Double? = nil,
-        tint: Double? = nil
+        tint: Double? = nil,
+        lift: ColorGradeRGB? = nil,
+        gamma: ColorGradeRGB? = nil,
+        gain: ColorGradeRGB? = nil
     ) {
         let base = clip.color
         guard
@@ -85,7 +155,10 @@ struct ColorClipTab: View {
                 contrast: contrast ?? base.contrast,
                 saturation: saturation ?? base.saturation,
                 temperature: temperature ?? base.temperature,
-                tint: tint ?? base.tint
+                tint: tint ?? base.tint,
+                lift: lift ?? base.lift,
+                gamma: gamma ?? base.gamma,
+                gain: gain ?? base.gain
             )
         else {
             model.fail("调色值超出范围。")

@@ -39,7 +39,7 @@ extension TimelineDemoModel {
         }
     }
 
-    private static func duration(of url: URL) async throws -> RationalTime {
+    static func duration(of url: URL) async throws -> RationalTime {
         let asset = AVURLAsset(url: url)
         let durationTime = try await asset.load(.duration)
         let seconds = CMTimeGetSeconds(durationTime)
