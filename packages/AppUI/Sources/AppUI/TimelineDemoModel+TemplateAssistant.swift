@@ -10,7 +10,7 @@ extension TimelineDemoModel {
     /// All imported media with durations. Photos carry pixel size so template
     /// compile can fill the frame.
     var assistantTemplateAssets: [MediaAsset] {
-        assetURLs.compactMap { assetID, url in
+        var assets: [MediaAsset] = assetURLs.compactMap { assetID, url in
             guard let duration = assetDurations[assetID], duration > .zero else {
                 return nil
             }
@@ -24,14 +24,38 @@ extension TimelineDemoModel {
                 pixelSize: kind == .image ? Self.imagePixelSize(url) : nil
             )
         }
+        for (assetID, url) in musicAssets {
+            guard let duration = musicDurations[assetID] else { continue }
+            assets.append(
+                MediaAsset(
+                    id: assetID,
+                    url: url,
+                    duration: duration,
+                    displayName: url.lastPathComponent,
+                    kind: .audio
+                )
+            )
+        }
+        return assets
     }
 
     public var talkAssetChoices: [(id: AssetID, name: String)] {
         assetURLs.compactMap { assetID, url in
-            guard assetKinds[assetID] == .video else { return nil }
+            guard assetKinds[assetID] == .video,
+                  !Self.isAudioFile(url) else { return nil }
             return (assetID, url.lastPathComponent)
         }
         .sorted { $0.name < $1.name }
+    }
+
+    public var musicAssetChoices: [(id: AssetID, name: String)] {
+        musicAssets.map { (id: $0.key, name: $0.value.lastPathComponent) }
+            .sorted { $0.name < $1.name }
+    }
+
+    public nonisolated static func isAudioFile(_ url: URL) -> Bool {
+        ["m4a", "mp3", "wav", "aiff", "aif", "aac", "flac"]
+            .contains(url.pathExtension.lowercased())
     }
 
     public func generateTemplateAssistant(
@@ -132,7 +156,13 @@ extension TimelineDemoModel {
             guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
                 throw SemanticSidecarError.repoNotFound
             }
-            if context.request.template == .review {
+            var beats: BeatGrid?
+            if let musicID = context.request.musicAssetID,
+               let music = context.catalog.asset(musicID) {
+                stage("分析音乐节拍…")
+                beats = try? await BeatAnalyzer().analyze(url: music.url)
+            }
+            if context.request.template != .vlog {
                 return try reviewCandidate(
                     context: context,
                     repoRoot: repoRoot
@@ -141,7 +171,7 @@ extension TimelineDemoModel {
             return try finishTemplate(
                 context: context,
                 analysis: nil,
-                beats: nil,
+                beats: beats,
                 search: { _ in [] }
             )
         }.value
@@ -209,7 +239,8 @@ extension TimelineDemoModel {
                 style: context.request.style,
                 pacing: context.request.pacing,
                 targetDuration: context.target,
-                musicAssetID: context.request.musicAssetID
+                musicAssetID: context.request.musicAssetID,
+                typewriterTitle: context.request.typewriterTitle
             ),
             analysis: analysis,
             catalog: context.catalog,

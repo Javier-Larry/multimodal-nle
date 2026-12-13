@@ -18,6 +18,8 @@ struct AssistantPage: View {
     @State private var mode: PageMode = .template
     @State private var template: EditTemplateKind = .review
     @State private var talkID: AssetID?
+    @State private var musicID: AssetID?
+    @State private var typewriterTitle = true
     @State private var title = "相机测评"
     @State private var hostName = "小林"
     @State private var theme = "把这段素材剪成有片头片尾的成片"
@@ -140,7 +142,7 @@ struct AssistantPage: View {
     }
 
     private func sendTemplate(text: String) {
-        if template == .review, talkID == nil {
+        if template != .vlog, talkID == nil {
             model.appendAssistantMessage(
                 .assistant,
                 "测评模板需要先选一段口播素材（侧栏「口播素材」）。"
@@ -155,10 +157,11 @@ struct AssistantPage: View {
                     title: finalTitle.isEmpty ? text : finalTitle,
                     hostName: hostName,
                     talkAssetID: talkID,
-                    musicAssetID: nil,
+                    musicAssetID: musicID,
                     style: style,
                     pacing: pacing,
-                    targetSeconds: duration
+                    targetSeconds: duration,
+                    typewriterTitle: typewriterTitle
                 )
             )
             model.appendTemplateGenerationReply()
@@ -211,7 +214,7 @@ extension AssistantPage {
         TextField("片头标题", text: $title)
             .textFieldStyle(.roundedBorder)
             .controlSize(.small)
-        if template == .review {
+        if template != .vlog {
             Picker("口播素材", selection: $talkID) {
                 Text("未选择").tag(AssetID?.none)
                 ForEach(model.talkAssetChoices, id: \.id) { choice in
@@ -223,6 +226,17 @@ extension AssistantPage {
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
         }
+        if template == .vlog || template == .review {
+            Picker("背景音乐（可空）", selection: $musicID) {
+                Text("无").tag(AssetID?.none)
+                ForEach(model.musicAssetChoices, id: \.id) { choice in
+                    Text(choice.name).tag(AssetID?.some(choice.id))
+                }
+            }
+            .controlSize(.small)
+        }
+        Toggle("标题逐字出现", isOn: $typewriterTitle)
+            .controlSize(.small)
         commonStyleControls
         Text("模板生成本地运行，不需要 key。")
             .font(.system(size: 9))

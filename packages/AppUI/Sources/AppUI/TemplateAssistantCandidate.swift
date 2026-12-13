@@ -12,6 +12,7 @@ public struct TemplateAssistantRequest: Sendable {
     public let style: EditStyle
     public let pacing: EditPacing
     public let targetSeconds: Double
+    public let typewriterTitle: Bool
 
     public init(
         template: EditTemplateKind,
@@ -21,7 +22,8 @@ public struct TemplateAssistantRequest: Sendable {
         musicAssetID: AssetID? = nil,
         style: EditStyle,
         pacing: EditPacing,
-        targetSeconds: Double
+        targetSeconds: Double,
+        typewriterTitle: Bool = false
     ) {
         self.template = template
         self.title = title
@@ -31,6 +33,7 @@ public struct TemplateAssistantRequest: Sendable {
         self.style = style
         self.pacing = pacing
         self.targetSeconds = targetSeconds
+        self.typewriterTitle = typewriterTitle
     }
 }
 

@@ -110,10 +110,12 @@ public struct TimelineDemoView: View {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [
-            .movie, .mpeg4Movie, .quickTimeMovie
+            .movie, .mpeg4Movie, .quickTimeMovie, .audio
         ] + StillAssetSupport.imageOpenTypes
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        if StillAssetSupport.isImage(url) {
+        if TimelineDemoModel.isAudioFile(url) {
+            Task { await model.importMusic(from: url) }
+        } else if StillAssetSupport.isImage(url) {
             model.importImage(from: url)
         } else {
             Task { await model.importVideo(from: url) }

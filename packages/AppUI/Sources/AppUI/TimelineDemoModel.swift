@@ -69,6 +69,8 @@ public final class TimelineDemoModel: ObservableObject {
     var assetURLs: [AssetID: URL] = [:]
     var assetDurations: [AssetID: RationalTime] = [:]
     var assetKinds: [AssetID: ClipSourceKind] = [:]
+    var musicAssets: [AssetID: URL] = [:]
+    var musicDurations: [AssetID: RationalTime] = [:]
     var isImportedTimeline = false
 
     var exporter: SequenceExporter?

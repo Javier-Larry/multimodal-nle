@@ -14,6 +14,9 @@ struct BasicClipTab: View {
             composeSection
             speedSection
             transitionSection
+            if clip.sourceKind == .image {
+                photoSection
+            }
         }
         .onAppear(perform: syncTransition)
         .onChange(of: clip.id) { _, _ in syncTransition() }
@@ -65,6 +68,27 @@ struct BasicClipTab: View {
                 transform.opacity = value
                 model.setSelectedClipTransform(transform)
             }
+        }
+    }
+
+    private var photoSection: some View {
+        InspectorSection("照片显示") {
+            HStack(spacing: 6) {
+                InspectorChip(
+                    title: "填充",
+                    isActive: clip.transform.scale > 1.01
+                ) {
+                    model.setSelectedClipPhotoFill(true)
+                }
+                InspectorChip(
+                    title: "完整",
+                    isActive: clip.transform.scale <= 1.01
+                ) {
+                    model.setSelectedClipPhotoFill(false)
+                }
+                Spacer()
+            }
+            InspectorHint("填充会按 16:9 裁切竖图，完整会保留黑边。")
         }
     }
 
