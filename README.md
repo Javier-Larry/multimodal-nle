@@ -142,9 +142,9 @@ swiftlint --strict
   timeline. Manual keyframes can be added at the playhead and dragged on a curve
   canvas, and a Vision-based stabilization pass writes position keyframes. Icons
   carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 86 tests. A 5-second autosave writes a recovery document and the
+  feature; 87 tests. A 5-second autosave writes a recovery document and the
   project browser can restore it; exports queue and persist, missing media can
-  be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page; the clip inspector adds speed ramps, freeze frames, and mask smoothing.
+  be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page; the clip inspector adds speed ramps, freeze frames, reverse, and mask smoothing.
   Photos and transparent PNGs import as 3-second still clips
   that can be extended indefinitely; text is an editable model object; a built-in
   Twemoji sticker panel and PNG import share the same still-image path.
@@ -199,7 +199,7 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Group transforms, ramps, and transitions on the nested clip itself; nested
   placement is not in the agent tool schema yet.
 - Title templates/effects libraries, true color wheels/secondary qualifiers,
-  reverse, arbitrary speed curves, and animated masks with bezier handles.
+  arbitrary speed curves, reverse audio, and animated masks with bezier handles.
 - Real-time audio meters.
 - Transition audio crossfades and rotated transition sources.
 - MCP/HTTP transport for the tool engine, per-launch auth, and the LLM tool
@@ -207,9 +207,8 @@ contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
 - Golden-file comparison for export; the CI workflow has not run on a remote
   runner yet, and distribution signing/notarization is not configured.
 
-The next step is P8: reverse (frame-sequence re-encoding), arbitrary speed
-curves, true bezier mask handles, multi-template composition, style transfer,
-and multi-speaker interviews. Rewriting an existing
+The next step is P8: arbitrary speed curves, true bezier mask handles,
+multi-template composition, style transfer, and multi-speaker interviews. Rewriting an existing
 sequence in place still needs nested-sequence tools; the tool schema for nested
 placement will be designed together with that layer.
 

@@ -377,7 +377,7 @@ split/trim/ripple 窗口化关键帧与淡化，变速按媒体时间重映射�
 音频淡入淡出。
 **出口**：真实视频导出 5.33s/1080p（8s 素材 1.5x）；关键帧像素断言、音频 RMS 包络断言、
 预览/导出共用 `MetalVideoCompositor` 与 `AVAudioMix`；L1 216 测试、L2 49 测试、全量回归绿。
-**未做**：倒放/冻结/速度曲线、自由贝塞尔手柄、轨道级增益与声像、转场音频交叉淡化、
+**未做**：任意速度曲线、倒放音频、自由贝塞尔手柄、轨道级增益与声像、转场音频交叉淡化、
 M5 字段的 AI tool 入口。
 
 ### M6 调色与抠像
@@ -579,12 +579,14 @@ L1 259、L2 92、AppUI 70、EditTools 42、AutoEdit 24；SwiftLint 0；xcodebuil
   总时长不变，整段可 undo；关键帧/音量窗口化沿用 split 语义。
 - 冻结帧：FrameSampler 取播放头帧 → PNG → 2 秒图片片段，保留在普通时间线上，
   可继续裁剪/调色/删除。
+- 倒放：AVAssetImageGenerator 按目标帧率从后向前取帧，AVAssetWriter 重编码为
+  普通 H.264 文件，替换原片段并保留时间窗/效果；音频省略，状态栏明确说明。
 - 遮罩平滑：`ClipMask.smoothing` 0...1，渲染器用 Chaikin 角切三次做 bezier 近似；
   检查器可调，JSON 省略中性值。
-- **出口**：L1 261、RenderPipeline 98、AppUI 86、AutoEdit 51、EditTools 42；
+- **出口**：L1 261、RenderPipeline 98、AppUI 87、AutoEdit 51、EditTools 42；
   SwiftLint 0；xcodebuild app test 通过。
-- **未做**：倒放（需要帧序列重编码）、任意速度曲线（当前是线性渐变）、真正的
-  贝塞尔控制手柄/逐帧遮罩动画、真实音频表。
+- **未做**：任意速度曲线（当前是线性渐变）、真正的贝塞尔控制手柄/逐帧遮罩动画、
+  倒放音频、真实音频表。
 
 ### M8 L3 语义层：字幕与智能素材
 4.1 文字工具、4.3 动态字幕、4.4 形状、4.5 SVG（4.2 转写已在 P2 完成）。
