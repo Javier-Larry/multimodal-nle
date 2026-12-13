@@ -134,19 +134,28 @@ public struct ColorPatch: Codable, Sendable {
     public let saturation: Double?
     public let temperature: Double?
     public let tint: Double?
+    public let lift: ColorGradeRGB?
+    public let gamma: ColorGradeRGB?
+    public let gain: ColorGradeRGB?
 
     public init(
         exposure: Double? = nil,
         contrast: Double? = nil,
         saturation: Double? = nil,
         temperature: Double? = nil,
-        tint: Double? = nil
+        tint: Double? = nil,
+        lift: ColorGradeRGB? = nil,
+        gamma: ColorGradeRGB? = nil,
+        gain: ColorGradeRGB? = nil
     ) {
         self.exposure = exposure
         self.contrast = contrast
         self.saturation = saturation
         self.temperature = temperature
         self.tint = tint
+        self.lift = lift
+        self.gamma = gamma
+        self.gain = gain
     }
 
     public var hasChange: Bool {
@@ -155,6 +164,9 @@ public struct ColorPatch: Codable, Sendable {
             || saturation != nil
             || temperature != nil
             || tint != nil
+            || lift != nil
+            || gamma != nil
+            || gain != nil
     }
 
     public func applying(
@@ -165,7 +177,10 @@ public struct ColorPatch: Codable, Sendable {
             contrast: contrast ?? color.contrast,
             saturation: saturation ?? color.saturation,
             temperature: temperature ?? color.temperature,
-            tint: tint ?? color.tint
+            tint: tint ?? color.tint,
+            lift: lift ?? color.lift,
+            gamma: gamma ?? color.gamma,
+            gain: gain ?? color.gain
         )
     }
 }

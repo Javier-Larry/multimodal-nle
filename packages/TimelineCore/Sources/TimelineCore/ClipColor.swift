@@ -8,13 +8,19 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
     public let saturation: Double
     public let temperature: Double
     public let tint: Double
+    public let lift: ColorGradeRGB
+    public let gamma: ColorGradeRGB
+    public let gain: ColorGradeRGB
 
     public static let identity = ClipColorGrade(
         uncheckedExposure: 0,
         contrast: 0,
         saturation: 1,
         temperature: 0,
-        tint: 0
+        tint: 0,
+        lift: .zero,
+        gamma: .one,
+        gain: .one
     )
 
     public init(
@@ -22,14 +28,20 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         contrast: Double = 0,
         saturation: Double = 1,
         temperature: Double = 0,
-        tint: Double = 0
+        tint: Double = 0,
+        lift: ColorGradeRGB = .zero,
+        gamma: ColorGradeRGB = .one,
+        gain: ColorGradeRGB = .one
     ) throws(TimelineModelError) {
         guard
             exposure.isFinite, (-4...4).contains(exposure),
             contrast.isFinite, (-1...1).contains(contrast),
             saturation.isFinite, (0...2).contains(saturation),
             temperature.isFinite, (-1...1).contains(temperature),
-            tint.isFinite, (-1...1).contains(tint)
+            tint.isFinite, (-1...1).contains(tint),
+            Self.isBounded(lift, in: -1...1),
+            Self.isBounded(gamma, in: 0.2...4),
+            Self.isBounded(gain, in: 0...4)
         else {
             throw .invalidColor
         }
@@ -38,8 +50,20 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
             contrast: contrast,
             saturation: saturation,
             temperature: temperature,
-            tint: tint
+            tint: tint,
+            lift: lift,
+            gamma: gamma,
+            gain: gain
         )
+    }
+
+    private static func isBounded(
+        _ color: ColorGradeRGB,
+        in range: ClosedRange<Double>
+    ) -> Bool {
+        range.contains(color.red)
+            && range.contains(color.green)
+            && range.contains(color.blue)
     }
 
     private init(
@@ -47,13 +71,19 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         contrast: Double,
         saturation: Double,
         temperature: Double,
-        tint: Double
+        tint: Double,
+        lift: ColorGradeRGB,
+        gamma: ColorGradeRGB,
+        gain: ColorGradeRGB
     ) {
         self.exposure = exposure
         self.contrast = contrast
         self.saturation = saturation
         self.temperature = temperature
         self.tint = tint
+        self.lift = lift
+        self.gamma = gamma
+        self.gain = gain
     }
 
     public var isIdentity: Bool { self == .identity }
@@ -64,6 +94,9 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         case saturation
         case temperature
         case tint
+        case lift
+        case gamma
+        case gain
     }
 
     public init(from decoder: Decoder) throws {
@@ -86,7 +119,19 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
                     Double.self,
                     forKey: .temperature
                 ) ?? 0,
-                tint: container.decodeIfPresent(Double.self, forKey: .tint) ?? 0
+                tint: container.decodeIfPresent(Double.self, forKey: .tint) ?? 0,
+                lift: container.decodeIfPresent(
+                    ColorGradeRGB.self,
+                    forKey: .lift
+                ) ?? .zero,
+                gamma: container.decodeIfPresent(
+                    ColorGradeRGB.self,
+                    forKey: .gamma
+                ) ?? .one,
+                gain: container.decodeIfPresent(
+                    ColorGradeRGB.self,
+                    forKey: .gain
+                ) ?? .one
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -114,6 +159,15 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         }
         if tint != 0 {
             try container.encode(tint, forKey: .tint)
+        }
+        if !lift.isZero {
+            try container.encode(lift, forKey: .lift)
+        }
+        if !gamma.isOne {
+            try container.encode(gamma, forKey: .gamma)
+        }
+        if !gain.isOne {
+            try container.encode(gain, forKey: .gain)
         }
     }
 }

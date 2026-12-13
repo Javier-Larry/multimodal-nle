@@ -232,4 +232,39 @@ struct ColorRenderTests {
         #expect(despilledColor.green < plainColor.green)
         #expect(Int(despilledColor.green) <= 100)
     }
+
+    @Test("lift, gamma, and gain shift channels independently")
+    func liftGammaGain() throws {
+        let renderer = try MetalFrameRenderer()
+        let source = try makePixelBuffer(
+            width: 4,
+            height: 4,
+            color: BGRA(blue: 120, green: 120, red: 120, alpha: 255)
+        )
+        let destination = try makePixelBuffer(
+            width: 8,
+            height: 8,
+            color: BGRA(blue: 0, green: 0, red: 0, alpha: 255)
+        )
+        let color = try ClipColorGrade(
+            lift: ColorGradeRGB(red: 0, green: 0, blue: 0.2),
+            gain: ColorGradeRGB(red: 1.4, green: 1, blue: 1)
+        )
+        try renderer.render(
+            layers: [
+                MetalFrameLayer(
+                    pixelBuffer: source,
+                    transform: .identity,
+                    preferredTransform: .identity,
+                    opacity: 1,
+                    blendMode: .normal,
+                    color: color
+                )
+            ],
+            to: destination
+        )
+        let pixelColor = try pixel(in: destination, column: 4, row: 4)
+        #expect(Int(pixelColor.red) > Int(pixelColor.green) + 20)
+        #expect(Int(pixelColor.blue) > Int(pixelColor.green) + 20)
+    }
 }

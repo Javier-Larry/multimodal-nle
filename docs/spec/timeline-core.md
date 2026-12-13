@@ -150,6 +150,14 @@ ClipColorGrade
   saturation: Double = 1        // 0...2
   temperature: Double = 0       // -1...1, positive warms
   tint: Double = 0              // -1...1
+  lift: ColorGradeRGB = 0       // -1...1 per channel
+  gamma: ColorGradeRGB = 1      // 0.2...4 per channel
+  gain: ColorGradeRGB = 1       // 0...4 per channel
+
+ColorGradeRGB
+  red: Double
+  green: Double
+  blue: Double
 
 ClipLUT
   path: String                  // absolute path to a .cube file
@@ -573,7 +581,9 @@ that L2 ignores.
               },
               "color": {
                 "exposure": 0.2,
-                "saturation": 1.1
+                "saturation": 1.1,
+                "lift": { "red": 0, "green": 0, "blue": 0.05 },
+                "gain": { "red": 1.05, "green": 1, "blue": 0.98 }
               },
               "lut": {
                 "path": "/Users/me/LUTs/warm.cube",

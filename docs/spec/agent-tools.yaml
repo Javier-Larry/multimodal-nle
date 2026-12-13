@@ -318,6 +318,33 @@ $defs:
         type: number
         minimum: -1
         maximum: 1
+      lift:
+        $ref: "#/$defs/color_grade_rgb"
+        description: "Shadows offset; neutral is 0 per channel."
+      gamma:
+        $ref: "#/$defs/color_grade_rgb"
+        description: "Midtone power; neutral is 1 per channel, range 0.2-4."
+      gain:
+        $ref: "#/$defs/color_grade_rgb"
+        description: "Highlights multiplier; neutral is 1 per channel, range 0-4."
+
+  color_grade_rgb:
+    type: object
+    additionalProperties: false
+    required: [red, green, blue]
+    properties:
+      red:
+        type: number
+        minimum: -1
+        maximum: 4
+      green:
+        type: number
+        minimum: -1
+        maximum: 4
+      blue:
+        type: number
+        minimum: -1
+        maximum: 4
 
   audio_keyframe:
     type: object

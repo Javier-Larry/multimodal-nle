@@ -92,7 +92,7 @@ public struct ExportSettings: Hashable, Sendable {
 
 /// Platform-shaped presets. They only fix container, size, and default frame
 /// rate; bitrate control arrives with the writer-based exporter.
-public enum ExportPreset: String, CaseIterable, Hashable, Sendable {
+public enum ExportPreset: String, CaseIterable, Codable, Hashable, Sendable {
     case douyinVertical
     case xiaohongshu
     case youtube

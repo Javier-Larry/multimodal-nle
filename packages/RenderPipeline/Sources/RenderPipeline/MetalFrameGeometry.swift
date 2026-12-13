@@ -128,7 +128,7 @@ struct TransitionUniforms {
     var hasToMask: Float
 }
 
-/// Mirrors the sixteen-float struct in the shader. Keeping flags as floats
+/// Mirrors the uniform struct in the shader; float4 keeps 16-byte alignment. Keeping flags as floats
 /// avoids the padding rules that `Int32` would trigger between mixed fields.
 struct ColorUniforms {
     var exposure: Float
@@ -147,6 +147,9 @@ struct ColorUniforms {
     var keySpill: Float
     var hasKey: Float
     var keyReserved: Float
+    var lift: SIMD4<Float>
+    var gamma: SIMD4<Float>
+    var gain: SIMD4<Float>
 
     init(
         color: ClipColorGrade,
@@ -170,6 +173,24 @@ struct ColorUniforms {
         keySpill = Float(chromaKey?.spill ?? 0)
         hasKey = chromaKey == nil ? 0 : 1
         keyReserved = 0
+        lift = SIMD4(
+            Float(color.lift.red),
+            Float(color.lift.green),
+            Float(color.lift.blue),
+            0
+        )
+        gamma = SIMD4(
+            Float(color.gamma.red),
+            Float(color.gamma.green),
+            Float(color.gamma.blue),
+            0
+        )
+        gain = SIMD4(
+            Float(color.gain.red),
+            Float(color.gain.green),
+            Float(color.gain.blue),
+            0
+        )
     }
 }
 

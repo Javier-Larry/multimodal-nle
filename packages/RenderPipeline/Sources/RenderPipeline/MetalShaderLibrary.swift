@@ -119,6 +119,9 @@ private let metalShaderSource = """
         float keySpill;
         float hasKey;
         float keyReserved;
+        float4 lift;
+        float4 gamma;
+        float4 gain;
     };
 
     // Cb/Cr isolates hue from brightness, so a shadowed green screen still
@@ -197,6 +200,9 @@ private let metalShaderSource = """
         c.r *= 1.0 + 0.25 * uniforms.temperature;
         c.b *= 1.0 - 0.25 * uniforms.temperature;
         c.g *= 1.0 - 0.25 * uniforms.tint;
+        c += uniforms.lift.xyz;
+        c = pow(max(c, 0.0), 1.0 / max(uniforms.gamma.xyz, 0.001));
+        c *= uniforms.gain.xyz;
         c = clamp(c, 0.0, 1.0);
         return applied_lut(lut, samp, c, uniforms);
     }

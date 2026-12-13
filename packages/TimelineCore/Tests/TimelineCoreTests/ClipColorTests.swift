@@ -202,4 +202,38 @@ struct ClipColorTests {
         let cleared = try lutted.settingClipLUT(clip.id, lut: nil)
         #expect(try onlyClip(in: cleared).lut == nil)
     }
+
+    @Test("lift, gamma, and gain validate per field and round-trip")
+    func liftGammaGain() throws {
+        let lift = try ColorGradeRGB(red: -0.2, green: 0, blue: 0.2)
+        let gamma = try ColorGradeRGB(red: 1.1, green: 1, blue: 0.9)
+        let gain = try ColorGradeRGB(red: 1.2, green: 1, blue: 0.8)
+        let color = try ClipColorGrade(
+            exposure: 0.2,
+            lift: lift,
+            gamma: gamma,
+            gain: gain
+        )
+        #expect(!color.isIdentity)
+        let data = try JSONEncoder().encode(color)
+        let decoded = try JSONDecoder().decode(
+            ClipColorGrade.self,
+            from: data
+        )
+        #expect(decoded == color)
+        #expect(decoded.lift == lift)
+
+        let wideLift = try ColorGradeRGB(red: 2, green: 0, blue: 0)
+        #expect(throws: TimelineModelError.invalidColor) {
+            _ = try ClipColorGrade(lift: wideLift)
+        }
+        let zeroGamma = try ColorGradeRGB(red: 0, green: 0, blue: 0)
+        #expect(throws: TimelineModelError.invalidColor) {
+            _ = try ClipColorGrade(gamma: zeroGamma)
+        }
+        let highGain = try ColorGradeRGB(red: -0.5, green: 1, blue: 1)
+        #expect(throws: TimelineModelError.invalidColor) {
+            _ = try ClipColorGrade(gain: highGain)
+        }
+    }
 }

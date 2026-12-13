@@ -110,7 +110,20 @@ struct ToolEngineGradeEffectTests {
             .setClipColor(
                 SetClipColorArgs(
                     clipID: clipID,
-                    color: ColorPatch(exposure: 0.5, saturation: 1.2)
+                    color: ColorPatch(
+                        exposure: 0.5,
+                        saturation: 1.2,
+                        lift: try ColorGradeRGB(
+                            red: 0,
+                            green: 0,
+                            blue: 0.1
+                        ),
+                        gain: try ColorGradeRGB(
+                            red: 1.1,
+                            green: 1,
+                            blue: 0.9
+                        )
+                    )
                 )
             )
         )
@@ -119,6 +132,8 @@ struct ToolEngineGradeEffectTests {
         #expect(color.exposure == 0.5)
         #expect(color.saturation == 1.2)
         #expect(color.contrast == 0)
+        #expect(abs(color.lift.blue - 0.1) < 0.001)
+        #expect(abs(color.gain.red - 1.1) < 0.001)
 
         let invalid = apply(
             &engine,
