@@ -38,6 +38,7 @@ struct TemplateCommand {
               --style <name>        energetic | cinematic | vlog | documentary
               --pacing <name>       fastCut | moderate | slowBurn
               --frame-rate <n>      默认 30
+              --typewriter          标题逐字出现
               --output <mp4>        默认 template.mp4
               --project <mnle>      默认与成片同名
               --report <json>       默认 <成片名>-report.json

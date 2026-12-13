@@ -26,6 +26,7 @@ struct TemplateOptions {
     let style: EditStyle
     let pacing: EditPacing
     let frameRate: RationalTime
+    let typewriterTitle: Bool
     let outputURL: URL
     let projectURL: URL
     let reportURL: URL
@@ -33,7 +34,7 @@ struct TemplateOptions {
     private static let allowedFlags: Set<String> = [
         "--template", "--talk", "--assets", "--asset", "--music", "--title",
         "--host", "--duration", "--style", "--pacing", "--frame-rate",
-        "--output", "--project", "--report"
+        "--typewriter", "--output", "--project", "--report"
     ]
 
     init(arguments: [String]) throws {
@@ -71,6 +72,7 @@ struct TemplateOptions {
         }
         self.style = try Parser.style(values)
         self.pacing = try Parser.pacing(values)
+        self.typewriterTitle = values["--typewriter"] != nil
         self.frameRate = try RationalTime(
             num: Int64(try Parser.intValue(
                 values,
@@ -95,6 +97,11 @@ private enum Parser {
             let flag = arguments[index]
             if flag == "--help" || flag == "-h" {
                 throw TemplateOptions.ParseError.help
+            }
+            if flag == "--typewriter" {
+                result[flag] = ["true"]
+                index += 1
+                continue
             }
             guard flag.hasPrefix("--") else {
                 throw TemplateOptions.ParseError.message("未知参数 \(flag)")

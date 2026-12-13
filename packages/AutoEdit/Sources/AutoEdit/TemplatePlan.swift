@@ -5,11 +5,15 @@ import TimelineCore
 public enum EditTemplateKind: String, CaseIterable, Codable, Hashable, Sendable {
     case review
     case vlog
+    case tutorial
+    case interview
 
     public var displayName: String {
         switch self {
         case .review: "测评"
         case .vlog: "Vlog"
+        case .tutorial: "教程"
+        case .interview: "访谈"
         }
     }
 }
@@ -30,6 +34,7 @@ public enum TextEntrance: String, CaseIterable, Codable, Hashable, Sendable {
     case fade
     case slideUp
     case slideLeft
+    case typewriter
 }
 
 public enum TemplateTextRole: String, Codable, Hashable, Sendable {

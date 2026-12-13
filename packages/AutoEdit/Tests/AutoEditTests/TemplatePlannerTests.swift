@@ -5,7 +5,7 @@ import TimelineCore
 @testable import AutoEdit
 
 @Suite("Template planner")
-struct TemplatePlannerTests {
+struct TemplatePlannerTests { // swiftlint:disable:this type_body_length
     private struct Fixture {
         let catalog: MediaCatalog
         let talk: MediaAsset
@@ -168,6 +168,76 @@ struct TemplatePlannerTests {
         #expect(speech.clips.allSatisfy { $0.sourceKind == .video })
         #expect(speech.clips.allSatisfy { $0.audioMode == .embedded })
         #expect(compiled.sequence.markers.count == plan.texts.count)
+    }
+
+    @Test("tutorial adds step titles and interview keeps a name card")
+    func variants() throws {
+        let fixture = try makeFixture()
+        let tutorial = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "相机教程",
+                template: .tutorial,
+                hostName: "小林"
+            ),
+            analysis: fixture.analysis,
+            catalog: fixture.catalog,
+            beats: nil,
+            search: { self.search($0, fixture: fixture) }
+        )
+        #expect(tutorial.template == .tutorial)
+        #expect(tutorial.texts.contains { $0.role == .chapter })
+        #expect(tutorial.texts.contains { $0.role == .title })
+
+        let interview = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "摄影师访谈",
+                template: .interview,
+                hostName: "小林"
+            ),
+            analysis: fixture.analysis,
+            catalog: fixture.catalog,
+            beats: nil,
+            search: { self.search($0, fixture: fixture) }
+        )
+        #expect(interview.template == .interview)
+        let cards = interview.texts.filter { $0.role == .nameCard }
+        #expect(cards.count == 1)
+        #expect(cards.first?.content == "小林")
+        let compiled = try TemplateCompiler.compile(
+            plan: interview,
+            catalog: fixture.catalog,
+            frameRate: try RationalTime(num: 30, den: 1)
+        )
+        #expect(compiled.sequence.tracks.contains { $0.name.contains("nameCard") })
+    }
+
+    @Test("typewriter title compiles into per-character tracks")
+    func typewriterTitle() throws {
+        let fixture = try makeFixture()
+        let plan = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "逐字标题",
+                template: .review,
+                hostName: "",
+                typewriterTitle: true
+            ),
+            analysis: fixture.analysis,
+            catalog: fixture.catalog,
+            beats: nil,
+            search: { self.search($0, fixture: fixture) }
+        )
+        #expect(plan.texts.contains { $0.entrance == .typewriter })
+        let compiled = try TemplateCompiler.compile(
+            plan: plan,
+            catalog: fixture.catalog,
+            frameRate: try RationalTime(num: 30, den: 1)
+        )
+        let charTracks = compiled.sequence.tracks.filter {
+            $0.name.contains("typewriter")
+        }
+        #expect(charTracks.count == 4)
+        #expect(charTracks.allSatisfy { $0.clips.count == 1 })
+        #expect(charTracks.allSatisfy { $0.clips[0].sourceKind == .text })
     }
 
     @Test("vlog template cuts on beats and adds music")

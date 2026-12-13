@@ -74,7 +74,7 @@ extension TemplatePlanner {
                 destRange: introRange,
                 role: .title,
                 positionY: -0.14,
-                entrance: .slideUp
+                entrance: request.typewriterTitle ? .typewriter : .slideUp
             ),
             TemplateTextClip(
                 content: "感谢观看",

@@ -1,3 +1,5 @@
+import CoreGraphics
+import CoreText
 import EditTools
 import Foundation
 import TimelineCore
@@ -89,7 +91,7 @@ public enum TemplateCompiler {
         var tracks: [Track] = []
         for role in order {
             let clips = try texts
-                .filter { $0.role == role }
+                .filter { $0.role == role && $0.entrance != .typewriter }
                 .sorted { $0.destRange.start < $1.destRange.start }
                 .map { try makeText($0) }
             guard !clips.isEmpty else { continue }
@@ -100,6 +102,9 @@ public enum TemplateCompiler {
                     clips: clips
                 )
             )
+        }
+        for text in texts where text.entrance == .typewriter {
+            tracks.append(contentsOf: try typewriterTracks(text))
         }
         return tracks
     }
@@ -124,8 +129,20 @@ public enum TemplateCompiler {
     }
 
     private static func makeText(_ source: TemplateTextClip) throws -> Clip {
-        let text = try ClipText(
+        try makeTextClip(
             content: source.content,
+            source: source,
+            positionX: 0
+        )
+    }
+
+    static func makeTextClip(
+        content: String,
+        source: TemplateTextClip,
+        positionX: Double
+    ) throws -> Clip {
+        let text = try ClipText(
+            content: content,
             fontName: "PingFangSC-Semibold",
             fontSize: fontSize(for: source.role),
             color: .white,
@@ -135,6 +152,9 @@ public enum TemplateCompiler {
             backgroundColor: source.role == .nameCard ? .black : nil,
             backgroundOpacity: 0.55
         )
+        let animation = source.entrance == .typewriter
+            ? try typewriterFade(duration: source.destRange.duration)
+            : try textAnimation(for: source)
         return try Clip(
             assetID: AssetID(),
             sourceKind: .text,
@@ -144,12 +164,15 @@ public enum TemplateCompiler {
                 end: source.destRange.duration
             ),
             destRange: source.destRange,
-            transform: ClipTransform(positionY: source.positionY),
-            animation: try textAnimation(for: source)
+            transform: ClipTransform(
+                positionX: positionX,
+                positionY: source.positionY
+            ),
+            animation: animation
         )
     }
 
-    private static func fontSize(for role: TemplateTextRole) -> Double {
+    static func fontSize(for role: TemplateTextRole) -> Double {
         switch role {
         case .title: 0.13
         case .nameCard: 0.055

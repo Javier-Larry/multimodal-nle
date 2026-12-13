@@ -76,7 +76,8 @@ enum TemplateRunner {
             style: options.style,
             pacing: options.pacing,
             targetDuration: options.targetDuration,
-            musicAssetID: musicID
+            musicAssetID: musicID,
+            typewriterTitle: options.typewriterTitle
         )
         let plan: TemplatePlan
         if options.template == .review {

@@ -87,6 +87,8 @@ extension TemplateCompiler {
         case .slideLeft:
             tracks.append((.positionX, [(0, 0.18), (1, 0)]))
             tracks.append((.opacity, [(0, 0), (1, 1)]))
+        case .typewriter:
+            tracks.append((.opacity, [(0, 0), (1, 1)]))
         }
         return try animation(
             tracks: tracks,

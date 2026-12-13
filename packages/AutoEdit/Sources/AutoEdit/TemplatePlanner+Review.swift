@@ -68,12 +68,16 @@ extension TemplatePlanner {
         if let outroText {
             texts.append(outroText)
         }
+        texts.append(contentsOf: variantTexts(
+            request: request,
+            body: body
+        ))
         body.warnings.append(contentsOf: visualWarnings(
             context: inputs.context
         ))
         return TemplatePlan(
             title: request.title,
-            template: .review,
+            template: request.template,
             speech: body.speech,
             overlays: overlays,
             texts: texts,
@@ -127,6 +131,54 @@ extension TemplatePlanner {
             introSeconds: introSeconds,
             outroSeconds: outroSeconds
         )
+    }
+
+    private func variantTexts(
+        request: TemplateRequest,
+        body: ReviewBody
+    ) -> [TemplateTextClip] {
+        switch request.template {
+        case .tutorial:
+            return body.speech.enumerated().compactMap { index, clip in
+                guard index % 3 == 0,
+                      let range = range(
+                          start: EditTime.seconds(clip.destRange.start) + 0.1,
+                          duration: 1.3
+                      ) else {
+                    return nil
+                }
+                return TemplateTextClip(
+                    content: "第 \(index / 3 + 1) 步",
+                    destRange: range,
+                    role: .chapter,
+                    positionY: 0.28,
+                    entrance: .slideLeft
+                )
+            }
+        case .interview:
+            let host = request.hostName.trimmingCharacters(in: .whitespaces)
+            guard !host.isEmpty,
+                  let first = body.speech.first,
+                  let last = body.speech.last,
+                  let range = range(
+                      start: EditTime.seconds(first.destRange.start),
+                      duration: EditTime.seconds(last.destRange.end)
+                          - EditTime.seconds(first.destRange.start)
+                  ) else {
+                return []
+            }
+            return [
+                TemplateTextClip(
+                    content: host,
+                    destRange: range,
+                    role: .nameCard,
+                    positionY: 0.28,
+                    entrance: .none
+                )
+            ]
+        case .review, .vlog:
+            return []
+        }
     }
 
     private func assembledOverlays(
@@ -260,13 +312,16 @@ extension TemplatePlanner {
                     destRange: titleRange,
                     role: .title,
                     positionY: -0.18,
-                    entrance: .slideUp
+                    entrance: context.request.typewriterTitle
+                        ? .typewriter
+                        : .slideUp
                 )
             )
         }
         let host = context.request.hostName
             .trimmingCharacters(in: .whitespaces)
-        if !host.isEmpty,
+        if context.request.template != .interview,
+           !host.isEmpty,
            let nameRange = range(start: 0.6, duration: seconds - 0.6) {
             texts.append(
                 TemplateTextClip(

@@ -10,6 +10,7 @@ public struct TemplateRequest: Sendable {
     public let pacing: EditPacing
     public let targetDuration: RationalTime?
     public let musicAssetID: AssetID?
+    public let typewriterTitle: Bool
 
     public init(
         title: String,
@@ -18,7 +19,8 @@ public struct TemplateRequest: Sendable {
         style: EditStyle = .energetic,
         pacing: EditPacing = .fastCut,
         targetDuration: RationalTime? = nil,
-        musicAssetID: AssetID? = nil
+        musicAssetID: AssetID? = nil,
+        typewriterTitle: Bool = false
     ) {
         self.title = title
         self.template = template
@@ -27,6 +29,7 @@ public struct TemplateRequest: Sendable {
         self.pacing = pacing
         self.targetDuration = targetDuration
         self.musicAssetID = musicAssetID
+        self.typewriterTitle = typewriterTitle
     }
 }
 
@@ -43,7 +46,7 @@ public struct TemplatePlanner: Sendable {
         search: @escaping (String) throws -> [SemanticMatch]
     ) throws -> TemplatePlan {
         switch request.template {
-        case .review:
+        case .review, .tutorial, .interview:
             return try reviewPlan(
                 request: request,
                 analysis: analysis,
