@@ -168,4 +168,16 @@ struct ClipMaskTests {
         let restored = try replaced.settingClipMasks(clip.id, masks: [mask])
         #expect(try onlyMaskClip(in: restored).masks == [mask])
     }
+
+    @Test("smoothing is bounded and survives JSON")
+    func smoothing() throws {
+        let mask = try ClipMask(points: try triangle(), smoothing: 0.5)
+        let data = try JSONEncoder().encode(mask)
+        let decoded = try JSONDecoder().decode(ClipMask.self, from: data)
+        #expect(decoded == mask)
+        #expect(decoded.smoothing == 0.5)
+        #expect(throws: TimelineModelError.invalidMask) {
+            _ = try ClipMask(points: try triangle(), smoothing: 1.2)
+        }
+    }
 }

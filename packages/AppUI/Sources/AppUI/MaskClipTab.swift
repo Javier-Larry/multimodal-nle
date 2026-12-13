@@ -44,6 +44,14 @@ struct MaskClipTab: View {
             InspectorSlider("羽化", range: 0...0.5, value: mask.feather) { value in
                 replaceMask(mask, feather: value, inverted: mask.isInverted)
             }
+            InspectorSlider("平滑", range: 0...1, value: mask.smoothing) { value in
+                replaceMask(
+                    mask,
+                    feather: mask.feather,
+                    inverted: mask.isInverted,
+                    smoothing: value
+                )
+            }
             Toggle(
                 "反转",
                 isOn: Binding(
@@ -80,7 +88,8 @@ struct MaskClipTab: View {
     private func replaceMask(
         _ mask: ClipMask,
         feather: Double,
-        inverted: Bool
+        inverted: Bool,
+        smoothing: Double? = nil
     ) {
         guard let index = clip.masks.firstIndex(where: { $0.id == mask.id }) else {
             return
@@ -90,7 +99,8 @@ struct MaskClipTab: View {
                 id: mask.id,
                 points: mask.points,
                 feather: feather,
-                isInverted: inverted
+                isInverted: inverted,
+                smoothing: smoothing ?? mask.smoothing
             )
         else {
             return

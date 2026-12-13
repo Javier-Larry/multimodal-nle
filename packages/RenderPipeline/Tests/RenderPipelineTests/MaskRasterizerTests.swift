@@ -108,3 +108,27 @@ struct MaskRasterizerTests {
         #expect(overlapCoverage.value(column: 40, row: row) == 0)
     }
 }
+
+@Suite("Smooth mask rasterizer")
+struct SmoothMaskRasterizerTests {
+    @Test("smoothing rounds a sharp corner")
+    func roundsCorner() throws {
+        let points = try [
+            MaskPoint(x: 0.1, y: 0.1),
+            MaskPoint(x: 0.9, y: 0.1),
+            MaskPoint(x: 0.5, y: 0.9)
+        ]
+        let sharp = try ClipMask(points: points)
+        let smooth = try ClipMask(points: points, smoothing: 1)
+        let sharpCoverage = try #require(
+            MaskRasterizer.coverage(masks: [sharp], size: 64)
+        )
+        let smoothCoverage = try #require(
+            MaskRasterizer.coverage(masks: [smooth], size: 64)
+        )
+        let corner = sharpCoverage.value(column: 10, row: 12)
+        #expect(corner > 0.5)
+        #expect(smoothCoverage.value(column: 10, row: 12) < corner)
+        #expect(smoothCoverage.value(column: 32, row: 32) > 0.99)
+    }
+}

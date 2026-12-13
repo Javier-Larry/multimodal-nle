@@ -177,9 +177,10 @@ ClipChromaKey
 
 ClipMask
   id: MaskID
-  points: [MaskPoint]           // 3...256; closed, straight-line polygon
+  points: [MaskPoint]           // 3...256; closed polygon
   feather: Double = 0           // 0...0.5 normalized edge width
   isInverted: Bool = false
+  smoothing: Double = 0         // 0...1; Chaikin corner cutting (bezier-like)
 
 MaskPoint
   x: Double                     // 0...1 normalized clip coordinate

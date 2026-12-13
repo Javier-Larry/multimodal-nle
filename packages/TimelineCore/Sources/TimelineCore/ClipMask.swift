@@ -50,17 +50,24 @@ public struct ClipMask: Hashable, Sendable, Codable {
     public let points: [MaskPoint]
     public let feather: Double
     public let isInverted: Bool
+    /// 0 keeps the polygon sharp; 1 subdivides it three times, rounding corners
+    /// like a smooth bezier path. Stored as a small scalar so the renderer can
+    /// flatten it deterministically.
+    public let smoothing: Double
 
     public init(
         id: MaskID = MaskID(),
         points: [MaskPoint],
         feather: Double = 0,
-        isInverted: Bool = false
+        isInverted: Bool = false,
+        smoothing: Double = 0
     ) throws(TimelineModelError) {
         guard
             (3...256).contains(points.count),
             feather.isFinite,
-            (0...0.5).contains(feather)
+            (0...0.5).contains(feather),
+            smoothing.isFinite,
+            (0...1).contains(smoothing)
         else {
             throw .invalidMask
         }
@@ -68,6 +75,7 @@ public struct ClipMask: Hashable, Sendable, Codable {
         self.points = points
         self.feather = feather
         self.isInverted = isInverted
+        self.smoothing = smoothing
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -75,6 +83,7 @@ public struct ClipMask: Hashable, Sendable, Codable {
         case points
         case feather
         case isInverted
+        case smoothing
     }
 
     public init(from decoder: Decoder) throws {
@@ -90,7 +99,11 @@ public struct ClipMask: Hashable, Sendable, Codable {
                 isInverted: container.decodeIfPresent(
                     Bool.self,
                     forKey: .isInverted
-                ) ?? false
+                ) ?? false,
+                smoothing: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .smoothing
+                ) ?? 0
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -110,6 +123,9 @@ public struct ClipMask: Hashable, Sendable, Codable {
         }
         if isInverted {
             try container.encode(isInverted, forKey: .isInverted)
+        }
+        if smoothing != 0 {
+            try container.encode(smoothing, forKey: .smoothing)
         }
     }
 }

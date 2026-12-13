@@ -64,13 +64,41 @@ public enum MaskRasterizer {
         return MaskCoverage(size: size, bytes: bytes)
     }
 
+    /// Chaikin corner cutting: each edge becomes two points at 1/4 and 3/4.
+    /// Three iterations approximate a rounded bezier outline without storing
+    /// control handles in the model.
+    private static func smoothed(
+        _ polygon: [(x: Double, y: Double)]
+    ) -> [(x: Double, y: Double)] {
+        guard polygon.count >= 3 else { return polygon }
+        var result: [(x: Double, y: Double)] = []
+        result.reserveCapacity(polygon.count * 2)
+        for index in polygon.indices {
+            let current = polygon[index]
+            let next = polygon[(index + 1) % polygon.count]
+            result.append((
+                x: current.x * 0.75 + next.x * 0.25,
+                y: current.y * 0.75 + next.y * 0.25
+            ))
+            result.append((
+                x: current.x * 0.25 + next.x * 0.75,
+                y: current.y * 0.25 + next.y * 0.75
+            ))
+        }
+        return result
+    }
+
     private static func apply(
         _ mask: ClipMask,
         to values: inout [Float],
         size: Int,
         step: Double
     ) {
-        let polygon = mask.points.map { (x: $0.x, y: $0.y) }
+        var polygon = mask.points.map { (x: $0.x, y: $0.y) }
+        let iterations = Int((mask.smoothing * 3).rounded())
+        for _ in 0..<iterations {
+            polygon = smoothed(polygon)
+        }
         for row in 0..<size {
             let pointY = (Double(row) + 0.5) * step
             for column in 0..<size {
