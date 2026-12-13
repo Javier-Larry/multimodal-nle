@@ -21,6 +21,9 @@ public struct TimelineDemoView: View {
         }
         .background(EditorPalette.background)
         .preferredColorScheme(.dark)
+        .onAppear {
+            model.startAutosave()
+        }
     }
 
     private var editor: some View {

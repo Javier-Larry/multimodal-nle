@@ -20,8 +20,11 @@ struct AssistantPage: View {
     @State private var talkID: AssetID?
     @State private var musicID: AssetID?
     @State private var typewriterTitle = true
+    @State private var subtitles = true
+    @State private var duckMusic = true
     @State private var title = "相机测评"
     @State private var hostName = "小林"
+    @State private var tagline = "轻一点，更快一点"
     @State private var theme = "把这段素材剪成有片头片尾的成片"
     @State private var style: EditStyle = .energetic
     @State private var pacing: EditPacing = .fastCut
@@ -142,7 +145,7 @@ struct AssistantPage: View {
     }
 
     private func sendTemplate(text: String) {
-        if template != .vlog, talkID == nil {
+        if template.needsNarration, talkID == nil {
             model.appendAssistantMessage(
                 .assistant,
                 "测评模板需要先选一段口播素材（侧栏「口播素材」）。"
@@ -161,7 +164,10 @@ struct AssistantPage: View {
                     style: style,
                     pacing: pacing,
                     targetSeconds: duration,
-                    typewriterTitle: typewriterTitle
+                    typewriterTitle: typewriterTitle,
+                    tagline: tagline,
+                    subtitles: subtitles,
+                    duckMusic: duckMusic
                 )
             )
             model.appendTemplateGenerationReply()
@@ -194,6 +200,20 @@ extension AssistantPage {
                     .font(.system(size: 10, design: .monospaced))
             }
             Divider().overlay(EditorPalette.stroke)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("选中片段")
+                    .font(.system(size: 10, weight: .medium))
+                Text(model.selectedClipDescription)
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .lineLimit(2)
+                Button("只重剪这一段") {
+                    model.recutSelectedSegmentFromAssistant()
+                }
+                .controlSize(.small)
+                .disabled(!model.canRecutSelectedSegment)
+            }
+            Divider().overlay(EditorPalette.stroke)
             Text("\(model.assetURLs.count) 个素材")
                 .font(.system(size: 10))
                 .foregroundStyle(EditorPalette.secondaryText)
@@ -214,7 +234,7 @@ extension AssistantPage {
         TextField("片头标题", text: $title)
             .textFieldStyle(.roundedBorder)
             .controlSize(.small)
-        if template != .vlog {
+        if template.needsNarration {
             Picker("口播素材", selection: $talkID) {
                 Text("未选择").tag(AssetID?.none)
                 ForEach(model.talkAssetChoices, id: \.id) { choice in
@@ -226,7 +246,7 @@ extension AssistantPage {
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
         }
-        if template == .vlog || template == .review {
+        if template != .tutorial && template != .interview {
             Picker("背景音乐（可空）", selection: $musicID) {
                 Text("无").tag(AssetID?.none)
                 ForEach(model.musicAssetChoices, id: \.id) { choice in
@@ -235,8 +255,21 @@ extension AssistantPage {
             }
             .controlSize(.small)
         }
+        if template == .promo {
+            TextField("宣传语（可空）", text: $tagline)
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.small)
+        }
         Toggle("标题逐字出现", isOn: $typewriterTitle)
             .controlSize(.small)
+        if template.needsNarration {
+            Toggle("生成口播字幕", isOn: $subtitles)
+                .controlSize(.small)
+            if musicID != nil {
+                Toggle("口播时压低音乐", isOn: $duckMusic)
+                    .controlSize(.small)
+            }
+        }
         commonStyleControls
         Text("模板生成本地运行，不需要 key。")
             .font(.system(size: 9))
@@ -320,73 +353,5 @@ extension AssistantPage {
     private var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && model.assistantStage == nil
-    }
-
-    private func templateCandidateCard(
-        _ candidate: TemplateAssistantCandidate
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(candidate.plan.title)
-                .font(.system(size: 12, weight: .semibold))
-            Text(candidate.plan.template.displayName + " 模板")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
-            Text(candidate.summary)
-                .font(.system(size: 10))
-            Text(
-                "片头 \(candidate.score.hasIntro ? "有" : "无") · "
-                    + "片尾 \(candidate.score.hasOutro ? "有" : "无") · "
-                    + "B-roll \(candidate.score.overlayCount)"
-            )
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
-            if !candidate.plan.warnings.isEmpty {
-                Text(candidate.plan.warnings.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
-            }
-            if !candidate.gateFailures.isEmpty {
-                Text(candidate.gateFailures.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
-            }
-            Button("应用到时间轴") {
-                model.applyTemplateCandidate()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(0.06))
-        )
-    }
-
-    private func candidateCard(_ candidate: AssistantCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(candidate.plan.name)
-                .font(.system(size: 12, weight: .semibold))
-            Text("\(candidate.provider) · \(candidate.model)")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
-            Text(candidate.summary)
-                .font(.system(size: 10))
-            if !candidate.gateFailures.isEmpty {
-                Text(candidate.gateFailures.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
-            }
-            Button("应用到时间轴") {
-                model.applyAssistantCandidate()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(0.06))
-        )
     }
 }

@@ -54,6 +54,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantError: String?
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
     @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
+    @Published public internal(set) var autosavedAt: Date?
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,
@@ -75,6 +76,10 @@ public final class TimelineDemoModel: ObservableObject {
 
     var exporter: SequenceExporter?
     var playheadTimer: Timer?
+    var autosaveTimer: Timer?
+    var autosaveStore = AutosaveStore()
+    var lastAutosavedProject: Project?
+    var lastAutosavedAssetURLs: [AssetID: URL] = [:]
     var undoStack: [Snapshot] = []
     var redoStack: [Snapshot] = []
 

@@ -162,7 +162,7 @@ extension TimelineDemoModel {
                 stage("分析音乐节拍…")
                 beats = try? await BeatAnalyzer().analyze(url: music.url)
             }
-            if context.request.template != .vlog {
+            if context.request.template.needsNarration {
                 return try reviewCandidate(
                     context: context,
                     repoRoot: repoRoot
@@ -240,7 +240,10 @@ extension TimelineDemoModel {
                 pacing: context.request.pacing,
                 targetDuration: context.target,
                 musicAssetID: context.request.musicAssetID,
-                typewriterTitle: context.request.typewriterTitle
+                typewriterTitle: context.request.typewriterTitle,
+                tagline: context.request.tagline,
+                subtitles: context.request.subtitles,
+                duckMusic: context.request.duckMusic
             ),
             analysis: analysis,
             catalog: context.catalog,

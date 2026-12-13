@@ -14,6 +14,9 @@ struct ProjectBrowserView: View {
         VStack(spacing: 0) {
             header
             Divider().overlay(EditorPalette.stroke)
+            if model.hasRecovery {
+                recoveryBanner
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -111,6 +114,35 @@ struct ProjectBrowserView: View {
         .onTapGesture {
             model.loadProject(from: URL(fileURLWithPath: project.path))
         }
+    }
+
+    private var recoveryBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "clock.arrow.circlepath")
+                .foregroundStyle(EditorPalette.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("有自动保存可以恢复")
+                    .font(.system(size: 11, weight: .medium))
+                Text("上次自动保存：\(autosaveTimeText)")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+            }
+            Spacer()
+            Button("恢复自动保存") {
+                model.recoverAutosave()
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .background(EditorPalette.accentSoft.opacity(0.4))
+    }
+
+    private var autosaveTimeText: String {
+        guard let date = model.autosavedAt else { return "未知" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter.string(from: date)
     }
 
     private var footer: some View {

@@ -48,13 +48,14 @@ extension TimelineDemoModel {
             try ProjectDocumentStore.save(document, to: url)
             projectURL = url
             recentProjects = RecentProjectsStore.remember(url)
+            didSaveProjectExplicitly()
             succeed("已保存 \(url.lastPathComponent)。")
         } catch {
             fail("保存失败：\(error)")
         }
     }
 
-    private func install(_ loaded: LoadedProjectDocument) {
+    func install(_ loaded: LoadedProjectDocument) {
         project = loaded.document.project
         assetURLs = loaded.assets
         assetDurations = [:]
