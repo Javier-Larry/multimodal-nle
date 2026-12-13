@@ -7,17 +7,22 @@ public struct EditScoreContext: Hashable, Sendable {
     public let pacing: EditPacing
     public let frameRate: RationalTime
     public let beats: BeatGrid?
+    /// Render width / height. Text size is a fraction of the frame height, so
+    /// whether a line fits depends on the aspect ratio.
+    public let aspectRatio: Double
 
     public init(
         style: EditStyle,
         pacing: EditPacing,
         frameRate: RationalTime,
-        beats: BeatGrid?
+        beats: BeatGrid?,
+        aspectRatio: Double = 16.0 / 9.0
     ) {
         self.style = style
         self.pacing = pacing
         self.frameRate = frameRate
         self.beats = beats
+        self.aspectRatio = aspectRatio > 0 ? aspectRatio : 16.0 / 9.0
     }
 }
 
@@ -28,7 +33,20 @@ public struct EditScoreContext: Hashable, Sendable {
 /// Pacing fit compares the shot duration distribution against the distribution
 /// the requested style and pacing expect. A uniform-duration bonus would make
 /// every style converge on the same bland rhythm.
+///
+/// `findings` lists concrete layout problems a model or a person can act on:
+/// jump cuts, flash frames, unreadable or colliding text, text outside the
+/// title-safe area, and a late first change.
 public enum StructuralEvaluator {
+    /// Removing less than this much media time between two adjacent shots of
+    /// the same asset reads as a jump cut rather than a deliberate new shot.
+    public static let jumpCutWindowSeconds = 2.0
+    /// Reading units per second a viewer can comfortably follow. One CJK
+    /// character is one unit; a Latin letter is half a unit.
+    public static let readingLimit = 9.0
+    /// Title-safe area: the central (1 - 2 × inset) of the frame.
+    public static let safeInset = 0.05
+
     public static func evaluate(
         sequence: Sequence,
         context: EditScoreContext
@@ -37,20 +55,13 @@ public enum StructuralEvaluator {
         let shots = sortedShots(in: primary)
         let durations = shots.map(\.destRange.duration)
         let seconds = durations.map(EditTime.seconds)
+        let layout = findings(
+            sequence: sequence,
+            aspectRatio: context.aspectRatio,
+            frameRate: context.frameRate
+        )
 
-        var issues: [String] = []
-        if primary == nil {
-            issues.append("no video track")
-        }
-        if shots.isEmpty {
-            issues.append("no video shots")
-        }
-        if sequence.duration <= .zero {
-            issues.append("sequence has no duration")
-        }
-        for shot in shots where shot.destRange.duration <= .zero {
-            issues.append("zero-length shot \(shot.id)")
-        }
+        let issues = technicalIssues(primary: primary, shots: shots, sequence: sequence)
 
         let alignment = beatAlignment(
             cuts: cutTimes(in: shots),
@@ -81,8 +92,36 @@ public enum StructuralEvaluator {
             transitionDensity: transitionDensity,
             shotCount: shots.count,
             shotDurations: durations,
-            meanShotDuration: mean.flatMap { EditTime.time(seconds: $0, denominator: 1000) }
+            meanShotDuration: mean.flatMap { EditTime.time(seconds: $0, denominator: 1000) },
+            jumpCuts: layout.filter { $0.code == .jumpCut }.count,
+            textIssues: layout
+                .filter { $0.code.isTextLayout }
+                .map(\.message),
+            hookSeconds: hookSeconds(sequence: sequence, primary: shots)
         )
+    }
+
+    /// Problems that make a cut undeliverable regardless of taste. Kept apart
+    /// from `evaluate` so the scoring body reads as the formula it is.
+    private static func technicalIssues(
+        primary: Track?,
+        shots: [Clip],
+        sequence: Sequence
+    ) -> [String] {
+        var issues: [String] = []
+        if primary == nil {
+            issues.append("no video track")
+        }
+        if shots.isEmpty {
+            issues.append("no video shots")
+        }
+        if sequence.duration <= .zero {
+            issues.append("sequence has no duration")
+        }
+        for shot in shots where shot.destRange.duration <= .zero {
+            issues.append("zero-length shot \(shot.id)")
+        }
+        return issues
     }
 
     public static func evaluate(
@@ -108,7 +147,7 @@ public enum StructuralEvaluator {
         return selected
     }
 
-    private static func sortedShots(in track: Track?) -> [Clip] {
+    static func sortedShots(in track: Track?) -> [Clip] {
         guard let track else { return [] }
         return track.clips.sorted { $0.destRange.start < $1.destRange.start }
     }

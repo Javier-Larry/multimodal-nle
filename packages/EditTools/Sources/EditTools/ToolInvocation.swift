@@ -30,6 +30,37 @@ public enum ToolInvocation: Sendable {
     case insertTextClip(InsertTextClipArgs)
     case setClipText(SetClipTextArgs)
 
+    /// Names accepted by `make(tool:arguments:)`. Kept next to the dispatch so a
+    /// new case cannot be forgotten in the LLM-facing catalog.
+    public static let knownTools: Set<String> = [
+        "get_timeline",
+        "insert_clip",
+        "overwrite_clip",
+        "ripple_delete",
+        "trim_clip",
+        "split_clip",
+        "slide_clip",
+        "slip_clip",
+        "add_marker",
+        "remove_marker",
+        "add_track",
+        "remove_track",
+        "update_track",
+        "set_clip_transform",
+        "set_clip_blend_mode",
+        "set_clip_transition",
+        "set_clip_speed",
+        "set_clip_animation",
+        "set_clip_audio",
+        "set_clip_color",
+        "set_clip_lut",
+        "set_clip_chroma_key",
+        "set_clip_masks",
+        "insert_still_clip",
+        "insert_text_clip",
+        "set_clip_text"
+    ]
+
     static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
         if let invocation = try placementTool(tool, arguments) {
             return invocation

@@ -100,13 +100,65 @@ public struct BeatGrid: Codable, Hashable, Sendable {
     }
 }
 
-/// Deterministic, reproducible structural score of one cut.
+/// One concrete, explainable problem in a cut. Codes are stable so a model, a
+/// gate, and the UI can all refer to the same finding; `message` carries the
+/// numbers a human or a model needs to fix it.
+public struct EditFinding: Codable, Hashable, Sendable {
+    public enum Severity: String, Codable, Sendable {
+        case error
+        case warning
+        case info
+    }
+
+    public enum Code: String, Codable, Sendable {
+        case jumpCut = "jump_cut"
+        case flashFrame = "flash_frame"
+        case textReadingSpeed = "text_reading_speed"
+        case textOverlap = "text_overlap"
+        case textOverflow = "text_overflow"
+        case textUnsafe = "text_unsafe"
+        case lateHook = "late_hook"
+    }
+
+    public let severity: Severity
+    public let code: Code
+    public let message: String
+    public let clipID: ClipID?
+    /// Destination seconds the finding refers to, when it has a position.
+    public let timeSeconds: Double?
+
+    public init(
+        severity: Severity,
+        code: Code,
+        message: String,
+        clipID: ClipID? = nil,
+        timeSeconds: Double? = nil
+    ) {
+        self.severity = severity
+        self.code = code
+        self.message = message
+        self.clipID = clipID
+        self.timeSeconds = timeSeconds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case severity
+        case code
+        case message
+        case clipID = "clip_id"
+        case timeSeconds = "time_seconds"
+    }
+}
+
+/// Deterministic, versioned structural score of one cut.
 ///
 /// The evaluator never calls a model and never reads media: the same timeline
 /// plus the same beat grid always produce the same numbers. Technical checks
 /// hard-gate delivery; structural scores rank candidates.
 public struct EditScore: Codable, Hashable, Sendable {
-    public static let evaluatorVersion = 1
+    /// Version 2 adds jump cuts, deterministic text layout issues, the hook
+    /// time, and the aspect ratio used for text layout.
+    public static let evaluatorVersion = 2
 
     public let evaluatorVersion: Int
     public let technicalPass: Bool
@@ -119,6 +171,13 @@ public struct EditScore: Codable, Hashable, Sendable {
     public let shotCount: Int
     public let shotDurations: [RationalTime]
     public let meanShotDuration: RationalTime?
+    /// Adjacent shots on one video track that reuse the same asset a moment
+    /// apart. A few are a style; many read as a mistake.
+    public let jumpCuts: Int
+    public let textIssues: [String]
+    /// Seconds until the picture first changes (a cut or text appearing). Nil
+    /// when nothing ever changes.
+    public let hookSeconds: Double?
 
     public init(
         evaluatorVersion: Int = EditScore.evaluatorVersion,
@@ -130,7 +189,10 @@ public struct EditScore: Codable, Hashable, Sendable {
         transitionDensity: Double,
         shotCount: Int,
         shotDurations: [RationalTime],
-        meanShotDuration: RationalTime?
+        meanShotDuration: RationalTime?,
+        jumpCuts: Int = 0,
+        textIssues: [String] = [],
+        hookSeconds: Double? = nil
     ) {
         self.evaluatorVersion = evaluatorVersion
         self.technicalPass = technicalPass
@@ -142,6 +204,9 @@ public struct EditScore: Codable, Hashable, Sendable {
         self.shotCount = shotCount
         self.shotDurations = shotDurations
         self.meanShotDuration = meanShotDuration
+        self.jumpCuts = jumpCuts
+        self.textIssues = textIssues
+        self.hookSeconds = hookSeconds
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -155,6 +220,49 @@ public struct EditScore: Codable, Hashable, Sendable {
         case shotCount = "shot_count"
         case shotDurations = "shot_durations"
         case meanShotDuration = "mean_shot_duration"
+        case jumpCuts = "jump_cuts"
+        case textIssues = "text_issues"
+        case hookSeconds = "hook_seconds"
+    }
+
+    /// Version 1 reports predate the layout checks; they decode with neutral
+    /// values instead of failing.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        evaluatorVersion = try container.decode(Int.self, forKey: .evaluatorVersion)
+        technicalPass = try container.decode(Bool.self, forKey: .technicalPass)
+        technicalIssues = try container.decode([String].self, forKey: .technicalIssues)
+        beatAlignment = try container.decodeIfPresent(
+            Double.self,
+            forKey: .beatAlignment
+        )
+        pacingFit = try container.decode(Double.self, forKey: .pacingFit)
+        durationVariation = try container.decode(
+            Double.self,
+            forKey: .durationVariation
+        )
+        transitionDensity = try container.decode(
+            Double.self,
+            forKey: .transitionDensity
+        )
+        shotCount = try container.decode(Int.self, forKey: .shotCount)
+        shotDurations = try container.decode(
+            [RationalTime].self,
+            forKey: .shotDurations
+        )
+        meanShotDuration = try container.decodeIfPresent(
+            RationalTime.self,
+            forKey: .meanShotDuration
+        )
+        jumpCuts = try container.decodeIfPresent(Int.self, forKey: .jumpCuts) ?? 0
+        textIssues = try container.decodeIfPresent(
+            [String].self,
+            forKey: .textIssues
+        ) ?? []
+        hookSeconds = try container.decodeIfPresent(
+            Double.self,
+            forKey: .hookSeconds
+        )
     }
 }
 
@@ -165,6 +273,11 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
     public var minimumPacingFit: Double
     public var requireTechnicalPass: Bool
     public var requireBeatAlignment: Bool
+    /// Nil leaves jump cuts to the structural ranking.
+    public var maximumJumpCuts: Int?
+    public var requireCleanText: Bool
+    /// Nil ignores how late the first change happens.
+    public var maximumHookSeconds: Double?
 
     public static let beatMontage = EditScoreGates(
         minimumBeatAlignment: 0.8,
@@ -177,12 +290,18 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
         minimumBeatAlignment: Double = 0.8,
         minimumPacingFit: Double = 0.55,
         requireTechnicalPass: Bool = true,
-        requireBeatAlignment: Bool = true
+        requireBeatAlignment: Bool = true,
+        maximumJumpCuts: Int? = nil,
+        requireCleanText: Bool = false,
+        maximumHookSeconds: Double? = nil
     ) {
         self.minimumBeatAlignment = minimumBeatAlignment
         self.minimumPacingFit = minimumPacingFit
         self.requireTechnicalPass = requireTechnicalPass
         self.requireBeatAlignment = requireBeatAlignment
+        self.maximumJumpCuts = maximumJumpCuts
+        self.requireCleanText = requireCleanText
+        self.maximumHookSeconds = maximumHookSeconds
     }
 
     public func failures(for score: EditScore) -> [String] {
@@ -205,6 +324,17 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
             let minimum = String(format: "%.2f", minimumPacingFit)
             failures.append("pacing fit \(value) < \(minimum)")
         }
+        if let maximumJumpCuts, score.jumpCuts > maximumJumpCuts {
+            failures.append("jump cuts \(score.jumpCuts) > \(maximumJumpCuts)")
+        }
+        if requireCleanText, !score.textIssues.isEmpty {
+            failures.append("text: \(score.textIssues.joined(separator: "; "))")
+        }
+        if let maximumHookSeconds, let hook = score.hookSeconds,
+           hook > maximumHookSeconds {
+            let value = String(format: "%.1f", hook)
+            failures.append("first change at \(value)s > \(maximumHookSeconds)s")
+        }
         return failures
     }
 
@@ -217,23 +347,40 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
         case minimumPacingFit = "minimum_pacing_fit"
         case requireTechnicalPass = "require_technical_pass"
         case requireBeatAlignment = "require_beat_alignment"
-    }
-}
-
-/// Exact conversions kept in one place so scoring never invents a second time
-/// representation. `RationalTime` stays the only timeline time type.
-public enum EditTime {
-    public static func seconds(_ time: RationalTime) -> Double {
-        Double(time.num) / Double(time.den)
+        case maximumJumpCuts = "maximum_jump_cuts"
+        case requireCleanText = "require_clean_text"
+        case maximumHookSeconds = "maximum_hook_seconds"
     }
 
-    public static func time(
-        seconds: Double,
-        denominator: Int64 = 44100
-    ) -> RationalTime? {
-        guard seconds.isFinite, denominator > 0 else { return nil }
-        let scaled = seconds * Double(denominator)
-        guard scaled.isFinite, abs(scaled) < 9e15 else { return nil }
-        return try? RationalTime(num: Int64(scaled.rounded()), den: denominator)
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        minimumBeatAlignment = try container.decode(
+            Double.self,
+            forKey: .minimumBeatAlignment
+        )
+        minimumPacingFit = try container.decode(
+            Double.self,
+            forKey: .minimumPacingFit
+        )
+        requireTechnicalPass = try container.decode(
+            Bool.self,
+            forKey: .requireTechnicalPass
+        )
+        requireBeatAlignment = try container.decode(
+            Bool.self,
+            forKey: .requireBeatAlignment
+        )
+        maximumJumpCuts = try container.decodeIfPresent(
+            Int.self,
+            forKey: .maximumJumpCuts
+        )
+        requireCleanText = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .requireCleanText
+        ) ?? false
+        maximumHookSeconds = try container.decodeIfPresent(
+            Double.self,
+            forKey: .maximumHookSeconds
+        )
     }
 }
