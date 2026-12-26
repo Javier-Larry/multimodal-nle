@@ -20,4 +20,4 @@ jobs:
       - name: Probe RenderPipeline tests
         env:
           FILTER: ${{ inputs.filter }}
-        run: swift test --package-path packages/RenderPipeline --filter "$FILTER"
+        run: swift test --package-path packages/RenderPipeline --no-parallel --filter "$FILTER"
