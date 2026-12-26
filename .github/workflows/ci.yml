@@ -24,7 +24,8 @@ jobs:
           swift build --package-path packages/TimelineCore
           swift test --package-path packages/TimelineCore
           swift test --package-path packages/EditTools
-          swift test --package-path packages/RenderPipeline
+          # Parallel AVFoundation exports deadlock on hosted macOS runners.
+          swift test --package-path packages/RenderPipeline --no-parallel
           swift test --package-path packages/AutoEdit
           swift test --package-path packages/MediaTools
           swift test --package-path packages/Interchange
