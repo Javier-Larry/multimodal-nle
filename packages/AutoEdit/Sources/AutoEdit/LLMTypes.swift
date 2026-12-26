@@ -8,6 +8,11 @@ public enum LLMProviderKind: String, CaseIterable, Codable, Hashable, Sendable {
     case deepseek
     case gemini
     case custom
+    case ollama
+
+    /// The macOS preview exposes DeepSeek only. The other adapters remain in
+    /// the CLI and tests while their prompts and tool-call paths are unverified.
+    public static let appSupportedKinds: [LLMProviderKind] = [.deepseek]
 
     public var displayName: String {
         switch self {
@@ -17,6 +22,7 @@ public enum LLMProviderKind: String, CaseIterable, Codable, Hashable, Sendable {
         case .deepseek: "DeepSeek"
         case .gemini: "Google Gemini"
         case .custom: "自定义兼容端点"
+        case .ollama: "Ollama（本地）"
         }
     }
 
@@ -28,6 +34,7 @@ public enum LLMProviderKind: String, CaseIterable, Codable, Hashable, Sendable {
         case .deepseek: "deepseek-chat"
         case .gemini: "gemini-2.5-flash"
         case .custom: ""
+        case .ollama: "llama3.2"
         }
     }
 
@@ -37,16 +44,23 @@ public enum LLMProviderKind: String, CaseIterable, Codable, Hashable, Sendable {
         case .anthropic: "https://api.anthropic.com/v1"
         case .deepseek: "https://api.deepseek.com/v1"
         case .gemini: "https://generativelanguage.googleapis.com/v1beta"
+        case .ollama: "http://localhost:11434/v1"
         case .local, .custom: ""
         }
     }
 
     public var needsKey: Bool {
-        self != .local
+        self != .local && self != .ollama
+    }
+
+    /// Local-only kinds never leave the machine; Ollama defaults to loopback
+    /// but a user can still point baseURL at another host deliberately.
+    public var isLocalOnly: Bool {
+        self == .local || self == .ollama
     }
 
     public var cloudKind: String? {
-        self == .local ? nil : rawValue
+        isLocalOnly ? nil : rawValue
     }
 }
 

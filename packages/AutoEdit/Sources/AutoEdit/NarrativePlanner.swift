@@ -81,7 +81,7 @@ public struct NarrativePlanner: Sendable {
             overlays: overlays.clips,
             totalDuration: speech.last?.destRange.end ?? .zero,
             transcriptCoverage: min(1, max(0, coverage)),
-            visualRelevance: min(1, max(0, (meanCosine + 1) / 2)),
+            visualRelevance: SemanticRelevanceEvaluator.relevance(meanCosine: meanCosine),
             meanCosine: meanCosine,
             overlayScores: overlays.scores
         )

@@ -10,19 +10,28 @@ public struct EditScoreContext: Hashable, Sendable {
     /// Render width / height. Text size is a fraction of the frame height, so
     /// whether a line fits depends on the aspect ratio.
     public let aspectRatio: Double
+    /// Optional music structure analysis; enables section/phrase alignment and
+    /// energy/density scoring without changing any legacy metric.
+    public let musicStructure: MusicStructure?
+    /// Optional structural blueprint; enables slot/anchor/variety findings.
+    public let blueprint: EditBlueprint?
 
     public init(
         style: EditStyle,
         pacing: EditPacing,
         frameRate: RationalTime,
         beats: BeatGrid?,
-        aspectRatio: Double = 16.0 / 9.0
+        aspectRatio: Double = 16.0 / 9.0,
+        musicStructure: MusicStructure? = nil,
+        blueprint: EditBlueprint? = nil
     ) {
         self.style = style
         self.pacing = pacing
         self.frameRate = frameRate
         self.beats = beats
         self.aspectRatio = aspectRatio > 0 ? aspectRatio : 16.0 / 9.0
+        self.musicStructure = musicStructure
+        self.blueprint = blueprint
     }
 }
 
@@ -47,6 +56,7 @@ public enum StructuralEvaluator {
     /// Title-safe area: the central (1 - 2 × inset) of the frame.
     public static let safeInset = 0.05
 
+    // swiftlint:disable:next function_body_length
     public static func evaluate(
         sequence: Sequence,
         context: EditScoreContext
@@ -58,7 +68,8 @@ public enum StructuralEvaluator {
         let layout = findings(
             sequence: sequence,
             aspectRatio: context.aspectRatio,
-            frameRate: context.frameRate
+            frameRate: context.frameRate,
+            blueprint: context.blueprint
         )
 
         let issues = technicalIssues(primary: primary, shots: shots, sequence: sequence)
@@ -82,6 +93,24 @@ public enum StructuralEvaluator {
         let transitionDensity = shots.count > 1
             ? Double(transitionCount) / Double(shots.count - 1)
             : 0
+        let blueprintResult = context.blueprint.map { blueprint in
+            blueprintConformance(
+                blueprint: blueprint,
+                shots: shots.map { clip in
+                    BlueprintShot(
+                        role: nil,
+                        clipID: clip.id,
+                        assetID: clip.assetID,
+                        startSeconds: EditTime.seconds(clip.destRange.start),
+                        durationSeconds: EditTime.seconds(clip.destRange.duration)
+                    )
+                },
+                totalDurationSeconds: EditTime.seconds(sequence.duration)
+            )
+        }
+        let music = context.musicStructure.map {
+            musicMetrics(shots: shots, structure: $0)
+        }
 
         return EditScore(
             technicalPass: issues.isEmpty,
@@ -97,7 +126,10 @@ public enum StructuralEvaluator {
             textIssues: layout
                 .filter { $0.code.isTextLayout }
                 .map(\.message),
-            hookSeconds: hookSeconds(sequence: sequence, primary: shots)
+            hookSeconds: hookSeconds(sequence: sequence, primary: shots),
+            musicSectionAlignment: music?.sectionAlignment,
+            energyDensityFit: music?.energyDensityFit,
+            blueprintFit: blueprintResult?.fit
         )
     }
 

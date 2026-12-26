@@ -13,7 +13,13 @@ from .protocol import (
     PlanRequest,
     ProviderConfig,
 )
-from .providers import Provider, ProviderError, StoryboardImage, make_provider
+from .providers import (
+    Provider,
+    ProviderError,
+    StoryboardImage,
+    effective_provider_config,
+    make_provider,
+)
 
 
 class PlanValidationError(Exception):
@@ -122,7 +128,9 @@ class Planner:
         request: PlanRequest,
         images: list[StoryboardImage],
     ) -> PlanPayload:
-        provider = self._provider_factory(request.provider)
+        provider = self._provider_factory(
+            effective_provider_config(request.provider, has_images=bool(images))
+        )
         system, user = build_prompt(request, images)
         current = user
         last_error = "unknown error"
@@ -146,7 +154,7 @@ class Planner:
 
 
 def provider_names() -> list[str]:
-    return ["openai", "deepseek", "anthropic", "gemini", "custom"]
+    return ["openai", "deepseek", "anthropic", "gemini", "custom", "ollama"]
 
 
 

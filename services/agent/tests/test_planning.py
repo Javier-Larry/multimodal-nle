@@ -8,7 +8,7 @@ from agent_service.planning import (
     build_prompt,
     parse_plan,
 )
-from agent_service.protocol import PlanRequest
+from agent_service.protocol import PlanRequest, ProviderConfig
 from agent_service.providers import Provider, StoryboardImage
 
 
@@ -158,3 +158,32 @@ def test_provider_is_created_once_per_plan() -> None:
     with pytest.raises(AssertionError):
         planner.plan(make_request(), [])
     assert calls == ["created"]
+
+
+def test_deepseek_storyboard_uses_the_vision_model() -> None:
+    answer = json.dumps(
+        {
+            "title": "cut",
+            "shots": [
+                {"asset_id": "a", "source_in_seconds": 0, "duration_seconds": 4}
+            ],
+        }
+    )
+    seen: list[str] = []
+
+    def factory(config: ProviderConfig) -> Provider:
+        seen.append(config.model)
+        return ScriptedProvider([answer])
+
+    base = make_request()
+    request = base.model_copy(
+        update={
+            "provider": base.provider.model_copy(
+                update={"kind": "deepseek", "model": "deepseek-chat"}
+            )
+        }
+    )
+    Planner(provider_factory=factory).plan(
+        request, [StoryboardImage(label="a", media_type="image/jpeg", data=b"x")]
+    )
+    assert seen == ["deepseek-flash"]

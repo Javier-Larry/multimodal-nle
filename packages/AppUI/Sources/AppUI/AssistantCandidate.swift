@@ -55,6 +55,9 @@ public struct AssistantRequest: Sendable {
     public let targetSeconds: Double
     public let provider: LLMProviderSettings
     public let apiKey: String?
+    /// Explicit user consent for any non-local provider. Local and loopback
+    /// Ollama calls remain available without it.
+    public let allowCloud: Bool
 
     public init(
         theme: String,
@@ -62,7 +65,8 @@ public struct AssistantRequest: Sendable {
         pacing: EditPacing,
         targetSeconds: Double,
         provider: LLMProviderSettings,
-        apiKey: String?
+        apiKey: String?,
+        allowCloud: Bool = true
     ) {
         self.theme = theme
         self.style = style
@@ -70,6 +74,7 @@ public struct AssistantRequest: Sendable {
         self.targetSeconds = targetSeconds
         self.provider = provider
         self.apiKey = apiKey
+        self.allowCloud = allowCloud
     }
 }
 

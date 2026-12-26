@@ -1,3 +1,4 @@
+// swiftlint:disable type_body_length
 import AVFoundation
 import CoreMedia
 import Foundation
@@ -50,6 +51,16 @@ enum RenderPlanBuilder {
             for built in track.segments {
                 boundarySet.insert(built.segment.destRange.start)
                 boundarySet.insert(built.segment.destRange.end)
+                for mask in built.segment.masks {
+                    for keyframe in mask.keyframes {
+                        if let destination = try? built.segment.destRange.start
+                            + keyframe.time,
+                           built.segment.destRange.start <= destination,
+                           destination <= built.segment.destRange.end {
+                            boundarySet.insert(destination)
+                        }
+                    }
+                }
             }
         }
         for transition in build.transitions {
@@ -109,7 +120,8 @@ enum RenderPlanBuilder {
                         transitionLayer(
                             activeTransition,
                             build: build,
-                            settings: settings
+                            settings: settings,
+                            at: start
                         )
                     )
                 )
@@ -127,7 +139,8 @@ enum RenderPlanBuilder {
                 built: built,
                 trackID: track.trackID,
                 build: build,
-                settings: settings
+                settings: settings,
+                at: start
             ) {
                 layers.append(.video(layer))
             }
@@ -139,7 +152,8 @@ enum RenderPlanBuilder {
         built: VideoSegmentBuild,
         trackID: CMPersistentTrackID?,
         build: CompositionBuild,
-        settings: RenderSettings
+        settings: RenderSettings,
+        at time: RationalTime
     ) -> MetalRenderLayer? {
         let segment = built.segment
         if segment.sourceKind == .video, trackID == nil {
@@ -153,6 +167,7 @@ enum RenderPlanBuilder {
         if segment.sourceKind != .video, still.image == nil {
             return nil
         }
+        let localTime = (try? time - segment.destRange.start) ?? .zero
         return MetalRenderLayer(
             trackID: trackID,
             stillImage: still.image,
@@ -166,7 +181,12 @@ enum RenderPlanBuilder {
             lut: segment.lut.flatMap { build.luts[$0.path] },
             lutStrength: Float(segment.lut?.strength ?? 1),
             chromaKey: segment.chromaKey,
-            mask: MaskRasterizer.coverage(masks: segment.masks)
+            secondary: segment.secondaryGrade,
+            mask: MaskRasterizer.coverage(
+                masks: segment.masks,
+                at: localTime,
+                duration: segment.destRange.duration
+            )
         )
     }
 
@@ -208,7 +228,8 @@ enum RenderPlanBuilder {
     private static func transitionLayer(
         _ transition: TransitionBuild,
         build: CompositionBuild,
-        settings: RenderSettings
+        settings: RenderSettings,
+        at time: RationalTime
     ) -> MetalTransitionLayer {
         let luts = build.luts
         let fromStill = stillImage(
@@ -240,11 +261,17 @@ enum RenderPlanBuilder {
             toLUTStrength: Float(transition.toSegment.lut?.strength ?? 1),
             fromChromaKey: transition.fromSegment.chromaKey,
             toChromaKey: transition.toSegment.chromaKey,
+            fromSecondary: transition.fromSegment.secondaryGrade,
+            toSecondary: transition.toSegment.secondaryGrade,
             fromMask: MaskRasterizer.coverage(
-                masks: transition.fromSegment.masks
+                masks: transition.fromSegment.masks,
+                at: (try? time - transition.fromSegment.destRange.start) ?? .zero,
+                duration: transition.fromSegment.destRange.duration
             ),
             toMask: MaskRasterizer.coverage(
-                masks: transition.toSegment.masks
+                masks: transition.toSegment.masks,
+                at: (try? time - transition.toSegment.destRange.start) ?? .zero,
+                duration: transition.toSegment.destRange.duration
             ),
             kind: transition.kind,
             start: MediaTime.cmTime(transition.start),
@@ -252,3 +279,5 @@ enum RenderPlanBuilder {
         )
     }
 }
+
+// swiftlint:enable type_body_length

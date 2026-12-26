@@ -22,6 +22,7 @@ func shifted(_ clip: Clip, by delta: RationalTime) throws -> Clip {
         color: clip.color,
         lut: clip.lut,
         chromaKey: clip.chromaKey,
+        secondaryGrade: clip.secondaryGrade,
         masks: clip.masks
     )
 }
@@ -48,7 +49,8 @@ func leftRemainder(of clip: Clip, endingAt end: RationalTime) throws -> Clip {
         color: clip.color,
         lut: clip.lut,
         chromaKey: clip.chromaKey,
-        masks: clip.masks
+        secondaryGrade: clip.secondaryGrade,
+        masks: try clip.masks.map { try $0.windowed(window, oldDuration: clip.destRange.duration) }
     )
 }
 
@@ -79,7 +81,8 @@ func rightRemainder(
         color: clip.color,
         lut: clip.lut,
         chromaKey: clip.chromaKey,
-        masks: clip.masks
+        secondaryGrade: clip.secondaryGrade,
+        masks: try clip.masks.map { try $0.windowed(window, oldDuration: clip.destRange.duration) }
     )
 }
 

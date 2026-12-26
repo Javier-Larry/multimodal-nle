@@ -101,7 +101,7 @@ struct AgentModeTests {
         )
 
         #expect(model.agentCandidates.isEmpty)
-        #expect(model.agentError?.contains("云端模型") == true)
+        #expect(model.agentError?.contains("DeepSeek") == true)
     }
 
     @Test("cloud provider without a key is rejected before starting the sidecar")
@@ -116,6 +116,21 @@ struct AgentModeTests {
 
         #expect(model.agentCandidates.isEmpty)
         #expect(model.agentError?.contains("API key") == true)
+    }
+
+    @Test("cloud calls are rejected until the user explicitly enables them")
+    func cloudDisabledRejected() async {
+        let model = TimelineDemoModel()
+        await model.runAgentInstruction(
+            "删掉最后一个镜头",
+            candidateCount: 1,
+            provider: LLMProviderSettings(kind: .deepseek),
+            apiKey: "sk-test",
+            allowCloud: false
+        )
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentError?.contains("DeepSeek") == true)
     }
 
     @Test("candidate summary exposes shape, duration, and token count")

@@ -21,6 +21,10 @@ public struct EditAgentRequest: Sendable {
     public var maxReviewRounds: Int
     public var temperature: Double
     public var maxOutputTokens: Int
+    /// Optional structural blueprint checked alongside the ordinary findings.
+    public var blueprint: EditBlueprint?
+    /// Optional network/sandbox host tools (terminal download, web search).
+    public var hostTools: AgentHostToolContext?
     public var onDelta: (@Sendable (String) -> Void)?
 
     public init(
@@ -40,6 +44,8 @@ public struct EditAgentRequest: Sendable {
         maxReviewRounds: Int = 1,
         temperature: Double = 0.3,
         maxOutputTokens: Int = 1500,
+        blueprint: EditBlueprint? = nil,
+        hostTools: AgentHostToolContext? = nil,
         onDelta: (@Sendable (String) -> Void)? = nil
     ) {
         self.instruction = instruction
@@ -58,6 +64,8 @@ public struct EditAgentRequest: Sendable {
         self.maxReviewRounds = maxReviewRounds
         self.temperature = temperature
         self.maxOutputTokens = maxOutputTokens
+        self.blueprint = blueprint
+        self.hostTools = hostTools
         self.onDelta = onDelta
     }
 }

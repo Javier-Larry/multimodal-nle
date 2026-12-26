@@ -1,3 +1,9 @@
 #!/bin/sh
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-exec "$ROOT/tools/bin/python3.12" "$@"
+LOCAL="$(ls -1 "$ROOT"/tools/.toolchain/python/cpython-*/bin/python3.12 2>/dev/null | head -1)"
+if [ -n "$LOCAL" ] && [ -x "$LOCAL" ]; then
+  exec "$LOCAL" "$@"
+fi
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$ROOT/tools/bin" | paste -sd ':' -)"
+export PATH
+exec python3 "$@"

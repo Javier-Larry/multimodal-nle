@@ -45,7 +45,9 @@ public enum MaskRasterizer {
     /// windows" behavior in color-grading tools.
     public static func coverage(
         masks: [ClipMask],
-        size: Int = defaultSize
+        size: Int = defaultSize,
+        at time: RationalTime? = nil,
+        duration: RationalTime? = nil
     ) -> MaskCoverage? {
         guard !masks.isEmpty, size > 0 else {
             return nil
@@ -53,7 +55,13 @@ public enum MaskRasterizer {
         var values = [Float](repeating: 1, count: size * size)
         let step = 1 / Double(size)
         for mask in masks {
-            apply(mask, to: &values, size: size, step: step)
+            let points: [MaskPoint]
+            if let time, let duration, mask.isAnimated {
+                points = mask.points(at: time, duration: duration)
+            } else {
+                points = mask.points
+            }
+            apply(mask, points: points, to: &values, size: size, step: step)
         }
 
         var bytes = [UInt8](repeating: 0, count: values.count)
@@ -150,11 +158,12 @@ public enum MaskRasterizer {
 
     private static func apply(
         _ mask: ClipMask,
+        points: [MaskPoint],
         to values: inout [Float],
         size: Int,
         step: Double
     ) {
-        var polygon = flattened(mask.points)
+        var polygon = flattened(points)
         let iterations = Int((mask.smoothing * 3).rounded())
         for _ in 0..<iterations {
             polygon = smoothed(polygon)

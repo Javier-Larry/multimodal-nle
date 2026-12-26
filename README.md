@@ -1,254 +1,187 @@
 # Multimodal NLE
 
-A macOS-native, agent-operable multimodal video editor. This repository is in
-early implementation: the L1 timeline model supports multi-track sequences with
-razor/slide/slip/markers, exact rational speed, transform keyframes, audio
-gain/fades/automation, nested sequences, and JSON v1/v2→v3 migration; the app imports local video,
-plays a preview of the layered timeline, and supports undo/redo; L2 uses a
-custom Metal compositor for transforms, opacity, blend modes, transitions,
-per-frame animation, color grading, `.cube` LUTs, chroma key, and polygon masks,
-shapes audio with `AVAudioMix`, analyzes frames with a headless scope API,
-exports H.264/HEVC/ProRes, and saves `.mnle` project documents. A headless auto-edit loop analyzes music, plans seeded beat-montage candidates, scores them with a deterministic structural evaluator, refines the winner, and exports a probed MP4 plus a `.mnle` proposal and JSON report. A local semantic sidecar transcribes talking-head audio with whisper-small, detects shots, embeds frames with Chinese-CLIP, and drives a transcript/B-roll rough cut. A P3 planner layer adds a local theme planner plus a user-keyed cloud planner (OpenAI/Anthropic/DeepSeek/Gemini/custom) whose key lives in Keychain and whose vision input is a storyboard the sidecar extracts locally. P4 adds structured content templates (camera review, vlog) with first-class photos, Ken Burns/pan/push motion, animated titles/name cards, intro/outro, and a dedicated AI conversation page. The app now uses
-a Resolve-style four-page shell (剪辑 / 音频 / 调色 / 交付) with a CapCut-style action
-strip: icon + Chinese-label buttons, direct preview manipulation
-(move/scale/rotate), trim handles, drag-and-drop media, context menus, a help
-panel, and a first-run walkthrough. The timeline draws real thumbnails and audio
-peaks; the grading page has live scopes; the deliver page handles presets,
-progress, cancel, and export history. A Swift tool-loop agent edits an existing
-sequence from a natural-language instruction through the 26 typed tools, streams
-the model's text, self-reviews deterministically, ranks up to three candidates,
-and optionally sends sampled draft frames for vision critique; every apply is
-one undo step. The AI tool engine remains headless and transport-agnostic.
+**A DeepSeek-native, agent-operable video editor for macOS.** Tell the agent
+what to cut: it can search the web, plan the edit, and change a real timeline
+through typed tools. Review candidates and their scores, see the diff, apply,
+and undo with one step.
 
-## Quick start
+> **Preview.** This is a source preview (`v0.1.0-preview.0`). It requires macOS
+> 14+, Xcode 16 (Swift 6), internet access and a DeepSeek API key. There is no
+> signed `.app` download yet. See [Known limitations](#known-limitations) and
+> [How to run](#how-to-run).
+
+## What makes it different
+
+- **The model never edits pixels.** DeepSeek returns structured intent. The
+  timeline engine validates it against invariants and applies typed operations
+  atomically, with `expected_timeline_version`, rollback and one-step undo.
+  Cloud models are non-deterministic; the edit transaction is not.
+- **Candidates, not a black box.** Ask for up to three cuts, see their
+  deterministic structural scores and diffs, optionally run a vision review,
+  then apply the one you choose.
+- **Search is part of editing.** The agent can call DeepSeek web search
+  (through a restricted host tool) to research a product or a reference, then
+  turn the result into timeline edits.
+- **A real NLE underneath.** A native AVFoundation + Metal compositor, four
+  work pages, more than 40 editing tools, colour/LUT/key/masks, keyframes,
+  audio automation, subtitles, interchange and delivery checks. The AI is not a
+  separate toy pipeline.
+
+## Requirements
+
+- macOS 14 or newer, Apple Silicon Mac (the tested configuration)
+- Xcode 16 with Swift 6
+- Internet access
+- A DeepSeek API key with available balance
+- `xcodegen`, `uv`, and `swiftlint` for building from source. The author's
+  repo-local toolchain is optional; if `tools/.toolchain/` is present,
+  `source tools/env.sh` puts it on `PATH`. Otherwise install the three tools
+  with any package manager, for example `brew install xcodegen uv swiftlint`.
+
+The app's cloud path is **DeepSeek only** in this preview. Other provider
+adapters exist in the code for CLI experiments but are hidden in the app and
+unsupported.
+
+## How to run
 
 ```bash
+git clone https://github.com/<you>/multimodal-nle.git
+cd multimodal-nle
+
+# Optional: use the repo-local toolchain when present
 source tools/env.sh
 
-# L1 package + tests
-swift test --package-path packages/TimelineCore
-
-# Headless AI tool engine
-swift test --package-path packages/EditTools
-
-# P1 auto-edit loop (music + media -> scored candidates -> MP4)
-swift test --package-path packages/AutoEdit
-
-# P2 semantic and P3 agent sidecar tests (no network)
-(cd services/semantic && uv run pytest)
-(cd services/agent && uv run pytest)
-
-# L2 composition/playback/export tests
-swift test --package-path packages/RenderPipeline
-
-# Headless export smoke test (writes an MP4 and a .mnle document)
-swift run --package-path packages/RenderPipeline nle-export \
-  --input tools/.cache/sample.mp4 \
-  --output tools/.cache/m4-demo.mp4 \
-  --preset youtube --fps 30
-
-# Replay a saved project through the same render path
-swift run --package-path packages/RenderPipeline nle-export \
-  --project tools/.cache/m5-demo.mnle \
-  --output tools/.cache/m5-demo.mp4 \
-  --preset youtube --fps 30
-
-# M6: keyed green screen over a graded, LUT-mapped background plus a masked layer
-swift run --package-path packages/RenderPipeline nle-export \
-  --project tools/.cache/m6-demo.mnle \
-  --output tools/.cache/m6-demo.mp4 \
-  --preset youtube --fps 30
-
-# Apply an agent tool plan to a plain project JSON and write the result
-swift run --package-path packages/EditTools nle-tools \
-  --project tools/.cache/m6-tools-project.json \
-  --plan tools/.cache/m6-tools-plan.json \
-  --output tools/.cache/m6-tools-project-updated.json
-
-# AppUI model tests
-swift test --package-path packages/AppUI
-
-# Generate the Xcode project, then build/test the app
 xcodegen generate
 xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
   -destination 'platform=macOS' \
   -derivedDataPath tools/.cache/DerivedData build
-xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
-  -destination 'platform=macOS' \
-  -derivedDataPath tools/.cache/DerivedData test
-
-# Lint
-swiftlint --strict
-(cd services/semantic && uv run ruff check . && uv run mypy --strict . && uv run pytest)
-(cd services/agent && uv run ruff check . && uv run mypy --strict . && uv run pytest)
+open tools/.cache/DerivedData/Build/Products/Debug/MultimodalNLE.app
 ```
+
+The app starts the Python sidecars with `uv run --project services/agent` and
+`services/semantic`. `uv` downloads their locked environments on first use.
+Local semantic analysis also downloads Whisper small and Chinese-CLIP weights
+on first use. **Both happen over the network and may take a while.**
+
+### Connect DeepSeek
+
+1. Create an API key at <https://platform.deepseek.com/api_keys>.
+2. Open the AI page (or the AI panel), open the settings gear, paste the key and
+   press **验证并连接**.
+3. The app makes one minimal request to verify the key and model. On success
+   the key is stored in macOS Keychain and the AI surface is enabled. On
+   failure the previous working connection (if any) is kept.
+4. **断开并删除 key** removes the Keychain item and disables cloud calls.
+
+The same DeepSeek key is used for text planning, the instruction tool loop,
+the vision review, and DeepSeek web search. `deepseek-chat` is used for text
+and tool calls. Requests that carry storyboard/draft frames are routed to
+DeepSeek's vision model (`deepseek-flash`, as documented by DeepSeek at the
+time of this preview). Sending nothing to DeepSeek happens until you verify a
+key and send an instruction.
+
+See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is sent and when.
+
+## A 60-second tour
+
+1. Import a talking-head clip, some B-roll and a music track.
+2. Open **AI 剪辑对话 → 剪辑指令** and ask for a 30-second review cut.
+3. The agent searches if you allow it, plans, calls the shared typing tool set,
+   and returns up to three candidates with structured scores.
+4. Inspect a candidate, optionally run **视觉复审**, apply it, then undo once.
+5. Export from the delivery page and run the delivery check (loudness, black
+   frames, freeze, geometry, frame rate, ...).
+
+The same typed tool surface is the authoritative edit API: 29 pure tools,
+13 media tools and 2 restricted host tools (44 total, schema v7).
 
 ## What works
 
-- `packages/TimelineCore`: Swift 6 package with exact `RationalTime`, half-open
-  `TimeRange`, UUID IDs, the v3 Project/Sequence/Track/Clip model with markers,
-  track flags, embedded-audio mode, transforms, blend modes, transitions,
-  validated JSON and v1/v2→v3 migration, nested-sequence references with cycle/depth checks, trim/insert/overwrite/ripple, razor
-  split, slide, slip, marker, and track edits, constant rational speed, transform
-  keyframes/easing, audio gain/fades/automation, color grades, `.cube` LUT
-  references, Cb/Cr chroma keys, still-image/text sources, nested-sequence references, and normalized polygon masks; 262 tests and
-  94.9% line coverage.
-- `packages/EditTools`: transport-agnostic AI tool engine. 26 typed tool
-  invocations (placement, trim, markers, tracks, plus `set_clip_*` for
-  transform/blend/transition/speed/animation/audio/color/LUT/chroma-key/masks),
-  `expected_timeline_version`, atomic plans with rollback, structured error
-  codes, generated-ID results, and JSON in/out, plus a deterministic versioned
-  structural evaluator (`EditScore` v2: beat alignment, style-conditioned pacing
-  fit, jump cuts, text layout, hook time, aspect ratio); 56 tests. The contract
-  is `docs/spec/agent-tools.yaml` (v4); the 26-tool catalog is mirrored in Swift
-  for the agent prompt and drift-tested against the YAML. The agent system prompt
-  lives in `services/agent/prompts/system.md`.
-- `packages/AutoEdit`: auto-edit orchestration. P1: `CreativeBrief` (style,
-  pacing, music, target duration, platform, must-include media, seed),
-  `EditPlan` plus a deterministic compiler, seeded beat-montage candidates, a
-  bounded score-refine loop (slide/merge/split cuts), Accelerate/vDSP beat
-  analysis, export probe, and the `nle-autocut` CLI. P2: Unix-socket
-  `SemanticClient`/`SemanticSidecar`, transcript-driven cuts with filler/pause
-  removal, Chinese-CLIP B-roll retrieval, `nle-narrative`, and narrative scores
-  (coverage, relevance). P3: `ThemeMontagePlanner`, `AgentClient`/`AgentSidecar`,
-  `LLMPlanCompiler`, and the `nle-agent` CLI. P4/P5: `TemplatePlanner`/
-  `TemplateCompiler` for review, vlog, tutorial, interview, and promo templates,
-  first-class photos with fill/Ken Burns, multiline typewriter text, narration
-  subtitles, music ducking, tutorial step markers, intro/outro, and the
-  `nle-template` CLI. The instruction agent adds `EditAgent` tool loop on
-  existing sequences, cue resolver, media perception, deterministic
-  self-review, candidate ranking, streaming conversation, and opt-in vision
-  review; 66 tests. The AI conversation page selects a template, saves reusable
-  presets, applies as a new sequence or appends to the current timeline,
-  re-cuts the selected B-roll segment, or edits the current sequence from an
-  instruction. P1 is model-free; P2 uses local models only; P3/P4/agent cloud
-  mode needs the user's key.
-- `packages/RenderPipeline`: layered `CompositionPlan` (one segment list per
-  visible video track, per-track audio, embedded video audio), exact `CMTime`
-  conversion, a custom Metal `AVVideoCompositing` with transforms, opacity,
-  blend modes, cross-dissolve/wipe/slide transitions, per-frame keyframe
-  evaluation, speed scaling, audio gain/fades/volume automation, a single
-  grade/LUT/key/mask shader path, a CPU mask rasterizer, a headless luma
-  waveform and Cb/Cr vectorscope analyzer, a `FrameSampler` for stills/scopes,
-  a `PlaybackController` that shares the export renderer, H.264/HEVC/ProRes
-  export with platform presets and progress/cancel, `.mnle` project documents
-  with security-scoped bookmarks, still/text layers with a generated base track,
-  a `ShotMatcher`/`FrameColorStats` pair for bounded shot matching, and a
-  headless `nle-export` command that can wrap a file or replay a saved project;
-  99 tests, including nested-sequence expansion and export.
-- `packages/AppUI`: Resolve-style four-page editor. Bottom page switcher
-  (剪辑 / 音频 / 调色 / 交付), project browser with recent `.mnle` files, media pool with
-  thumbnails and double-click append, viewer with timecode transport, five-tab
-  inspector, sequence list and nested breadcrumb, and a timeline v2 drawn in AppKit: track headers with mute/lock/hide,
-  real video thumbnails and audio peaks, zoom/scroll, snapping, trim handles,
-  drag/drop insertion, context menus, and the existing edit tools. The preview
-  lets you drag/scale/rotate the selected clip directly. The color page has a
-  temperature/tint wheel, effect chain, and real waveform/vectorscope scopes;
-  the deliver page has platform presets, progress/cancel, and in-memory export
-  history. The audio page has its own track list, original-audio toggle, mixer
-  panel, and full-width timeline; the playhead follows playback and scrolls the
-  timeline. Manual keyframes can be added at the playhead and dragged on a curve
-  canvas, and a Vision-based stabilization pass writes position keyframes. Icons
-  carry Chinese labels, and a help panel plus first-run guide explain every real
-  feature; 93 tests. A 5-second autosave writes a recovery document and the
-  project browser can restore it; exports queue and persist, missing media can
-  be relinked, and lift/gamma/gain plus “匹配上一镜” live on the color page; the clip inspector adds a draggable speed curve, freeze frames with duration choices, reverse with audio, and editable bezier mask handles.
-  Photos and transparent PNGs import as 3-second still clips
-  that can be extended indefinitely; text is an editable model object; a built-in
-  Twemoji sticker panel and PNG import share the same still-image path.
-- `apps/MultimodalNLE`: SwiftUI app using AppUI.
-- `services/semantic`: Python 3.12 sidecar. PyAV decoding, faster-whisper
-  `small` (CTranslate2 int8, VAD, word timestamps), histogram shot detection,
-  Chinese-CLIP ViT-B/16 embeddings, a fingerprint cache, brute-force cosine
-  search, and a Unix-domain-socket JSON-lines server; 13 pytest tests plus
-  ruff/mypy strict. Weights live in `tools/.cache/semantic`.
-- `services/agent`: Python 3.12 sidecar for cloud planning and the tool loop.
-  Provider presets (OpenAI, Anthropic, DeepSeek, Gemini, custom
-  OpenAI-compatible), PyAV storyboard extraction, JSON plan validation with one
-  corrective retry, conversational `turn` with tool schemas and token usage,
-  OpenAI-compatible SSE streaming, schema-validated vision `critique` on frame
-  paths, and a Unix-domain-socket JSON-lines server; 33 pytest tests plus
-  ruff/mypy strict. API keys are per-request and never persisted.
-- `project.yml` -> XcodeGen project; app builds and tests on macOS.
+- **Timeline core**: exact rational time, multi-track sequences, trim / split /
+  slide / slip / ripple, markers, track flags, nested sequence references,
+  transforms, blend modes, transitions, speed, keyframes, audio automation,
+  colour, LUTs, chroma key, masks, text and image layers, migration.
+- **Editor**: four-page shell (剪辑 / 音频 / 调色 / 交付), media pool, timeline
+  with real thumbnails and audio peaks, viewer tools, inspector, scopes,
+  project browser, autosave, export queue, relinking, help and onboarding.
+- **AI**: DeepSeek theme and instruction planners, a server-validated edit plan
+  compiler, media perception, streamed tool-call text, candidates, deterministic
+  self-review and ranking, vision review, and a one-step undoable apply.
+- **Templates and automation**: review / vlog / tutorial / interview / promo
+  templates, photo-first clips, typewriter titles, narration subtitles, music
+  ducking, intro/outro, auto-cut by music beats, and local semantic
+  transcript / B-roll retrieval.
+- **Delivery**: H.264 / HEVC / ProRes export, platform presets, EBU R128
+  loudness, video scopes, delivery checks, OTIO interchange and SRT/VTT
+  subtitle export.
+- **CLIs**: `nle-export`, `nle-tools`, `nle-autocut`, `nle-template`,
+  `nle-agent`, `nle-narrative`, `nle-loudness`, `nle-media-tools`,
+  `nle-interchange`, `nle-creative`, `nle-text3d`.
 
-## AI tool surface
+The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
+`AutoEdit`, `Interchange`, `MediaTools`, `AppUI`, and two Python sidecars
+(`services/semantic`, `services/agent`). See `docs/spec/` for the contracts and
+`docs/adr/` for decisions.
 
-`packages/EditTools` is the authoritative mutation API for agents. Placement,
-trim, marker, and track tools sit next to `set_clip_*` tools for every M4–M6
-render field. One call looks like this:
+## Known limitations
 
-```json
-{
-  "tool": "set_clip_color",
-  "arguments": {
-    "clip_id": "9cd5dd37-33c5-4810-b606-9ce07d0c620b",
-    "color": { "exposure": 0.5, "saturation": 1.2 }
-  },
-  "expected_timeline_version": 0
-}
+- **DeepSeek only** in the app; there is no offline AI mode and no other cloud
+  provider in the UI. The prompt and tool-call paths of the other adapters are
+  unverified.
+- **Source preview only.** No signed or notarised `.app`; Python sidecars,
+  `uv` and the models are not bundled. The app locates its sidecars and caches
+  relative to the source checkout.
+- Vision requests need a DeepSeek vision-capable model. The default text model
+  `deepseek-chat` is not sent images; the sidecar routes image-bearing requests
+  to `deepseek-flash`.
+- The agent edits an existing sequence. Creating or nesting sequences from the
+  agent needs an explicit tool-schema change.
+- Multi-template composition, style transfer, multi-speaker interviews and
+  subtitles with word-level karaoke are not implemented yet. Tutorial steps use
+  text markers with a fixed cadence fallback.
+- The tool engine has no MCP/HTTP transport yet; it talks to the local sidecar
+  over a Unix socket. There is no golden-file export comparison.
+
+## Development
+
+```bash
+# Build and test the Swift packages
+swift test --package-path packages/TimelineCore
+swift test --package-path packages/EditTools
+swift test --package-path packages/RenderPipeline
+swift test --package-path packages/AutoEdit
+swift test --package-path packages/Interchange
+swift test --package-path packages/MediaTools
+swift test --package-path packages/AppUI
+
+# Python sidecars
+(cd services/semantic && uv sync --locked && uv run pytest)
+(cd services/agent && uv sync --locked && uv run pytest)
+(cd services/semantic && uv run ruff check . && uv run mypy --strict .)
+(cd services/agent && uv run ruff check . && uv run mypy --strict .)
+
+# App and lint
+xcodegen generate
+xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
+  -destination 'platform=macOS' -derivedDataPath tools/.cache/DerivedData test
+swiftlint --strict
 ```
 
-`transition`, `animation`, `lut`, and `chroma_key` accept `null` to clear;
-`masks` accepts `[]`. Multi-step edits belong in one atomic plan. The full
-contract is `docs/spec/agent-tools.yaml` (v4); the system prompt is
-`services/agent/prompts/system.md`.
+CI (`.github/workflows/ci.yml`) runs the seven Swift packages (including
+`Interchange` and `MediaTools`) and both Python sidecars. A tag matching `v*`
+creates a GitHub Release using the matching `CHANGELOG.md` section; release
+assets are source archives only. See `CONTRIBUTING.md` for workflow details and
+`AGENTS.md` for the architectural rules.
 
-## Not implemented yet
+## Privacy
 
-- Auto-edit limits: multi-template composition and visual template editing,
-  style transfer from a reference clip, re-cutting is a deterministic same-kind
-  shot swap (not semantic sentence re-planning), constant tempo only
-  (80...180 BPM), and one talking asset per narration template. Planner
-  candidates can be appended to the current timeline; the instruction agent
-  rewrites the current sequence in place using the existing 26 tools.
-- Tutorial steps use text markers with a fixed cadence fallback (not semantic
-  step detection); interviews show one name card (no diarization/speaker
-  switching).
-- Subtitles have no word-level karaoke timing, style presets, or SRT export.
-- LanceDB (the v0 index is JSON/npz + brute-force cosine), CLIP/SAM.
-- Group transforms, ramps, and transitions on the nested clip itself; nested
-  placement is not in the agent tool schema yet. Creating/nesting sequences
-  from the agent needs an explicit tool-schema change.
-- Title templates/effects libraries, true color wheels/secondary qualifiers,
-  and animated mask paths.
-- Real-time audio meters.
-- Transition audio crossfades and rotated transition sources.
-- MCP/HTTP transport for the tool engine and per-launch auth; the current
-  transport is the Unix-socket sidecar with per-command validation.
-- Golden-file comparison for export; the CI workflow has not run on a remote
-  runner yet, and distribution signing/notarization is not configured.
+The app sends briefs, instructions, media catalogue information, transcripts
+(when present), optional storyboard frames, and search queries to DeepSeek's
+API using your key. Keys live in Keychain. Local analysis models run on your
+machine. Read [docs/PRIVACY.md](docs/PRIVACY.md) before connecting a key.
 
-The next step is P8: animated mask paths, multi-template composition, style
-transfer, and multi-speaker interviews. In-place agent edits are done; creating
-or nesting sequences is explicitly out of v1 until the tool schema is approved.
+## License
 
-## Toolchain
-
-All downloaded tools, Python installs, package caches, build output, and the
-Python 3.11 backup live inside this repository:
-
-- `tools/.toolchain/` — XcodeGen, SwiftLint, uv, Python 3.12.16.
-- `tools/.cache/` — uv, pip, SwiftPM, DerivedData, lint/typecheck caches.
-- `tools/.backup/` — Python 3.11 framework/app backup before the system upgrade.
-
-`source tools/env.sh` puts the repo-local tools first on `PATH`. The only
-intentional exception to the "everything in the repo" rule is the system
-Python 3.12.10 installed by ADR 0003.
-
-## Layout
-
-```text
-apps/MultimodalNLE/          SwiftUI app entrypoint
-packages/TimelineCore/       L1, pure Swift, no UI/AV dependencies
-packages/EditTools/          AI tool engine, depends only on L1
-packages/RenderPipeline/     L2 layered Metal compositor, export
-packages/AppUI/              SwiftUI views
-services/semantic/           L3 Python sidecar (ML later)
-services/agent/              L4 Python sidecar: LLM gateway + validation
-docs/spec/                   layer specs; timeline-core is the first one
-docs/adr/                    architecture decisions
-tests/                       app tests and future golden/integration tests
-tools/                       repo-local toolchain, wrappers, coverage
-```
-
-See `AGENTS.md` for the non-negotiable rules and `docs/spec/` for the v0 specs.
+MIT. Bundled Twemoji stickers are CC-BY 4.0; see
+`packages/AppUI/Sources/AppUI/Resources/Stickers/ATTRIBUTION.md` and
+`THIRD_PARTY_NOTICES.md`.

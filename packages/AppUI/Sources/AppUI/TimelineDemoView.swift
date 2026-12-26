@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// custom-drawn timeline. SwiftUI owns chrome; the timeline stays AppKit.
 public struct TimelineDemoView: View {
     @StateObject private var model = TimelineDemoModel()
+    @StateObject private var assistantSettings = LLMSettingsStore()
     @State private var showsTextSheet = false
     @State private var showsStickerSheet = false
 
@@ -71,7 +72,7 @@ public struct TimelineDemoView: View {
         case .deliver:
             DeliverPage(model: model)
         case .assistant:
-            AssistantPage(model: model)
+            AssistantPage(model: model, settings: assistantSettings)
         }
     }
 
@@ -95,7 +96,7 @@ public struct TimelineDemoView: View {
     @ViewBuilder
     private var rightPanel: some View {
         if model.showsAssistant {
-            AssistantPanel(model: model)
+            AssistantPanel(model: model, settings: assistantSettings)
         } else {
             ClipInspectorView(model: model)
         }

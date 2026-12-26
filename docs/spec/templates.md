@@ -142,9 +142,13 @@ No L1 schema change was needed: `ClipSourceKind.image`/`.text`, `ClipText`, and
 ## Scoring
 
 `TemplateScore` checks: technical validity, transcript coverage (sentences with
-a matching visual), intro present, outro present, overlay count, total duration.
-`TemplateGates.standard` requires coverage ≥0.8, intro, and outro. The CLI exits
-non-zero when a gate or the export probe fails; the report lists every failure.
+a matching visual), intro present, outro present, overlay count, total duration,
+optional blueprint conformance (`blueprintFit`/`blueprintFindings` from the
+template's `EditBlueprint`), and optional music-structure alignment and
+energy-density fit when `TemplatePlan` carries a deterministic
+`MusicStructure`. `TemplateGates.standard` requires coverage ≥0.8, intro, and
+outro. The CLI exits non-zero when a gate or the delivery check fails; the
+report lists every failure and the latest `DeliveryCheckReport`.
 
 ## CLI and demo
 

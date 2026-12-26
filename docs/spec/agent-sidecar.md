@@ -1,11 +1,21 @@
 # Agent sidecar (L4) — spec
 
-Status: P3 planner plus the instruction tool-loop agent implemented. A local planner and
-a cloud planner both feed the same deterministic compiler. The instruction
-agent runs a bounded tool loop on an existing sequence; the sidecar is only an
-LLM gateway and validator, never the editor. The cloud path uses the user's own
-API key, entered in the app and stored in Keychain. The key is sent per request
-to the sidecar and is never written to disk, logs, or the project.
+Status: P3 planner, the instruction tool-loop agent, and the A–D review
+council implemented. A local planner and a cloud planner both feed the same
+deterministic compiler. The instruction agent runs a bounded tool loop on an
+existing sequence; the sidecar is only an LLM gateway and validator, never the
+editor. The cloud path uses the user's own API key, entered in the app and
+stored in Keychain. The key is sent per request to the sidecar and is never
+written to disk, logs, or the project. Remote providers (and non-loopback
+Ollama endpoints) require the persisted explicit `cloudEnabled` consent toggle
+in the app; local/loopback paths and the deterministic local critic/council run
+without any network call.
+
+**Preview scope (2026-12-26).** The macOS app exposes DeepSeek only. Its
+settings sheet no longer offers a provider/model/base-URL picker: one verified
+DeepSeek connection (`check`) sets `cloudEnabled` and is the user's consent to
+send requests. The other presets below remain in this sidecar and the CLI for
+experiments; they are not validated or exposed in the app.
 
 ## Provider presets
 
@@ -16,12 +26,19 @@ to the sidecar and is never written to disk, logs, or the project.
 | Anthropic | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` | messages API |
 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | OpenAI-compatible |
 | Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` | generateContent |
+| Ollama | `http://localhost:11434/v1` | `llama3.2` | loopback by default, empty key allowed, no auto-download |
 | 自定义兼容端点 | user supplied | user supplied | any OpenAI-compatible base URL |
 
-Model and base URL are editable; the presets only fill defaults. The in-app
-settings sheet stores the provider/model/base URL/include-images toggle in
-`UserDefaults` and the key per provider in Keychain (`com.multimodalnle.llm`).
-Clearing a key deletes the Keychain item.
+For CLI/experimental use, model and base URL can be supplied per request. The
+app's settings sheet stores only the DeepSeek include-images toggle and the
+successful connection flag in UserDefaults; the DeepSeek key is in Keychain.
+**断开并删除 key** deletes the Keychain item and disables cloud calls. Before
+a successful `check`, AI actions are rejected before the sidecar starts.
+
+DeepSeek image-bearing `plan` and `critique` requests are routed to
+`deepseek-flash` when the configured model is `deepseek-chat`; text and tool
+turns keep `deepseek-chat`. The result's `model` field records the model that
+was actually used.
 
 ## Socket protocol
 
@@ -33,18 +50,39 @@ listener, no shell/exec method.
 |---|---|---|
 | `ping` | — | `{version}` |
 | `status` | — | `{version, providers[]}` |
+| `check` | `provider` | `{model}` — one minimal request to verify the key/model; returns the provider error code on rejection |
 | `plan` | `provider`, `brief`, `media`, `max_storyboard_frames` | `{plan, provider, model, storyboard_frames}` |
 | `turn` | `provider`, `messages[]`, `tools[]`, `temperature`, `max_output_tokens`, `stream` | `{message, usage, provider, model, finish_reason}` |
 | `critique` | `provider`, `rubric`, `frames[{path,label}]` | `{verdict, score, issues[], suggestions[], usage}` |
+| `council` | `provider`, `task`, `media[{asset_id,duration_seconds,label}]`, `target_duration_seconds`, `music_asset_id?`, `perspectives[{id,focus,instruction}]` (2...5) | `{proposals[{perspective, plan, rationale, self_score?}], peer_reviews[{reviewer, ranking[], critique}], rejected_proposals, usage}` |
+| `web_search` | `api_key`, `query`, optional `count` (1...10, default 5), `need_content`, `ori_question?`, `base_url?` | `{query, results[{title, url, snippet, summary, content, site_name, site_icon, date, authority, rerank_score}]}` |
 | `shutdown` | — | `{}` |
 
 `provider` is `{kind, model, api_key, base_url?, include_images}`. The API key
-is required for cloud kinds and is held only for the request.
+is required for cloud kinds (OpenAI/Anthropic/DeepSeek/Gemini/custom) and is
+held only for the request; `ollama` accepts an empty key.
 
 `turn` is the edit-agent call: the Swift side owns the system prompt, the
-26-tool catalog, and the transcript. The sidecar translates the provider wire
+29-tool pure catalog plus 13 media tools and the enabled host tools
+(`terminal`, `web_search`; schema v7, 44 total), and the transcript. The sidecar translates the provider wire
 format and returns the assistant message (text plus zero or more tool calls)
 with token usage. Tools are passed as JSON Schema, not executed here.
+
+`web_search` calls DeepSeek Search API `POST <base_url or
+https://api.deepseek.com/v1>/tools/search` with `Authorization: Bearer <key>`.
+The key is a `SecretStr` in the per-request DTO and is never persisted or
+logged. Query/count/need_content/optional ori_question are forwarded; results
+are schema-validated (`invalid_response` on malformed payloads), API/network
+errors map to structured `http_error`/`network_error`, and optional page
+content is truncated to 4000 characters per result. The endpoint is read-only;
+search results are untrusted data in the agent prompt.
+
+`council` is a narrow blind-review call: no tools are available and proposals
+are plan payloads only. Each perspective returns a validated plan; invalid
+JSON/plans are dropped and counted in `rejected_proposals`; peers see
+anonymized A/B/… labels with self-reported scores removed, so scores and peer
+rankings never enter the deterministic judgment on the Swift side; leaving no
+usable proposals returns an empty result so Swift falls back to local critics.
 
 `stream: true` switches the response to newline-delimited events on the same
 socket: zero or more `{"event":"text_delta","text":"…"}` followed by exactly one
@@ -125,7 +163,8 @@ pacing fit and a technical gate only; beat alignment requires a beat grid.
 ## Instruction agent
 
 `nle-agent --instruction` and the App's 剪辑指令 mode edit an existing sequence
-through the same 26 tools. The loop lives in Swift (`AutoEdit.EditAgent`):
+through the same 29 pure tools plus the media-tool layer and the restricted
+host tools (44 tools total; schema v7). The loop lives in Swift (`AutoEdit.EditAgent`):
 
 1. Build a prompt from the sequence digest, per-asset perception (duration,
    speech lines, pauses, scene boundaries, words-per-minute, technical flags),
@@ -166,6 +205,18 @@ swift run --package-path packages/AutoEdit nle-agent \
 NLE_LLM_API_KEY=… swift run --package-path packages/AutoEdit nle-agent \
   --provider deepseek --model deepseek-chat --storyboard-frames 6 \
   --assets a.mov,b.mov --duration 15 --output cloud.mp4
+
+# local Ollama (loopback, no key by default)
+swift run --package-path packages/AutoEdit nle-agent \
+  --provider ollama --model llama3.2 \
+  --assets a.mov,b.mov --duration 15 --output ollama.mp4
+
+# web_search uses a DeepSeek key from DEEPSEEK_API_KEY (or --search-api-key-env);
+# instruction-mode terminal downloads are sandboxed to the input project folder.
+DEEPSEEK_API_KEY=… NLE_LLM_API_KEY=… swift run --package-path packages/AutoEdit nle-agent \
+  --provider deepseek --model deepseek-chat \
+  --instruction "搜索夜跑参考并把需要的信息整理出来" \
+  --input tools/.cache/p1-demo.mnle
 
 # edit an existing project from an instruction; --input is the source .mnle,
 # --project is the edited output. Deltas stream to stdout.
@@ -209,9 +260,14 @@ pass/fail).
   reorder or delete clips. The model sees the fresh sheet each turn.
 - `include_images` is all-or-nothing in planner mode; critique frames are
   selected deterministically by shot midpoint.
-- Tool schema stays v4: the agent edits existing sequences but cannot create
-  sequences or place nested clips. Those tools need explicit approval.
+- Tool schema is v7 (29 pure + 13 media + 2 host = 44): the agent edits
+  existing sequences but cannot create sequences or place nested clips. Those
+  tools need explicit approval. `analyze_music_structure` is read-only;
+  `terminal` only parses curl/wget downloads into the project sandbox and
+  `web_search` calls DeepSeek Search API, both only with explicit consent.
 - Review is bounded: one structural self-review round and at most 8 model turns.
   A run that hits the cap reports `didReachLimit` instead of pretending success.
+- Council fallback is deterministic: any sidecar/provider/validation failure
+  leaves the local critic report intact rather than failing the edit.
 - The key lives in Keychain for the logged-in user; app sandboxing/packaging is
   not configured for distribution yet.

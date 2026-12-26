@@ -1,3 +1,9 @@
 #!/bin/sh
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-exec "$ROOT/tools/.toolchain/swiftlint/swiftlint" "$@"
+LOCAL="$ROOT/tools/.toolchain/swiftlint/swiftlint"
+if [ -x "$LOCAL" ]; then
+  exec "$LOCAL" "$@"
+fi
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$ROOT/tools/bin" | paste -sd ':' -)"
+export PATH
+exec swiftlint "$@"

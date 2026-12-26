@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import CoreVideo
 import Metal
 import TimelineCore
@@ -22,6 +23,7 @@ struct MetalFrameLayer {
     let lut: LUTTable?
     let lutStrength: Float
     let chromaKey: ClipChromaKey?
+    let secondary: ClipSecondaryGrade?
     let mask: MaskCoverage?
 
     init(
@@ -34,6 +36,7 @@ struct MetalFrameLayer {
         lut: LUTTable? = nil,
         lutStrength: Float = 1,
         chromaKey: ClipChromaKey? = nil,
+        secondary: ClipSecondaryGrade? = nil,
         mask: MaskCoverage? = nil
     ) {
         self.pixelBuffer = pixelBuffer
@@ -47,6 +50,7 @@ struct MetalFrameLayer {
         self.lut = lut
         self.lutStrength = lutStrength
         self.chromaKey = chromaKey
+        self.secondary = secondary
         self.mask = mask
     }
 
@@ -61,6 +65,7 @@ struct MetalFrameLayer {
         lut: LUTTable? = nil,
         lutStrength: Float = 1,
         chromaKey: ClipChromaKey? = nil,
+        secondary: ClipSecondaryGrade? = nil,
         mask: MaskCoverage? = nil
     ) {
         self.pixelBuffer = nil
@@ -74,6 +79,7 @@ struct MetalFrameLayer {
         self.lut = lut
         self.lutStrength = lutStrength
         self.chromaKey = chromaKey
+        self.secondary = secondary
         self.mask = mask
     }
 }
@@ -95,6 +101,8 @@ struct MetalTransitionFrame {
     let toLUTStrength: Float
     let fromChromaKey: ClipChromaKey?
     let toChromaKey: ClipChromaKey?
+    let fromSecondary: ClipSecondaryGrade?
+    let toSecondary: ClipSecondaryGrade?
     let fromMask: MaskCoverage?
     let toMask: MaskCoverage?
     let kind: TransitionKind
@@ -113,6 +121,8 @@ struct MetalTransitionFrame {
         toLUTStrength: Float = 1,
         fromChromaKey: ClipChromaKey? = nil,
         toChromaKey: ClipChromaKey? = nil,
+        fromSecondary: ClipSecondaryGrade? = nil,
+        toSecondary: ClipSecondaryGrade? = nil,
         fromMask: MaskCoverage? = nil,
         toMask: MaskCoverage? = nil,
         kind: TransitionKind,
@@ -134,6 +144,8 @@ struct MetalTransitionFrame {
         self.toLUTStrength = toLUTStrength
         self.fromChromaKey = fromChromaKey
         self.toChromaKey = toChromaKey
+        self.fromSecondary = fromSecondary
+        self.toSecondary = toSecondary
         self.fromMask = fromMask
         self.toMask = toMask
         self.kind = kind
@@ -157,6 +169,8 @@ struct MetalTransitionFrame {
         toLUTStrength: Float = 1,
         fromChromaKey: ClipChromaKey? = nil,
         toChromaKey: ClipChromaKey? = nil,
+        fromSecondary: ClipSecondaryGrade? = nil,
+        toSecondary: ClipSecondaryGrade? = nil,
         fromMask: MaskCoverage? = nil,
         toMask: MaskCoverage? = nil,
         kind: TransitionKind,
@@ -178,6 +192,8 @@ struct MetalTransitionFrame {
         self.toLUTStrength = toLUTStrength
         self.fromChromaKey = fromChromaKey
         self.toChromaKey = toChromaKey
+        self.fromSecondary = fromSecondary
+        self.toSecondary = toSecondary
         self.fromMask = fromMask
         self.toMask = toMask
         self.kind = kind
@@ -217,6 +233,7 @@ final class MetalFrameRenderer {
     var lutTextures: [UUID: MTLTexture] = [:]
     var maskTextures: [UUID: MTLTexture] = [:]
     var stillTextures: [String: MTLTexture] = [:]
+    var curveTextures: [ClipColorCurves: MTLTexture] = [:]
 
     init() throws {
         guard
@@ -382,3 +399,48 @@ private extension MetalFrameRenderer {
         return cache
     }
 }
+
+extension MetalFrameRenderer {
+    func curveTexture(for curves: ClipColorCurves) -> MTLTexture? {
+        if let cached = curveTextures[curves] {
+            return cached
+        }
+        let size = 256
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float,
+            width: size,
+            height: 1,
+            mipmapped: false
+        )
+        descriptor.storageMode = .shared
+        descriptor.usage = [.shaderRead]
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            return nil
+        }
+        var samples = [Float](repeating: 1, count: size * 4)
+        for index in 0..<size {
+            let input = Double(index) / Double(size - 1)
+            let offset = index * 4
+            samples[offset] = Float(curves.mapped(input, channel: 0))
+            samples[offset + 1] = Float(curves.mapped(input, channel: 1))
+            samples[offset + 2] = Float(curves.mapped(input, channel: 2))
+            samples[offset + 3] = 1
+        }
+        samples.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            texture.replace(
+                region: MTLRegionMake2D(0, 0, size, 1),
+                mipmapLevel: 0,
+                withBytes: base,
+                bytesPerRow: size * 4 * MemoryLayout<Float>.size
+            )
+        }
+        if curveTextures.count > 32 {
+            curveTextures.removeAll()
+        }
+        curveTextures[curves] = texture
+        return texture
+    }
+}
+
+// swiftlint:enable file_length

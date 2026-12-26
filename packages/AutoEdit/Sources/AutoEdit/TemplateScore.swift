@@ -12,6 +12,10 @@ public struct TemplateScore: Codable, Hashable, Sendable {
     public let hasOutro: Bool
     public let overlayCount: Int
     public let totalDuration: RationalTime
+    public let blueprintFit: Double?
+    public let blueprintFindings: [EditFinding]?
+    public let musicSectionAlignment: Double?
+    public let energyDensityFit: Double?
 
     public init(
         technicalPass: Bool,
@@ -22,7 +26,11 @@ public struct TemplateScore: Codable, Hashable, Sendable {
         hasIntro: Bool,
         hasOutro: Bool,
         overlayCount: Int,
-        totalDuration: RationalTime
+        totalDuration: RationalTime,
+        blueprintFit: Double? = nil,
+        blueprintFindings: [EditFinding]? = nil,
+        musicSectionAlignment: Double? = nil,
+        energyDensityFit: Double? = nil
     ) {
         self.technicalPass = technicalPass
         self.issues = issues
@@ -33,6 +41,10 @@ public struct TemplateScore: Codable, Hashable, Sendable {
         self.hasOutro = hasOutro
         self.overlayCount = overlayCount
         self.totalDuration = totalDuration
+        self.blueprintFit = blueprintFit
+        self.blueprintFindings = blueprintFindings
+        self.musicSectionAlignment = musicSectionAlignment
+        self.energyDensityFit = energyDensityFit
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -45,6 +57,10 @@ public struct TemplateScore: Codable, Hashable, Sendable {
         case hasOutro = "has_outro"
         case overlayCount = "overlay_count"
         case totalDuration = "total_duration"
+        case blueprintFit = "blueprint_fit"
+        case blueprintFindings = "blueprint_findings"
+        case musicSectionAlignment = "music_section_alignment"
+        case energyDensityFit = "energy_density_fit"
     }
 }
 
@@ -106,6 +122,7 @@ public struct TemplateGates: Codable, Hashable, Sendable {
 }
 
 public enum TemplateEvaluator {
+    // swiftlint:disable:next function_body_length
     public static func evaluate(plan: TemplatePlan) -> TemplateScore {
         var issues: [String] = []
         if plan.speech.isEmpty {
@@ -130,6 +147,28 @@ public enum TemplateEvaluator {
             : Double(covered) / Double(eligible.count)
         let hasIntro = plan.texts.contains { $0.role == .title }
         let hasOutro = plan.texts.contains { $0.role == .outro }
+        let blueprint = BlueprintLibrary.templateConformance(plan: plan)
+        let primary = (plan.speech.isEmpty ? plan.overlays : plan.speech)
+            .sorted { $0.destRange.start < $1.destRange.start }
+        let musicAlignment = plan.musicStructure.flatMap { structure in
+            StructuralEvaluator.musicSectionAlignment(
+                cuts: primary.dropFirst().map {
+                    EditTime.seconds($0.destRange.start)
+                },
+                structure: structure
+            )
+        }
+        let energyFit = plan.musicStructure.flatMap { structure in
+            StructuralEvaluator.energyDensityFit(
+                spans: primary.map {
+                    (
+                        start: EditTime.seconds($0.destRange.start),
+                        duration: EditTime.seconds($0.destRange.duration)
+                    )
+                },
+                structure: structure
+            )
+        }
         return TemplateScore(
             technicalPass: issues.isEmpty,
             issues: issues,
@@ -139,7 +178,11 @@ public enum TemplateEvaluator {
             hasIntro: hasIntro,
             hasOutro: hasOutro,
             overlayCount: plan.overlays.count,
-            totalDuration: plan.totalDuration
+            totalDuration: plan.totalDuration,
+            blueprintFit: blueprint.fit,
+            blueprintFindings: blueprint.findings,
+            musicSectionAlignment: musicAlignment,
+            energyDensityFit: energyFit
         )
     }
 }

@@ -9,7 +9,11 @@ if [ ! -f "$ROOT/AGENTS.md" ] || [ ! -d "$ROOT/tools" ]; then
 fi
 
 export REPO_ROOT="$ROOT"
-export PATH="$ROOT/tools/bin:$ROOT/tools/.toolchain/uv:$ROOT/tools/.toolchain/xcodegen:$PATH"
+# A fresh clone has no repo-local toolchain. In that case keep the caller's
+# PATH so a normal Xcode / uv / xcodegen / swiftlint installation works.
+if [ -d "$ROOT/tools/.toolchain" ]; then
+  export PATH="$ROOT/tools/bin:$ROOT/tools/.toolchain/uv:$ROOT/tools/.toolchain/xcodegen:$PATH"
+fi
 
 # uv: never modify shell profiles, never fall back to system Python.
 export UV_NO_MODIFY_PATH=1

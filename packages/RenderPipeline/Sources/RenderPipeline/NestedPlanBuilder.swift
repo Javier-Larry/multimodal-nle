@@ -222,6 +222,11 @@ struct NestedPlanBuilder {
                 oldDuration: clip.destRange.duration
             )
             : clip.audio
+        let masks = isTruncated
+            ? try clip.masks.map {
+                try $0.windowed(localWindow, oldDuration: clip.destRange.duration)
+            }
+            : clip.masks
         let sourceStart = try clip.sourceRange.start
             + clip.speed.sourceDuration(forDestination: localStart)
         let sourceEnd = try clip.sourceRange.start
@@ -245,7 +250,8 @@ struct NestedPlanBuilder {
             color: clip.color,
             lut: clip.lut,
             chromaKey: clip.chromaKey,
-            masks: clip.masks
+            secondaryGrade: clip.secondaryGrade,
+            masks: masks
         )
     }
 }

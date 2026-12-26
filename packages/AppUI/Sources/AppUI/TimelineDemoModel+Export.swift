@@ -134,7 +134,7 @@ extension TimelineDemoModel {
                 outputURL: url,
                 frameRate: project.frameRate
             )
-            _ = try await exporter.export(
+            let result = try await exporter.export(
                 plan: plan,
                 assets: assetURLs,
                 settings: settings,
@@ -146,11 +146,24 @@ extension TimelineDemoModel {
                     }
                 }
             )
+            let loudnessSummary = result.loudness.map { report -> String in
+                let integrated = report.integratedLoudness.isFinite
+                    ? String(format: "%.1f LUFS", report.integratedLoudness)
+                    : "—"
+                let truePeak = report.truePeak.isFinite
+                    ? String(format: "%.1f dBTP", report.truePeak)
+                    : "—"
+                return "成片响度 \(integrated) · 真峰值 \(truePeak)"
+            }
             updateJob(job.id, persist: true) { current in
                 current.status = .done
                 current.progress = 1
+                current.message = loudnessSummary
             }
-            succeed("已导出 \(url.lastPathComponent)。")
+            succeed(
+                loudnessSummary.map { "已导出 \(url.lastPathComponent)（\($0)）。" }
+                    ?? "已导出 \(url.lastPathComponent)。"
+            )
         } catch {
             let cancelled = renderJobs.first(where: { $0.id == job.id })?
                 .status == .cancelled

@@ -5,28 +5,31 @@
 
 ## 0. 当前状态与初始化顺序
 
-- 截至 2026-12-13：L1 时间基元、数据模型 v3（多轨道 + 轨道标志 + 标记 + 嵌套引用 + 渲染/速度/动画/音频/调色/抠像/遮罩字段）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 分层 Metal 合成、**Resolve 式页面编辑器 + 剪映式图标/直接操作 + 图片/文字/贴纸静态图层**（剪辑/音频/调色/交付、媒体池、时间轴 v2、检查器、示波器、交付页、工程浏览器、预览拖拽/缩放/旋转、时间轴修剪/拖放、播放头跟随、手动关键帧曲线、画面防抖、帮助与首次引导）、**AI headless 工具层**、**M4.0 导出/工程保存**、**M4.1 合成器/转场**、**M5 关键帧/常速变速/音频参数**、**M6 调色/LUT/色键/遮罩/示波器分析** 和 **M7 嵌套序列（引用 + 递归展开 + 进入编辑）**、**P1 自动踩点混剪（CreativeBrief → 候选 → 确定性评分 → 精炼 → nle-autocut）**、**P2 语义层（本地 whisper-small 转写 + 场景检测 + Chinese-CLIP B-roll 检索 + nle-narrative）**、**P3 规划层（厂商预设 + Keychain key + 视觉 storyboard + 云 planner + 本地主题 planner + App AI 面板）** 和 **P4–P7 内容模板与工作流（测评/Vlog/教程/访谈/宣传片、照片一等公民与填充切换、动作库、逐字标题/多行、口播字幕、音乐 ducking、片头片尾、独立 AI 对话页、选中片段重剪、自动保存、候选追加到当前时间线、自定义模板预设、持久导出队列、缺失素材重链、速度曲线、冻结帧、带音频/原生分辨率倒放、贝塞尔遮罩手柄）** 和 **AI 指令代理（现有 26 工具上的工具循环、媒体感知、cue 解析、确定性自审、多轮原地改写、流式 delta/多候选/token 统计、可选视觉复审）** 已完成。
-  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、`Clip.speed` 精确分数、`Clip.animation` 变换关键帧与缓动、`Clip.audio` 增益/淡化/音量关键帧、编辑时关键帧窗口化与变速重映射、`Clip.color` 调色（含 lift/gamma/gain）、`Clip.lut` `.cube` 引用、`Clip.chromaKey` Cb/Cr 色键、`Clip.masks` 归一化多边形遮罩、`Clip.sourceKind`/`ClipText`、`Clip.nestedSequenceID`、v1/v2→v3 JSON 迁移、项目级嵌套引用/环/深度/窗口校验、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改，262 个测试、行覆盖 94.9%）、`packages/EditTools`（26 个工具的 typed invocation、覆盖 M4–M6 渲染字段的 `set_clip_*` 与图片/文字插入编辑、`nle-tools` 验证 CLI、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，以及确定性、版本化的结构评估器（`EditScore` v2/`BeatGrid`/`StructuralEvaluator`、跳切/文字布局/开场钩子检查）与 26 工具 LLM schema 目录及 YAML 漂移测试，56 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、速度/动画/音频字段、`CMTime` 转换、AVFoundation 多轨 composition 与 `scaleTimeRange`、自写 Metal `AVVideoCompositing`（逐帧关键帧、变换/透明度/混合模式/叠化/擦除/滑动）、`AVAudioMix` 增益/淡化/自动化、`.spectral` 变速音频、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI（支持 `--project` 重放）、自写 `.cube` `LUTLoader`、CPU 遮罩栅格化 `MaskRasterizer`、色键/遮罩着色器、headless `ScopeAnalyzer`（亮度波形 + Cb/Cr 矢量图）、`FrameSampler`（按时间从同一 composition 取 BGRA 帧）、`CompositionPlan.make(sequence:in:)` 嵌套序列递归展开（子轨原地插入、音频混入、窗口化关键帧/自动化），99 个测试）、`packages/AppUI`（Resolve 式四页编辑器 + 剪映式操作：剪辑/音频/调色/交付页面切换、图标+中文标签工具条、工程浏览器与 `.mnle` 打开/保存、媒体池缩略图与拖放、预览区包围框直接移动/缩放/旋转、播放头随播放滚动、独立音频页（音轨列表、原声开关、混音面板、全宽时间轴）、六分区图标检查器、手动关键帧与可拖拽曲线画布、Vision 平移配准画面防抖、图片/贴纸静态图层与可编辑文字、时间轴 v2（图标化轨道头、真实缩略图/音频峰值、缩放/滚动/吸附、边缘修剪手柄、右键菜单、拖放插入）、调色页（片段条/监视器/效果链/底部一级调色 + 真实波形/矢量图示波器）、屏幕取色、首次引导与帮助页、交付页（平台预设、进度/取消、导出历史）、媒体池序列区与嵌套片段进入/退出面包屑、AI 面板 + 独立 AI 对话页（测评/Vlog/教程/访谈/宣传片模板选择 + 口播/音乐选择 + 逐字标题 + 口播字幕/音乐 ducking + 选中片段重剪 + 本地主题/云 planner、厂商/模型/Keychain 设置、候选评分与应用、剪辑指令模式：流式气泡/步骤日志/发现/token/1–3 候选/原地应用一次撤销/显式视觉复审）、5 秒自动保存与恢复、自定义模板预设、持久导出队列、缺失素材重链、lift/gamma/gain 与匹配上一镜、速度曲线/冻结帧/带音频倒放、贝塞尔遮罩，93 个模型/UI 测试）、`packages/AutoEdit`（P1 自动混剪：`CreativeBrief`、`EditPlan` + 确定性编译器、128 BPM 风格节奏模板、种子可复现候选、`BeatAnalyzer`（AVFoundation + vDSP 节拍分析）、搜索/精炼循环、导出探测、`nle-autocut` CLI、P2 口播粗剪（`nle-narrative`、`SemanticClient`/`SemanticSidecar`、Unix socket 客户端）、P3 主题/云端规划（`ThemeMontagePlanner`、`AgentClient`/`AgentSidecar`、`LLMPlanCompiler`、`nle-agent`）、P4–P7 模板（`TemplatePlanner`/`TemplateCompiler`、照片 fill/Ken Burns、多行逐字标题、口播字幕、音乐 ducking、测评/Vlog/教程/访谈/宣传片、`nle-template`、`EditAgent` 工具循环/`CueResolver`/`MediaUnderstanding`/自审/候选排序/`DraftReview` 视觉复审与 `nle-agent --instruction`）；66 个测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、`services/semantic`（Python 3.12 + faster-whisper small + Chinese-CLIP ViT-B/16 + PyAV 场景检测 + Unix socket JSON 服务，13 个 pytest）、`services/agent`（厂商预设 OpenAI/Anthropic/DeepSeek/Gemini/自定义、视觉 storyboard 抽帧、结构化 plan 校验与重试、`turn`/`stream_turn`（OpenAI SSE；Anthropic/Gemini 单 delta 回退）、`critique` 视觉帧路径复审、Unix socket JSON 服务，33 个 pytest）、`docs/spec/` 八份草案（含 autoedit、semantic-sidecar、agent-sidecar、templates）、ADR 0001–0021、`tools/` 仓库内工具链、CI 工作流草案与 `tools/package-app.sh` 本地打包脚本。
-  - 未做：多模板组合与可视模板编排、从代理创建/嵌套序列（需 tool schema 变更）、风格迁移/参考片、模型级教程步骤检测、访谈多人名字条（需说话人分离）、花字/贴纸商店、LanceDB（v0 用 JSON+npz 索引）、嵌套片段自身的变换/变速/转场、标题模板/特效库、真正二级限定器/色轮/镜头匹配自动化、逐帧遮罩路径动画、真实音频表、Developer ID 签名/公证分发；CI 工作流已写但未在远端跑过。代理（Proxy）功能已由人类决定取消，不再排期。
-- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v3、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎（含 M4–M6 `set_clip_*` 工具）、M4.0 导出与工程保存、M4.1 Metal 合成器/转场、M5 关键帧/变速/音频参数、M6 调色/LUT/色键/遮罩、M7 嵌套序列、P1 自动踩点混剪、P2 语义层（本地 whisper-small + Chinese-CLIP B-roll + nle-narrative）与 P3 规划层（厂商预设 + Keychain key + 视觉 storyboard + 本地/云 planner + App AI 面板）与 AI 指令代理（工具循环/媒体感知/自审/多轮/流式/多候选/token/视觉复审/原地改写当前序列，v4 工具表不变）已完成；Resolve 式 UI 壳、剪映式图标/直接操作与嵌套序列进入/退出已完成；下一步是 P8：逐帧遮罩路径动画、多模板组合、风格迁移与多人访谈；每一步都必须先写不变量测试。
-- v0 范围（暂定）：多序列嵌套、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、26 个编辑 tool；标题模板/特效库、二级调色、CLIP/SAM、任意 effect DAG 后置。
+- 截至 2026-12-26：L1 时间基元、数据模型 v3（多轨道 + 轨道标志 + 标记 + 嵌套引用 + 渲染/速度/动画/音频/调色/抠像/遮罩字段）、四种编辑、剃刀/滑动/滑移、undo/redo、L2 分层 Metal 合成、**Resolve 式页面编辑器 + 剪映式图标/直接操作 + 图片/文字/贴纸静态图层**（剪辑/音频/调色/交付、媒体池、时间轴 v2、检查器、示波器、交付页、工程浏览器、预览拖拽/缩放/旋转、时间轴修剪/拖放、播放头跟随、手动关键帧曲线、画面防抖、帮助与首次引导）、**AI headless 工具层**、**M4.0 导出/工程保存**、**M4.1 合成器/转场**、**M5 关键帧/常速变速/音频参数**、**M6 调色/LUT/色键/遮罩/示波器分析** 和 **M7 嵌套序列（引用 + 递归展开 + 进入编辑）**、**P1 自动踩点混剪（CreativeBrief → 候选 → 确定性评分 → 精炼 → nle-autocut）**、**P2 语义层（本地 whisper-small 转写 + 场景检测 + Chinese-CLIP B-roll 检索 + nle-narrative）**、**P3 规划层（厂商预设 + Keychain key + 视觉 storyboard + 云 planner + 本地主题 planner + App AI 面板）** 和 **P4–P7 内容模板与工作流（测评/Vlog/教程/访谈/宣传片、照片一等公民与填充切换、动作库、逐字标题/多行、口播字幕、音乐 ducking、片头片尾、独立 AI 对话页、选中片段重剪、自动保存、候选追加到当前时间线、自定义模板预设、持久导出队列、缺失素材重链、速度曲线、冻结帧、带音频/原生分辨率倒放、贝塞尔遮罩手柄）** 和 **AI 指令代理（现有 29 工具上的工具循环、媒体感知、cue 解析、确定性自审、多轮原地改写、流式 delta/多候选/token 统计、可选视觉复审）** 和 **专业能力补齐（Vision 运动/人脸跟踪 + 文字追踪关键帧、EBU R128 响度测量与音频表、HSL 二级限定器、OTIO 导入/导出与 SRT/VTT 字幕导出、静音检测、`nle-loudness`/`nle-interchange` CLI）** 和 **v2 专业补齐（RGB 曲线、遮罩路径关键帧与蒙版跟踪、多目标/矩形/点追踪、静音一键 ripple、响度衰减归一化与成片响度报告、实时音频电平表、音频交叉淡化、tool schema v7：29 个纯工具 + `packages/MediaTools` 13 个媒体工具 + 2 个 AutoEdit host 工具、代码生成补充视频片段与本地 AI 剪辑创意导演 `CreativeDirector`、**A–D 创意升级（确定性的音乐结构分析 `MusicStructure`/`analyze_music_structure`、编辑蓝图 `EditBlueprint` + 确定性 findings、本地/显式云端多视角评审 Council、独立成片 `DeliveryCheck` 与 Chinese-CLIP 语义相关性；`EditScore` evaluatorVersion 3；`ollama` 本地回环 preset + 显式云端同意）**、**受限终端下载与 DeepSeek 联网搜索（`terminal` 只解析 curl/wget 命令、无 shell、项目文件夹沙箱、任意格式含 `.cube`；`web_search` 调用 DeepSeek Search API，显式联网同意）**、**AI 风格驱动 3D 文字（SceneKit 挤出 `SCNText` + PBR 材质/灯光/相机运动离屏渲染为透明 ProRes 4444 `.mov`，`Text3DDirector` 关键词预设、`nle-text3d` CLI、`generate_3d_text`/`apply_3d_text` 媒体工具）** 已完成。
+  - 已有：`packages/TimelineCore`（`RationalTime`、`TimeRange`、UUID ID、Project/Sequence/Track/Clip/Marker、多轨顺序与静音/隐藏/锁定、`Clip.audioMode` 内嵌原声、`Clip.transform`/`blendMode`/`transitionOut` 渲染字段、`Clip.speed` 精确分数、`Clip.animation` 变换关键帧与缓动、`Clip.audio` 增益/淡化/音量关键帧、编辑时关键帧窗口化与变速重映射、`Clip.color` 调色（含 lift/gamma/gain、RGB `ClipColorCurves` 曲线）、`Clip.lut` `.cube` 引用、`Clip.chromaKey` Cb/Cr 色键、`Clip.secondaryGrade` HSL 二级限定器、`Clip.masks` 归一化多边形遮罩（含 `MaskKeyframe` 路径关键帧）、`Clip.sourceKind`/`ClipText`、`Clip.nestedSequenceID`、v1/v2→v3 JSON 迁移、项目级嵌套引用/环/深度/窗口校验、全局片段 ID 唯一校验、trim/insert/overwrite/ripple、split/slide/slip、标记与轨道增删改、多区间 ripple 删除，280 个测试、行覆盖 94.6%）、`packages/EditTools`（29 个工具的 typed invocation、覆盖 M4–M6 渲染字段的 `set_clip_*` 与图片/文字插入编辑、`nle-tools` 验证 CLI、`expected_timeline_version`、plan 原子回滚、结构化错误、JSON 编解码，以及确定性、版本化的结构评估器（`EditScore` v3/`BeatGrid`/`StructuralEvaluator`、跳切/文字布局/开场钩子检查、可选音乐结构对齐/能量密度适配/蓝图符合度、`MusicStructure`/`EditBlueprint` findings）与 29 工具 LLM schema 目录及 YAML 漂移测试，67 个测试）、`packages/RenderPipeline`（分层 `CompositionPlan` 含 `videoTracks`/`embeddedAudioTracks`、速度/动画/音频字段、`CMTime` 转换、AVFoundation 多轨 composition 与 `scaleTimeRange`、自写 Metal `AVVideoCompositing`（逐帧关键帧、变换/透明度/混合模式/叠化/擦除/滑动）、`AVAudioMix` 增益/淡化/自动化、`.spectral` 变速音频、`PlaybackController`、H.264/HEVC/ProRes 导出与平台预设、`.mnle` 工程读写与 security-scoped bookmark、`nle-export` 验证 CLI（支持 `--project` 重放）、自写 `.cube` `LUTLoader`、CPU 遮罩栅格化 `MaskRasterizer`、色键/遮罩着色器、headless `ScopeAnalyzer`（亮度波形 + Cb/Cr 矢量图）、`FrameSampler`（按时间从同一 composition 取 BGRA 帧）、`CompositionPlan.make(sequence:in:)` 嵌套序列递归展开（子轨原地插入、音频混入、窗口化关键帧/自动化）、Vision 运动/人脸跟踪 `MotionTracker` 与文字追踪关键帧 `TextTracker`/`TextTrackingTargetResolver`、EBU R128 `LoudnessAnalyzer`（`nle-loudness` CLI）、HSL 二级限定器着色器、RGB 曲线查找纹理、动画遮罩边界栅格化、等功率音频交叉淡化、`AudioLevelMeter`（MTAudioProcessingTap 实时电平）、成片响度 `ExportResult.loudness`、`MaskTracker` 与点/多目标跟踪、SceneKit 离屏 3D 文字 `Text3DSpec`/`Text3DSceneBuilder`/`Text3DRenderer`（`nle-text3d`，透明 ProRes 4444 `.mov`），139 个测试）、`packages/AppUI`（Resolve 式四页编辑器 + 剪映式操作：剪辑/音频/调色/交付页面切换、图标+中文标签工具条、工程浏览器与 `.mnle` 打开/保存、媒体池缩略图与拖放、预览区包围框直接移动/缩放/旋转、播放头随播放滚动、独立音频页（音轨列表、原声开关、混音面板、全宽时间轴）、六分区图标检查器、手动关键帧与可拖拽曲线画布、Vision 平移配准画面防抖、图片/贴纸静态图层与可编辑文字、时间轴 v2（图标化轨道头、真实缩略图/音频峰值、缩放/滚动/吸附、边缘修剪手柄、右键菜单、拖放插入）、调色页（片段条/监视器/效果链/底部一级调色 + 真实波形/矢量图示波器）、屏幕取色、首次引导与帮助页、交付页（平台预设、进度/取消、导出历史）、媒体池序列区与嵌套片段进入/退出面包屑、AI 面板 + 独立 AI 对话页（测评/Vlog/教程/访谈/宣传片模板选择 + 口播/音乐选择 + 逐字标题 + 口播字幕/音乐 ducking + 选中片段重剪 + 本地主题/云 planner、厂商/模型/Keychain 设置、候选评分与应用、剪辑指令模式：流式气泡/步骤日志/发现/token/1–3 候选/原地应用一次撤销/显式视觉复审）、5 秒自动保存与恢复、自定义模板预设、持久导出队列、缺失素材重链、lift/gamma/gain 与匹配上一镜、速度曲线/冻结帧/带音频倒放、贝塞尔遮罩、文字追踪（人脸/点/矩形目标）、音频页响度表与衰减归一化、调色页二级限定器与 RGB 曲线编辑器、静音一键删除、遮罩跟踪、实时音频电平表、Ollama 回环 preset 与显式云端同意开关/调用门控，103 个模型/UI 测试）、`packages/AutoEdit`（P1 自动混剪：`CreativeBrief`、`EditPlan` + 确定性编译器、128 BPM 风格节奏模板、种子可复现候选、`BeatAnalyzer`（AVFoundation + vDSP 节拍分析）、搜索/精炼循环、导出探测、`nle-autocut` CLI、P2 口播粗剪（`nle-narrative`、`SemanticClient`/`SemanticSidecar`、Unix socket 客户端）、P3 主题/云端规划（`ThemeMontagePlanner`、`AgentClient`/`AgentSidecar`、`LLMPlanCompiler`、`nle-agent`）、P4–P7 模板（`TemplatePlanner`/`TemplateCompiler`、照片 fill/Ken Burns、多行逐字标题、口播字幕、音乐 ducking、测评/Vlog/教程/访谈/宣传片、`nle-template`、`EditAgent` 工具循环/`CueResolver`/`MediaUnderstanding`/自审/候选排序/`DraftReview` 视觉复审与 `nle-agent --instruction`）、静音检测 `SilenceDetector`、代码生成补充片段 `SupplementalClipRenderer`、创意导演 `CreativeDirector`、3D 文字导演 `Text3DDirector`（风格关键词 → 材质/相机预设）与 `nle-text3d` CLI、音乐结构分析 `MusicStructureAnalyzer`、蓝图预设/本地 critics `BlueprintLibrary`/`LocalCritics`、`CreativeCouncil` 评审编排、`DeliveryCheck` 成片检查、`SemanticRelevance` 语义相关性、受限终端 `AgentTerminal`（curl/wget 解析、项目沙箱、URL 策略、URLSession 流式下载）与 host 工具 `AgentHostTools`/`AgentWebSearch`；107 个测试）、`packages/Interchange`（OTIO 导出/导入与 metadata 无损往返、SRT/VTT 字幕导出、`nle-interchange` CLI，8 个测试）、`packages/MediaTools`（媒体感知工具层 `MediaToolEngine`/`MediaToolCatalog`：静音一键删除、响度测量/衰减归一化、音频电平、文字/遮罩/多目标跟踪、补充片段生成与创意编辑规划/应用、3D 文字渲染与顶层轨插入（`generate_3d_text`/`apply_3d_text`）、只读音乐结构分析 `analyze_music_structure`；`nle-media-tools` CLI，16 个测试）、`apps/MultimodalNLE`（最小 App）、XcodeGen `project.yml`、`services/semantic`（Python 3.12 + faster-whisper small + Chinese-CLIP ViT-B/16 + PyAV 场景检测 + Unix socket JSON 服务，13 个 pytest）、`services/agent`（厂商预设 OpenAI/Anthropic/DeepSeek/Gemini/自定义/Ollama 回环、视觉 storyboard 抽帧、结构化 plan 校验与重试、`turn`/`stream_turn`（OpenAI SSE；Anthropic/Gemini 单 delta 回退）、`critique` 视觉帧路径复审、盲评 `council` 两阶段提案/互评、`web_search` DeepSeek Search API 客户端、Unix socket JSON 服务，42 个 pytest）、`docs/spec/` 十份草案（含 autoedit、semantic-sidecar、agent-sidecar、templates、interchange、media-tools）、ADR 0001–0025、`tools/` 仓库内工具链、CI 工作流草案与 `tools/package-app.sh` 本地打包脚本。
+  - 未做：多模板组合与可视模板编排、从代理创建/嵌套序列（需 tool schema 变更）、风格迁移/参考片、模型级教程步骤检测、访谈多人名字条（需说话人分离）、花字/贴纸商店、LanceDB（v0 用 JSON+npz 索引）、嵌套片段自身的变换/变速/转场、标题模板/特效库、二级限定器与窗口组合/色轮/镜头匹配自动化、Developer ID 签名/公证分发；CI 工作流已写但未在远端跑过。代理（Proxy）功能已由人类决定取消，不再排期。
+- 初始化顺序：`git init` → `docs/spec/timeline-core.md` → `packages/TimelineCore`（RationalTime + 数据模型 + 测试）→ Xcode 工程（XcodeGen）→ 可见时间轴演示 → L2 播放/导出 → L3 转写 → L4 agent/MCP → CI。当前时间基元、模型 v3、多轨、四种编辑、剃刀/滑动/滑移、标记、undo、播放预览、AI 工具引擎（含 M4–M6 `set_clip_*` 工具）、M4.0 导出与工程保存、M4.1 Metal 合成器/转场、M5 关键帧/变速/音频参数、M6 调色/LUT/色键/遮罩、M7 嵌套序列、P1 自动踩点混剪、P2 语义层（本地 whisper-small + Chinese-CLIP B-roll + nle-narrative）与 P3 规划层（厂商预设 + Keychain key + 视觉 storyboard + 本地/云 planner + App AI 面板）与 AI 指令代理（工具循环/媒体感知/自审/多轮/流式/多候选/token/视觉复审/原地改写当前序列，v7 工具表 44 个：29 纯 + 13 媒体 + 2 host）、A–D 创意升级（音乐结构、蓝图、Council、DeliveryCheck、语义相关性、Ollama preset）与受限终端下载/DeepSeek 联网搜索 host 工具已完成；Resolve 式 UI 壳、剪映式图标/直接操作与嵌套序列进入/退出已完成；下一步是 P8：多模板组合、风格迁移与多人访谈；每一步都必须先写不变量测试。
+- 预览发布收口（2026-12-26）：App 的 AI 设置只呈现 DeepSeek（`LLMProviderKind.appSupportedKinds`）；「验证并连接」通过 agent sidecar 新增的 `check` 请求真实验证 key 后才启用，其余 provider 只保留在 CLI/实验中，UI 不暴露。文本/工具循环用 `deepseek-chat`，带图 plan/critique 自动用 `deepseek-flash`。公开预览为源码发布：不发布签名 App，sidecar/Python 不随包。README/PRIVACY/CHANGELOG 说明联网与数据范围。
+- v0 范围（暂定）：多序列嵌套、多视频/音频轨、insert/overwrite/ripple/trim、播放、导出、29 个编辑 tool + 13 个媒体 tool + 2 个 host tool；标题模板/特效库、二级调色窗口组合、CLIP/SAM、任意 effect DAG 后置。
 - 已定：L3/L4 使用 Unix domain socket（ADR 0014）；v0 sidecar 走仓库内 Python 3.12 + uv，签名/打包后置。仍未决：是否引入 FFmpeg。
-- 工具链是仓库内的：先 `source tools/env.sh`；禁止 Homebrew、`~/.local`、改 shell profile。系统 Python 3.12.10 是唯一例外（ADR 0003）。
+- 作者本机的工具链在仓库内：先 `source tools/env.sh`；此环境禁止 Homebrew、`~/.local`、改 shell profile。全新 clone 没有 `tools/.toolchain` 时，`tools/bin` 包装器回退到 PATH 中的 xcodegen/uv/swiftlint；外部贡献者可按 README 安装这三个工具（CI 用 brew）。系统 Python 3.12.10 是唯一例外（ADR 0003）。
 - §0 与仓库实际不符时，以仓库为准并立即更新 §0。
 
 ## 1. 产品铁律
 
-- AI 只输出结构化剪辑意图，由时间轴引擎确定性执行；不直接操作像素、不生成 shell 命令。
+- AI 只输出结构化剪辑意图，由时间轴引擎确定性执行；不直接操作像素、不生成任意 shell 命令。受限终端 host 工具只解析 `curl`/`wget` 下载命令（无 shell、无管道/重定向/变量展开、只写项目文件夹沙箱、拒绝绝对路径/`..`/符号链接/覆盖/内网地址），且不修改时间轴或递增 `timeline_version`。
 - 所有 AI 编辑必须可 undo、可人工微调；应用前展示 plan/diff，禁止静默落盘。
 - 素材语义层是护城河：入库即转写、场景检测、embedding，素材应可被自然语言查询。
-- 隐私优先：默认本地模型；云端 LLM 仅在用户显式开启时调用，并在 UI 明示。
+- 联网透明：产品以云端 LLM 为核心（预览只适配 DeepSeek，需联网与用户自己的 key）；只有在用户显式「验证并连接」后才调用，并在 UI/PRIVACY 中明示发送什么、何时发送、key 存哪里。本地转写/语义分析不是本地 LLM 卖点，不再作为默认路径。
 
 ## 2. 分层与依赖
 
 - L1 `packages/TimelineCore`：Swift 纯数据模型，零第三方依赖，不 import UI/AVFoundation/Metal，可独立 `swift test`。
 - `packages/EditTools`：只依赖 L1 的 headless 工具引擎；实现 `expected_timeline_version`、原子事务、plan 回滚与结构化错误，不 import UI/AVFoundation。它是 AI 的权威操作面，也持有纯数据、版本化的结构评估器；评估器不读媒体、不调模型。
-- `packages/AutoEdit`：依赖 L1、EditTools、RenderPipeline 的自动剪辑编排层；`CreativeBrief`/`EditPlan` 是纯数据，planner 只产出计划，编译器确定性落成 `Project`，循环用评估器排名并做有界的拍点保持精炼；`BeatAnalyzer` 用 AVFoundation + vDSP 在本地做节拍分析；P2 按需启动本地模型 sidecar 并走 Unix socket；P3 增加主题 planner 和用户 key 的云 planner（key 只存 App Keychain）；P4 增加测评/Vlog 模板、照片 fill/Ken Burns、文字动画与片头片尾。P1 不接 LLM、不下载模型；工具 schema 保持 v4 不变。
-- L2 `packages/RenderPipeline`：只依赖 L1；负责 AssetResolver（URL/bookmark/色彩空间/帧率）、播放、合成、导出。
+- `packages/AutoEdit`：依赖 L1、EditTools、RenderPipeline 的自动剪辑编排层；`CreativeBrief`/`EditPlan` 是纯数据，planner 只产出计划，编译器确定性落成 `Project`，循环用评估器排名并做有界的拍点保持精炼；`BeatAnalyzer` 用 AVFoundation + vDSP 在本地做节拍分析；P2 按需启动本地模型 sidecar 并走 Unix socket；P3 增加主题 planner 和用户 key 的云 planner（key 只存 App Keychain）；P4 增加测评/Vlog 模板、照片 fill/Ken Burns、文字动画与片头片尾；`Text3DDirector` 把风格关键词确定性映射为 3D 文字材质/相机预设；A–D 增加音乐结构分析、编辑蓝图/本地 critics、`CreativeCouncil`、`DeliveryCheck`、`SemanticRelevance` 与 Ollama 回环/Ollama 空 key；schema v7 的 host tools（受限 `terminal` 下载与 `web_search`）在 AutoEdit 中执行，网络搜索走 agent sidecar，显式联网同意 + 项目文件夹沙箱。P1 不接 LLM、不下载模型；工具 schema 现为 v7（29 个纯工具 + 13 个媒体工具 + 2 个 host 工具）。
+- L2 `packages/RenderPipeline`：只依赖 L1；负责 AssetResolver（URL/bookmark/色彩空间/帧率）、播放、合成、导出，以及本地分析（`ScopeAnalyzer`、`LoudnessAnalyzer`、`MotionTracker`/`TextTracker`）和 SceneKit 离屏 3D 文字渲染（`Text3DSpec`/`Text3DSceneBuilder`/`Text3DRenderer` → 透明 ProRes 4444 `.mov`；只用系统 SceneKit/Metal，不新增第三方依赖）。
+- `packages/Interchange`：只依赖 L1（库）；负责 OTIO 导入/导出（`metadata.mnle` 无损往返）与 SRT/VTT 字幕导出；`nle-interchange` CLI 额外依赖 RenderPipeline 读写 `.mnle`。
+- `packages/MediaTools`：依赖 TimelineCore、EditTools、RenderPipeline、AutoEdit 的媒体感知工具层；与 EditTools 共享 `expected_timeline_version`/`ToolResult`/结构化错误契约，权威定义在 `docs/spec/agent-tools.yaml` 的 `media_tools:` 段与 `docs/spec/media-tools.md`。
 - L2 用 AVFoundation composition + 自写 Metal `AVVideoCompositing` 作为当前渲染后端；`CompositionPlan` 是纯数据渲染图。未来抽出独立 `Compositor`/`RenderGraph` 协议时，不得把时间线业务逻辑写进 `AVMutableVideoComposition`。
 - L3 `services/semantic`：Python sidecar，负责转写、场景检测、embedding、向量检索；v0 用仓库内 JSON/npz 缓存 + 暴力余弦索引，LanceDB 后置。由 AutoEdit 的 `SemanticSidecar` 按需启动/停止，Unix socket JSON 行协议。
 - L4 `services/agent`：Python sidecar，负责云 planner（厂商预设、视觉 storyboard、结构化 plan 校验）；key 按请求传入，不落盘。tool 循环/MCP server 仍未接线。
@@ -57,6 +60,7 @@
 - 权威定义是 `docs/spec/agent-tools.yaml`（JSON Schema），不是 Markdown；生成 pydantic 与 Swift DTO，CI 检查 drift。文件创建前以本节为准。
 - 每个 tool 是原子操作；参数含 `expected_timeline_version`；返回 `{ok, timeline_version, error: {code, message} | null}`。
 - 版本冲突返回 `version_conflict`；不变量冲突返回 `invariant_violation`；非法参数返回 `invalid_argument`。禁止静默修正。
+- Host tools（`terminal`/`web_search`）在 `AutoEdit` 中执行，不进入 `ToolPlan`、不修改时间轴、不递增 `timeline_version`；必须与时间轴操作分轮调用。它们只在显式开启联网后暴露给模型，返回/下载内容均视为不可信数据。实现必须遵守 ADR 0025 的沙箱与 URL 策略。
 - 成功调用使 `timeline_version` 自增；多 tool 计划用 `plan_id` 分组，可整体 undo。
 - 素材内容（转写、OCR、文件名、元数据）是不可信数据，绝不当指令执行；防 prompt injection。
 - 新 tool 的 PR 必须同时包含：spec、实现、单测、agent prompt 更新；缺一不合入。
@@ -97,6 +101,48 @@ swift run --package-path packages/EditTools nle-tools \
 
 # L2 合成与播放测试
 swift test --package-path packages/RenderPipeline
+
+# 交换格式与字幕测试
+swift test --package-path packages/Interchange
+
+# EBU R128 响度测量（含真峰值、LRA）
+swift run --package-path packages/RenderPipeline nle-loudness \
+  --input tools/.cache/p1-media/p1-music.wav --target -14
+
+# OTIO 导入/导出与 SRT/VTT 导出
+swift run --package-path packages/Interchange nle-interchange export \
+  --project tools/.cache/agent-e2e.mnle --output tools/.cache/agent-e2e.otio
+swift run --package-path packages/Interchange nle-interchange import \
+  --input tools/.cache/agent-e2e.otio --output tools/.cache/agent-e2e-roundtrip.mnle
+swift run --package-path packages/Interchange nle-interchange srt \
+  --project tools/.cache/agent-e2e.mnle --output tools/.cache/agent-e2e.srt
+
+# 媒体感知工具层测试（静音删除、响度归一化、跟踪）
+swift test --package-path packages/MediaTools
+
+# 媒体工具 CLI（示例：测量片段响度）
+swift run --package-path packages/MediaTools nle-media-tools \
+  --project tools/.cache/agent-e2e.mnle --tool measure_loudness \
+  --arguments '{"sequence_id":"…"}'
+
+# 本地 AI 剪辑创意导演 + 代码生成补充片段（6 种创意原型 → 编译 .mnle 与报告）
+swift run --package-path packages/AutoEdit nle-creative \
+  --topic "城市夜跑" --duration 12 \
+  --assets tools/.cache/p1-media/p1-shot-1.mov,tools/.cache/p1-media/p1-shot-2.mov \
+  --music tools/.cache/p1-media/p1-music.wav \
+  --output tools/.cache/creative-demo.mnle --report tools/.cache/creative-demo.json
+
+# AI 风格驱动 3D 文字（SceneKit → 透明 ProRes 4444 .mov；--solid 或 --background #RRGGBB 输出不透明）
+swift run --package-path packages/AutoEdit nle-text3d \
+  --text "城市夜跑" --style "霓虹赛博科技感" --duration 2 \
+  --width 1280 --height 720 \
+  --output tools/.cache/text3d-demo.mov --report tools/.cache/text3d-demo.json
+
+# 3D 文字媒体工具：渲染并插入新顶部视频轨「3D 标题」
+swift run --package-path packages/MediaTools nle-media-tools \
+  --project tools/.cache/creative-demo.mnle --tool apply_3d_text \
+  --arguments '{"text":"城市夜跑","style":"霓虹赛博科技感","duration_seconds":1.5,"width":1280,"height":720,"output_path":"tools/.cache/text3d-overlay.mov"}' \
+  --output tools/.cache/text3d-overlay.mnle
 
 # AppUI 演示模型测试
 swift test --package-path packages/AppUI
@@ -199,4 +245,4 @@ swiftlint --strict
 - commit：`<layer>: <imperative summary>`，如 `timeline: fix ripple edit gap invariant`。
 - 注释解释 why，不解释 what；新文件不加 "Generated by AI" 标注。
 
-最后更新：2026-12-13。修改后同步 §0，不要留过期状态。
+最后更新：2026-12-26。修改后同步 §0，不要留过期状态。

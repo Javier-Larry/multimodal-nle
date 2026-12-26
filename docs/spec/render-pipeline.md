@@ -5,7 +5,10 @@ audio, a custom Metal compositor, transforms/opacity/blend modes, transitions,
 constant speed, transform keyframes, audio gain/fades/volume automation, color
 grading, `.cube` LUTs, chroma key, polygon masks, H.264/HEVC/ProRes export,
 platform presets, `.mnle` project documents, and a headless scope analyzer work.
-Text, secondary grading, and speed ramps are later milestones.
+Text, secondary grading, and speed ramps are later milestones. The 3D text
+renderer (`Text3DSpec` → `Text3DSceneBuilder` → `Text3DRenderer`) writes
+transparent ProRes 4444 `.mov` assets via SceneKit/Metal without changing the
+timeline model.
 
 L2 depends only on L1. It owns media resolution, playback, composition,
 rendering, export, and the project-document wrapper. It does not know about
@@ -269,6 +272,93 @@ The input mode writes the exported file and a sibling `.mnle` document. The
 project mode resolves the document's assets and renders through the same
 composition path as the app. It is a smoke tool, not the agent transport.
 
+## Motion and text tracking
+
+- `MotionTracker.track(assetURL:sourceRange:target:options:)` samples frames at
+  a fixed source interval (capped by `maxSamples`) and tracks either the largest
+  face (`VNDetectFaceRectanglesRequest` + `VNTrackObjectRequest` through
+  `VNSequenceRequestHandler`) or a normalized top-left `TrackingTarget.rect`.
+  Lost frames carry the last geometry with `isLost = true`.
+- `TextTracker.animation(samples:timing:baseTransform:existing:options:)` is a
+  pure keyframe builder: source time maps to local destination time via
+  `destinationOffset + (t - sourceStart) / speed`, smoothing is a centered
+  moving average, lost gaps hold the last value, keyframes are quantized to
+  1/600 s, clamped to the clip duration, value-error simplified, and merged
+  with existing non-position tracks. Output is ordinary `ClipAnimation`.
+- `TextTrackingTargetResolver` picks the overlapping video clip with the
+  largest destination overlap from timeline data alone. The App uses it for
+  "文字追踪" on a selected text clip.
+
+## Loudness meter (EBU R128)
+
+- `LoudnessAnalyzer.analyze(samples:sampleRate:)` and `.analyze(url:)` implement
+  ITU-R BS.1770 K-weighting, 400 ms blocks at 75% overlap, absolute -70 LUFS and
+  relative -10 LU gates, 3 s short-term loudness with EBU Tech 3342 LRA,
+  sample peak, and 4x windowed-sinc true peak. 5.1 channel weights follow
+  BS.1770 (LFE excluded).
+- Results are measurement only (`LoudnessReport`); the app shows integrated
+  loudness, true peak, sample peak, and LRA in the audio page. Positive gain
+  still needs a real DSP stage.
+- CLI: `swift run --package-path packages/RenderPipeline nle-loudness
+  --input <file> [--target -14]`.
+
+## Secondary grade
+
+- `Clip.secondaryGrade` reaches the existing fragment and transition shaders as
+  7 extra `float4` fields on `ColorUniforms` (`secondaryLift/Gamma/Gain`,
+  `qualifierA/B`, `secondaryParams/Params2`).
+- The qualifier converts pre-grade RGB to HSL and builds a feathered mask from
+  the hue band (circular), saturation range, and luminance range; `invert`
+  flips it. The secondary grade runs `graded_params` and mixes by that mask.
+  No extra pass or texture is used.
+
+## RGB curves, animated masks, and audio additions
+
+- RGB curves are baked into a 256x1 `rgba32Float` lookup texture per curve set
+  and sampled in the existing grade shader after the secondary grade; master is
+  applied before per-channel curves, piecewise linearly.
+- Animated masks add `destRange.start + keyframe.time` to render-plan
+  boundaries; `MaskRasterizer.coverage(masks:at:duration:)` evaluates the
+  interpolated polygon at each instruction start. Static masks keep the old
+  fast path and texture cache keyed by coverage ID.
+- Audio transitions emit equal-power crossfades in `AVAudioMix` ramps:
+  outgoing clips fade with `cos(progress*pi/2)` over the last transition
+  duration, incoming adjacent clips fade with `sin(progress*pi/2)` over the
+  same duration.
+- `PlaybackController.audioMeter` attaches an `MTAudioProcessingTap` to the
+  player item's audio mix and exposes `AudioLevels` (linear peaks + 0...1
+  display scale with -60 dB floor); the transport bar draws two live bars.
+- `SequenceExporter.export` measures the written file with
+  `LoudnessAnalyzer.analyze(url:)` and stores `ExportResult.loudness`; the
+  deliver page shows integrated LUFS and true peak in the job message.
+- `LoudnessAnalyzer.analyze(plan:assets:)` measures the mixed timeline without
+  writing a movie; `LoudnessReport.attenuationGain(toTarget:)` returns a linear
+  gain <= 1 or nil when boosting is required.
+
+## 3D text rendering
+
+- `Text3DSpec` is pure data plus validation (no SceneKit/AppKit imports); see
+  `docs/spec/media-tools.md` for bounds. `Text3DColor` parses `#RRGGBB` and
+  `#RRGGBBAA`.
+- `Text3DSceneBuilder` (`@MainActor`) resolves PingFang SC Semibold by default
+  or rejects a missing explicit font, builds one `SCNText` per line with the
+  requested extrusion depth and chamfer radius, centers lines with vertical
+  spacing, applies one PBR material preset, adds a gradient lighting
+  environment and ambient/directional key-fill-rim lights, frames the content
+  for the output aspect ratio, and poses the camera from frame progress with an
+  absolute look-at transform. Transparent background uses an alpha-0 clear
+  color; solid background also sets `scene.background`.
+- `Text3DRenderer` (`@MainActor`) renders each frame with `SCNRenderer.render`
+  at SceneKit time 0 into a Metal-backed BGRA pixel buffer and appends it to an
+  `AVAssetWriter` ProRes 4444 `.mov` (`kCVReturnSuccess`, 600 timescale).
+  Random-access frame draws return the same camera pose; GPU rasterization may
+  differ by a couple of 8-bit levels at edges. Alpha survives the round trip
+  (opaque pixels decode at 254/255), and transparent titles composite over
+  lower video tracks with the existing Metal compositor.
+- `packages/RenderPipeline/Tests/RenderPipelineTests/Text3DTests.swift` covers
+  spec validation, scene construction, deterministic/animated transparent
+  frames, solid backgrounds, and ProRes 4444 codec/size/duration/alpha.
+
 ## Golden tests
 
 - Golden fixtures live under `tests/GoldenFilesTests/`.
@@ -285,6 +375,7 @@ composition path as the app. It is a smoke tool, not the agent transport.
 - Transition source rotation, transition-time clip transforms, and audio
   crossfades.
 - Speed ramps, reverse, and freeze frames.
-- Secondary grading, animated masks, and bezier mask handles.
+- Secondary qualifier combined with polygon windows, colour wheels, and
+  animated masks/bezier mask handles.
 - HDR/EDR policy and color-space conversion.
 - Detached audio clips and link groups (声音分离).

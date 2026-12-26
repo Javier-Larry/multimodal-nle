@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 extension Project {
     /// Changes a clip's playback rate while keeping its source media fixed.
     ///
@@ -38,7 +39,8 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
-                masks: clip.masks
+                secondaryGrade: clip.secondaryGrade,
+                masks: try clip.masks.map { try $0.mappingTimes(mapTime) }
             )
         }
     }
@@ -66,6 +68,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -94,6 +97,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -122,6 +126,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -150,6 +155,7 @@ extension Project {
                 color: color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -178,6 +184,7 @@ extension Project {
                 color: clip.color,
                 lut: lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -206,6 +213,38 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: chromaKey,
+                secondaryGrade: clip.secondaryGrade,
+                masks: clip.masks
+            )
+        }
+    }
+
+    /// Sets or clears the HSL-qualified secondary grade. Passing nil returns
+    /// the clip to a single primary grade.
+    public func settingClipSecondaryGrade(
+        _ clipID: ClipID,
+        secondaryGrade: ClipSecondaryGrade?
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                secondaryGrade: secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -234,6 +273,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: masks
             )
         }
@@ -262,6 +302,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -290,6 +331,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -318,6 +360,7 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
             )
         }
@@ -346,7 +389,53 @@ extension Project {
                 color: clip.color,
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks
+            )
+        }
+    }
+
+    /// Replaces the keyframe animation of one mask on a clip. Passing an
+    /// empty array returns the mask to its static polygon.
+    public func settingClipMaskKeyframes(
+        _ clipID: ClipID,
+        maskID: MaskID,
+        keyframes: [MaskKeyframe]
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            guard let index = clip.masks.firstIndex(where: { $0.id == maskID }) else {
+                throw TimelineModelError.invalidMask
+            }
+            let mask = clip.masks[index]
+            var masks = clip.masks
+            masks[index] = try ClipMask(
+                id: mask.id,
+                points: mask.points,
+                feather: mask.feather,
+                isInverted: mask.isInverted,
+                smoothing: mask.smoothing,
+                keyframes: keyframes
+            )
+            return try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
+                masks: masks
             )
         }
     }
@@ -372,3 +461,5 @@ extension Project {
         return try replacingClips(clips, at: location)
     }
 }
+
+// swiftlint:enable file_length

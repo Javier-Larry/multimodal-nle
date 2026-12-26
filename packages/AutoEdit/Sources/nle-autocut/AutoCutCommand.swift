@@ -1,3 +1,4 @@
+// swiftlint:disable function_body_length type_body_length
 import AutoEdit
 import AVFoundation
 import EditTools
@@ -34,11 +35,13 @@ struct AutoCutCommand {
     private struct Prepared {
         let catalog: MediaCatalog
         let beats: BeatGrid
+        let musicStructure: MusicStructure?
         let brief: CreativeBrief
     }
 
     private struct Delivered {
         let probe: ExportProbeResult
+        let delivery: DeliveryCheckReport
         let fileSizeBytes: Int
     }
 
@@ -49,7 +52,8 @@ struct AutoCutCommand {
             catalog: prepared.catalog,
             brief: prepared.brief,
             beats: prepared.beats,
-            frameRate: options.frameRate
+            frameRate: options.frameRate,
+            musicStructure: prepared.musicStructure
         ).run()
         printOutcome(outcome)
 
@@ -59,18 +63,21 @@ struct AutoCutCommand {
             brief: prepared.brief
         )
         printProbe(delivered.probe)
+        printDelivery(delivered.delivery)
         let report = AutoCutReport.make(
             outcome: outcome,
             brief: prepared.brief,
             beats: prepared.beats,
             export: delivered.probe,
             outputPath: options.outputURL.path,
-            fileSizeBytes: delivered.fileSizeBytes
+            fileSizeBytes: delivered.fileSizeBytes,
+            musicStructure: prepared.musicStructure,
+            deliveryCheck: delivered.delivery
         )
         try writeReport(report, to: options.reportURL)
         print("报告 \(options.reportURL.path)")
 
-        if !outcome.passedGates || !delivered.probe.passed {
+        if !outcome.passedGates || !delivered.probe.passed || !delivered.delivery.passed {
             exit(1)
         }
     }
@@ -90,6 +97,17 @@ struct AutoCutCommand {
 
         let beats = try await BeatAnalyzer().analyze(url: options.musicURL)
         print(String(format: "节拍 %.1f BPM · 检测到 %d 拍", beats.bpm, beats.beats.count))
+        let structure = try? await MusicStructureAnalyzer().analyze(url: options.musicURL)
+        if let structure {
+            let labels = structure.sections.map(\.label.rawValue).joined(separator: " → ")
+            print(
+                String(
+                    format: "音乐结构 %.2f 置信度 · %@",
+                    structure.confidence,
+                    labels
+                )
+            )
+        }
         let mustInclude = try options.mustIncludeNames.map { name in
             guard let asset = catalog.assets.first(
                 where: { $0.displayName == name || $0.url.lastPathComponent == name }
@@ -107,7 +125,12 @@ struct AutoCutCommand {
                 + "\(EditTime.seconds(brief.targetDuration))s / "
                 + "\(brief.platform.rawValue) / \(brief.maxCandidates) 个候选"
         )
-        return Prepared(catalog: catalog, beats: beats, brief: brief)
+        return Prepared(
+            catalog: catalog,
+            beats: beats,
+            musicStructure: structure,
+            brief: brief
+        )
     }
 
     private static func printOutcome(_ outcome: AutoCutOutcome) {
@@ -189,7 +212,22 @@ struct AutoCutCommand {
             assets: compiled.assets,
             settings: renderSettings
         )
-        return Delivered(probe: probe, fileSizeBytes: Int(result.fileSize))
+        var expectations = DeliveryCheckExpectations(
+            expectedDuration: brief.targetDuration,
+            expectedWidth: options.platform.width,
+            expectedHeight: options.platform.height,
+            expectedFrameRate: options.frameRate
+        )
+        expectations.checkSilence = true
+        let delivery = await DeliveryCheck.check(
+            url: options.outputURL,
+            expectations: expectations
+        )
+        return Delivered(
+            probe: probe,
+            delivery: delivery,
+            fileSizeBytes: Int(result.fileSize)
+        )
     }
 
     private static func printProbe(_ probe: ExportProbeResult) {
@@ -198,6 +236,24 @@ struct AutoCutCommand {
             print("导出探测：通过 · 亮度 \(luma.joined(separator: " / "))")
         } else {
             print("导出探测：未通过 · \(probe.issues.joined(separator: "；"))")
+        }
+    }
+
+    private static func printDelivery(_ report: DeliveryCheckReport) {
+        if report.passed {
+            let lufs = report.integratedLufs
+                .map { String(format: "%.1f LUFS", $0) } ?? "-"
+            let peak = report.truePeakDbtp
+                .map { String(format: "%.2f dBTP", $0) } ?? "-"
+            print(
+                "成片检查：通过 · \(report.width ?? 0)x\(report.height ?? 0) · "
+                    + "\(lufs) · \(peak) · 采样 \(report.sampledFrameCount) 帧"
+            )
+        } else {
+            print("成片检查：未通过 · \(report.errors.map(\.message).joined(separator: "；"))")
+        }
+        for warning in report.warnings {
+            print("成片警告：\(warning.message)")
         }
     }
 
@@ -255,3 +311,5 @@ struct AutoCutCommand {
         )
     }
 }
+
+// swiftlint:enable function_body_length type_body_length

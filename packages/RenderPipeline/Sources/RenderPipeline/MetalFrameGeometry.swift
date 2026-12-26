@@ -150,12 +150,21 @@ struct ColorUniforms {
     var lift: SIMD4<Float>
     var gamma: SIMD4<Float>
     var gain: SIMD4<Float>
+    var secondaryLift: SIMD4<Float>
+    var secondaryGamma: SIMD4<Float>
+    var secondaryGain: SIMD4<Float>
+    var qualifierA: SIMD4<Float>
+    var qualifierB: SIMD4<Float>
+    var secondaryParams: SIMD4<Float>
+    var secondaryParams2: SIMD4<Float>
 
+    // swiftlint:disable:next function_body_length
     init(
         color: ClipColorGrade,
         lut: LUTTable?,
         strength: Float,
-        chromaKey: ClipChromaKey?
+        chromaKey: ClipChromaKey?,
+        secondary: ClipSecondaryGrade? = nil
     ) {
         exposure = Float(color.exposure)
         contrast = Float(color.contrast)
@@ -164,7 +173,7 @@ struct ColorUniforms {
         tint = Float(color.tint)
         lutStrength = lut == nil ? 0 : strength
         hasLUT = lut == nil ? 0 : 1
-        reserved = 0
+        reserved = (color.curves?.isIdentity ?? true) ? 0 : 1
         keyRed = Float(chromaKey?.keyColor.red ?? 0)
         keyGreen = Float(chromaKey?.keyColor.green ?? 1)
         keyBlue = Float(chromaKey?.keyColor.blue ?? 0)
@@ -189,6 +198,49 @@ struct ColorUniforms {
             Float(color.gain.red),
             Float(color.gain.green),
             Float(color.gain.blue),
+            0
+        )
+        let secondaryColor = secondary?.grade ?? .identity
+        secondaryLift = SIMD4(
+            Float(secondaryColor.lift.red),
+            Float(secondaryColor.lift.green),
+            Float(secondaryColor.lift.blue),
+            0
+        )
+        secondaryGamma = SIMD4(
+            Float(secondaryColor.gamma.red),
+            Float(secondaryColor.gamma.green),
+            Float(secondaryColor.gamma.blue),
+            0
+        )
+        secondaryGain = SIMD4(
+            Float(secondaryColor.gain.red),
+            Float(secondaryColor.gain.green),
+            Float(secondaryColor.gain.blue),
+            0
+        )
+        qualifierA = SIMD4(
+            Float(secondary?.hueCenter ?? 0),
+            Float(secondary?.hueWidth ?? 0),
+            Float(secondary?.softness ?? 0),
+            secondary == nil ? 0 : 1
+        )
+        qualifierB = SIMD4(
+            Float(secondary?.saturationLow ?? 0),
+            Float(secondary?.saturationHigh ?? 1),
+            Float(secondary?.luminanceLow ?? 0),
+            Float(secondary?.luminanceHigh ?? 1)
+        )
+        secondaryParams = SIMD4(
+            Float(secondaryColor.exposure),
+            Float(secondaryColor.contrast),
+            Float(secondaryColor.saturation),
+            Float(secondaryColor.temperature)
+        )
+        secondaryParams2 = SIMD4(
+            Float(secondaryColor.tint),
+            (secondary?.invert ?? false) ? 1 : 0,
+            0,
             0
         )
     }

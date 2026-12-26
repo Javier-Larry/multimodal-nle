@@ -46,6 +46,24 @@ struct AudioClipTab: View {
                 }
                 InspectorHint("增益是线性 0…100%；正 dB 需要 DSP，暂不提供。")
             }
+            InspectorSection("静音检测") {
+                Button {
+                    Task { await model.removeSilenceFromSelectedClip() }
+                } label: {
+                    Label(
+                        model.isAnalyzing ? "正在分析…" : "删除静音（ripple）",
+                        systemImage: "scissors"
+                    )
+                    .font(.system(size: 10))
+                }
+                .controlSize(.small)
+                .disabled(
+                    model.isAnalyzing
+                        || clip.sourceKind != .video
+                        || model.assetURLs[clip.assetID] == nil
+                )
+                InspectorHint("分析 RMS 包络，把静音段从整个序列所有轨道剪掉并收起间隙，可 undo。")
+            }
             InspectorSection("自动化") {
                 if clip.audio.volumeKeyframes.isEmpty {
                     InspectorHint("没有音量关键帧。")

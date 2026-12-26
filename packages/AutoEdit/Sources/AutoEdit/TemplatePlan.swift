@@ -137,6 +137,8 @@ public struct TemplatePlan: Codable, Sendable {
     public let duckMusic: Bool
     public let totalDuration: RationalTime
     public let warnings: [String]
+    public let blueprint: EditBlueprint?
+    public let musicStructure: MusicStructure?
 
     public init(
         title: String,
@@ -148,7 +150,9 @@ public struct TemplatePlan: Codable, Sendable {
         musicAssetID: AssetID?,
         duckMusic: Bool = false,
         totalDuration: RationalTime,
-        warnings: [String]
+        warnings: [String],
+        blueprint: EditBlueprint? = nil,
+        musicStructure: MusicStructure? = nil
     ) {
         self.title = title
         self.template = template
@@ -160,6 +164,8 @@ public struct TemplatePlan: Codable, Sendable {
         self.duckMusic = duckMusic
         self.totalDuration = totalDuration
         self.warnings = warnings
+        self.blueprint = blueprint
+        self.musicStructure = musicStructure
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -173,6 +179,8 @@ public struct TemplatePlan: Codable, Sendable {
         case duckMusic = "duck_music"
         case totalDuration = "total_duration"
         case warnings
+        case blueprint
+        case musicStructure = "music_structure"
     }
 
     /// Older reports predate subtitles and ducking, so both are optional.
@@ -214,6 +222,14 @@ public struct TemplatePlan: Codable, Sendable {
         self.warnings = try container.decode(
             [String].self,
             forKey: .warnings
+        )
+        self.blueprint = try container.decodeIfPresent(
+            EditBlueprint.self,
+            forKey: .blueprint
+        )
+        self.musicStructure = try container.decodeIfPresent(
+            MusicStructure.self,
+            forKey: .musicStructure
         )
     }
 }

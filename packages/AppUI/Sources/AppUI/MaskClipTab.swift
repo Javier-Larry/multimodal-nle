@@ -1,3 +1,4 @@
+// swiftlint:disable function_body_length
 import SwiftUI
 import TimelineCore
 
@@ -44,6 +45,15 @@ struct MaskClipTab: View {
                     editingMask = mask
                 }
                 .controlSize(.mini)
+                Button(mask.isAnimated ? "重新跟踪" : "跟踪人脸") {
+                    Task { await model.trackSelectedMask(mask) }
+                }
+                .controlSize(.mini)
+                .disabled(
+                    model.isAnalyzing
+                        || clip.sourceKind != .video
+                        || model.assetURLs[clip.assetID] == nil
+                )
                 Button(role: .destructive) {
                     removeMask(mask)
                 } label: {
@@ -71,6 +81,18 @@ struct MaskClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.mini)
+            if mask.isAnimated {
+                HStack {
+                    Text("路径关键帧 \(mask.keyframes.count)")
+                        .font(.system(size: 9))
+                        .foregroundStyle(EditorPalette.secondaryText)
+                    Spacer()
+                    Button("清除动画") {
+                        model.clearSelectedMaskAnimation(mask)
+                    }
+                    .controlSize(.mini)
+                }
+            }
         }
         .padding(8)
         .background(
@@ -153,3 +175,5 @@ struct MaskPreset {
         }
     }
 }
+
+// swiftlint:enable function_body_length

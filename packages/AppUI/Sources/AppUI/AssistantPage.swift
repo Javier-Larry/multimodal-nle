@@ -8,7 +8,7 @@ import TimelineCore
 /// without approval.
 struct AssistantPage: View {
     @ObservedObject var model: TimelineDemoModel
-    @StateObject var settings = LLMSettingsStore()
+    @ObservedObject var settings: LLMSettingsStore
     enum PageMode: String, CaseIterable {
         case template = "模板"
         case free = "自由主题"
@@ -16,7 +16,7 @@ struct AssistantPage: View {
     }
 
     @State var draft = ""
-    @State private var mode: PageMode = .template
+    @State var mode: PageMode = .template
     @State private var template: EditTemplateKind = .review
     @State private var talkID: AssetID?
     @State private var musicID: AssetID?
@@ -42,7 +42,11 @@ struct AssistantPage: View {
         }
         .background(EditorPalette.background)
         .sheet(isPresented: $showsSettings) {
-            LLMSettingsView(store: settings) { showsSettings = false }
+            LLMSettingsView(
+                store: settings,
+                onVerify: { key in await model.verifyDeepSeekKey(key) },
+                onClose: { showsSettings = false }
+            )
         }
     }
 
@@ -97,6 +101,9 @@ struct AssistantPage: View {
                     }
                 }
             }
+            if !settings.isReady, mode != .template {
+                connectBanner
+            }
             composer
         }
     }
@@ -122,11 +129,7 @@ struct AssistantPage: View {
                 .buttonStyle(.plain)
                 .disabled(!canSend)
             }
-            Text(
-                mode == .agent
-                    ? "剪辑指令需要云端或自定义端点；key 存 Keychain，只在点发送时使用。"
-                    : "本地模式无需 key；云端调用只在点发送时发生，key 存 Keychain。"
-            )
+            Text(composerNote)
             .font(.system(size: 9))
             .foregroundStyle(EditorPalette.tertiaryText)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,6 +138,19 @@ struct AssistantPage: View {
         .overlay(alignment: .top) {
             Rectangle().fill(EditorPalette.stroke).frame(height: 1)
         }
+    }
+
+    private var composerNote: String {
+        if mode == .template {
+            return "模板生成不需要模型或 key。"
+        }
+        if !settings.isReady {
+            return "还没有连接 DeepSeek：在设置里验证 API key 后，AI 功能才可用。"
+        }
+        if mode == .agent {
+            return "剪辑指令会把指令、时间线摘要与素材信息发给 DeepSeek；应用前先看候选，应用后可一次撤销。"
+        }
+        return "会把主题、素材目录与可选抽帧发给 DeepSeek；生成的是候选，应用前不会改时间线。"
     }
 
     private func send() {
@@ -148,6 +164,13 @@ struct AssistantPage: View {
         }
         if mode == .template {
             sendTemplate(text: text)
+            return
+        }
+        guard settings.isReady else {
+            model.appendAssistantMessage(
+                .assistant,
+                "还不能调用模型：\(settings.statusText)。请先在 AI 模型设置里连接 DeepSeek。"
+            )
             return
         }
         let prompt = theme.isEmpty ? text : "\(text)\n主题：\(theme)"
@@ -164,7 +187,8 @@ struct AssistantPage: View {
                         baseURL: settings.baseURL,
                         includeImages: settings.includeImages
                     ),
-                    apiKey: settings.apiKey
+                    apiKey: settings.apiKey,
+                    allowCloud: settings.cloudAllowed
                 )
             )
             model.appendAssistantGenerationReply()
@@ -330,19 +354,16 @@ extension AssistantPage {
             }
         }
         commonStyleControls
-        Text("模板生成本地运行，不需要 key。")
+        Text("模板生成不需要 key。")
             .font(.system(size: 9))
             .foregroundStyle(EditorPalette.tertiaryText)
     }
 
     @ViewBuilder
     private var freeControls: some View {
-        Picker("厂商", selection: $settings.kind) {
-            ForEach(LLMProviderKind.allCases, id: \.self) { value in
-                Text(value.displayName).tag(value)
-            }
-        }
-        .controlSize(.small)
+        Text("模型：\(settings.kind.displayName) · \(settings.model)")
+            .font(.system(size: 9))
+            .foregroundStyle(EditorPalette.tertiaryText)
         TextField("主题 / 提示词", text: $theme, axis: .vertical)
             .textFieldStyle(.roundedBorder)
             .lineLimit(2...4)

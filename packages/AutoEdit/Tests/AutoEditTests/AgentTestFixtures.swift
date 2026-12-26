@@ -59,7 +59,8 @@ func makeAgentProject() throws -> AgentProjectFixture {
 
 func agentRequest(
     _ instruction: String,
-    fixture: AgentProjectFixture
+    fixture: AgentProjectFixture,
+    hostTools: AgentHostToolContext? = nil
 ) -> EditAgentRequest {
     EditAgentRequest(
         instruction: instruction,
@@ -75,7 +76,8 @@ func agentRequest(
         ],
         provider: LLMProviderSettings(kind: .custom, model: "scripted"),
         apiKey: "test",
-        frameRate: (try? agentTime(30)) ?? .zero
+        frameRate: (try? agentTime(30)) ?? .zero,
+        hostTools: hostTools
     )
 }
 

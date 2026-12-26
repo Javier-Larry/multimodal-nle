@@ -23,6 +23,7 @@ enum AgentInstructionRunner {
         let assetURLs: [AssetID: URL]
         let settings: LLMProviderSettings
         let key: String
+        let searchKey: String
         let client: AgentClient
         let sidecar: AgentSidecar
     }
@@ -66,6 +67,7 @@ enum AgentInstructionRunner {
     }
 
     @MainActor
+    // swiftlint:disable:next function_body_length
     private static func prepare(_ options: AgentOptions) async throws -> Context {
         guard let inputURL = options.inputURL else {
             throw RunError.missingInput
@@ -73,10 +75,15 @@ enum AgentInstructionRunner {
         guard options.provider != .local else {
             throw RunError.localProvider
         }
-        guard let key = ProcessInfo.processInfo.environment[options.apiKeyEnv],
-              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let key = (ProcessInfo.processInfo.environment[options.apiKeyEnv] ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if options.provider.needsKey, key.isEmpty {
             throw AgentRunError.missingKey(options.apiKeyEnv)
         }
+        let searchKey = (
+            ProcessInfo.processInfo.environment[options.searchAPIKeyEnv]
+                ?? (options.provider == .deepseek ? key : "")
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
         guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
             throw AgentRunError.repoNotFound
         }
@@ -113,6 +120,7 @@ enum AgentInstructionRunner {
             assetURLs: loaded.assets,
             settings: settings,
             key: key,
+            searchKey: searchKey,
             client: client,
             sidecar: sidecar
         )
@@ -129,6 +137,20 @@ enum AgentInstructionRunner {
             temperature: 0.3,
             maxOutputTokens: 1500
         )
+        let bridge = context.searchKey.isEmpty
+            ? nil
+            : AgentWebSearchBridge(client: context.client, apiKey: context.searchKey)
+        var webSearch: AgentWebSearchHandler?
+        if let bridge {
+            webSearch = { query in
+                try bridge.search(query)
+            }
+        }
+        let hostTools = AgentHostToolContext(
+            sandboxDirectory: context.options.inputURL?.deletingLastPathComponent(),
+            allowNetwork: true,
+            webSearch: webSearch
+        )
         let request = EditAgentRequest(
             instruction: instruction,
             project: context.project,
@@ -144,6 +166,7 @@ enum AgentInstructionRunner {
             maxReviewRounds: 1,
             temperature: 0.3,
             maxOutputTokens: 1500,
+            hostTools: hostTools,
             onDelta: { text in
                 FileHandle.standardOutput.write(Data(text.utf8))
             }

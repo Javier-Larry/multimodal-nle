@@ -68,6 +68,22 @@ extension TemplateRunner {
                 EditTime.seconds(planned.plan.totalDuration)
             )
         )
+        if let fit = planned.score.blueprintFit {
+            print(String(format: "蓝图符合度 %.2f", fit))
+            for finding in planned.score.blueprintFindings ?? [] {
+                print("蓝图提示：[\(finding.severity.rawValue)] \(finding.message)")
+            }
+        }
+        if let structure = planned.plan.musicStructure {
+            let labels = structure.sections.map(\.label.rawValue).joined(separator: " → ")
+            print(
+                String(
+                    format: "音乐结构 %.2f 置信度 · %@",
+                    structure.confidence,
+                    labels
+                )
+            )
+        }
         if planned.failures.isEmpty {
             print("结构 gate：通过")
         } else {

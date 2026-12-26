@@ -120,6 +120,7 @@ extension TimelineDemoModel {
             color: clip.color,
             lut: clip.lut,
             chromaKey: clip.chromaKey,
+            secondaryGrade: clip.secondaryGrade,
             masks: clip.masks
         )
     }

@@ -9,6 +9,7 @@ public final class EditAgentSession {
     let conversation: AgentConversation
     let configuration: EditAgentRequest
     let tools: [AgentToolDefinition]
+    let hostToolRunner: AgentHostToolRunner
     var engine: ToolEngine
     var messages: [AgentMessage]
     var usage: AgentUsage = .zero
@@ -18,7 +19,9 @@ public final class EditAgentSession {
     public init(request: EditAgentRequest, conversation: AgentConversation) {
         self.configuration = request
         self.conversation = conversation
-        self.tools = ToolCatalog.all.map(AgentToolDefinition.init)
+        let runner = AgentHostToolRunner(context: request.hostTools ?? AgentHostToolContext())
+        self.hostToolRunner = runner
+        self.tools = ToolCatalog.all.map(AgentToolDefinition.init) + runner.tools
         self.engine = ToolEngine(
             project: request.project,
             timelineVersion: request.timelineVersion
@@ -29,7 +32,8 @@ public final class EditAgentSession {
                 content: EditAgentPrompt.system(
                     tools: tools,
                     frameRate: request.frameRate,
-                    maximumSteps: request.maxSteps
+                    maximumSteps: request.maxSteps,
+                    hostToolLines: runner.promptLines
                 )
             )
         ]
@@ -86,7 +90,8 @@ public final class EditAgentSession {
         return StructuralEvaluator.findings(
             sequence: sequence,
             aspectRatio: configuration.aspectRatio,
-            frameRate: configuration.frameRate
+            frameRate: configuration.frameRate,
+            blueprint: configuration.blueprint
         )
     }
 

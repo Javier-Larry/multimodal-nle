@@ -6,7 +6,10 @@ from agent_service.providers import (
     AnthropicProvider,
     GeminiProvider,
     OpenAICompatibleProvider,
+    ProviderError,
     StoryboardImage,
+    _http_error,
+    effective_provider_config,
 )
 
 
@@ -40,6 +43,40 @@ def config(kind: str, include_images: bool = True) -> ProviderConfig:
 
 def image() -> StoryboardImage:
     return StoryboardImage(label="a", media_type="image/jpeg", data=b"abc")
+
+
+def test_deepseek_image_requests_use_the_vision_model() -> None:
+    deepseek = ProviderConfig.model_validate(
+        {
+            "kind": "deepseek",
+            "model": "deepseek-chat",
+            "api_key": "sk-test",
+            "include_images": True,
+        }
+    )
+    with_images = effective_provider_config(deepseek, has_images=True)
+    assert with_images.model == "deepseek-flash"
+    assert effective_provider_config(deepseek, has_images=False).model == "deepseek-chat"
+    # Only DeepSeek's default text model is redirected.
+    assert effective_provider_config(config("openai"), has_images=True).model == "model-1"
+    custom = deepseek.model_copy(update={"model": "deepseek-reasoner"})
+    assert effective_provider_config(custom, has_images=True).model == "deepseek-reasoner"
+
+
+def test_common_http_failures_are_actionable() -> None:
+    cases = {
+        401: ("invalid_api_key", "无效"),
+        402: ("insufficient_balance", "余额"),
+        429: ("rate_limited", "频繁"),
+        503: ("provider_unavailable", "不可用"),
+    }
+    for status, (code, hint) in cases.items():
+        error: ProviderError = _http_error(status, "detail")
+        assert error.code == code
+        assert hint in error.message
+    generic = _http_error(400, "bad request")
+    assert generic.code == "http_error"
+    assert "bad request" in generic.message
 
 
 def test_openai_compatible_payload() -> None:

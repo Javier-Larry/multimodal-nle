@@ -1,13 +1,13 @@
 import Foundation
 
-extension EditFinding.Code {
+public extension EditFinding.Code {
     /// Findings that come from text layout; they are what `requireCleanText`
     /// gates on.
     public var isTextLayout: Bool {
         switch self {
         case .textReadingSpeed, .textOverlap, .textOverflow, .textUnsafe:
             true
-        case .jumpCut, .flashFrame, .lateHook:
+        default:
             false
         }
     }

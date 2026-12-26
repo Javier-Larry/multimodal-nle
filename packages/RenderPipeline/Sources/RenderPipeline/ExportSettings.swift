@@ -162,4 +162,6 @@ public struct ExportResult: Hashable, Sendable {
     public let frameRate: RationalTime
     public let duration: RationalTime
     public let fileSize: Int64
+    /// EBU R128 measurement of the written file, when it has an audio track.
+    public let loudness: LoudnessReport?
 }

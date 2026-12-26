@@ -175,6 +175,10 @@ public final class SemanticSidecar {
     }
 
     private func applyCacheDefaults(_ environment: inout [String: String]) {
+        // Finder-launched apps get launchd's minimal PATH. Include the usual
+        // package-manager locations so a non-repo-local uv can still be found.
+        let path = environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        environment["PATH"] = path + ":/opt/homebrew/bin:/usr/local/bin"
         let cache = repoRoot.appendingPathComponent("tools/.cache")
         let toolchain = repoRoot.appendingPathComponent("tools/.toolchain")
         let defaults = [

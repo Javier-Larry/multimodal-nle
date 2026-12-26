@@ -17,6 +17,7 @@ struct MetalRenderLayer: Sendable {
     let lut: LUTTable?
     let lutStrength: Float
     let chromaKey: ClipChromaKey?
+    let secondary: ClipSecondaryGrade?
     let mask: MaskCoverage?
 
     func evaluatedTransform(at compositionTime: CMTime) -> ClipTransform {
@@ -45,6 +46,8 @@ struct MetalTransitionLayer: Sendable {
     let toLUTStrength: Float
     let fromChromaKey: ClipChromaKey?
     let toChromaKey: ClipChromaKey?
+    let fromSecondary: ClipSecondaryGrade?
+    let toSecondary: ClipSecondaryGrade?
     let fromMask: MaskCoverage?
     let toMask: MaskCoverage?
     let kind: TransitionKind
@@ -166,6 +169,7 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
                     lut: layer.lut,
                     lutStrength: layer.lutStrength,
                     chromaKey: layer.chromaKey,
+                    secondary: layer.secondary,
                     mask: layer.mask
                 )
             )
@@ -187,6 +191,7 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
                 lut: layer.lut,
                 lutStrength: layer.lutStrength,
                 chromaKey: layer.chromaKey,
+                secondary: layer.secondary,
                 mask: layer.mask
             )
         )
@@ -226,6 +231,8 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
                 toLUTStrength: layer.toLUTStrength,
                 fromChromaKey: layer.fromChromaKey,
                 toChromaKey: layer.toChromaKey,
+                fromSecondary: layer.fromSecondary,
+                toSecondary: layer.toSecondary,
                 fromMask: layer.fromMask,
                 toMask: layer.toMask,
                 kind: layer.kind,

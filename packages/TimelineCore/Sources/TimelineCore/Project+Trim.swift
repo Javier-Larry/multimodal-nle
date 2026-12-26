@@ -82,7 +82,10 @@ extension Project {
             color: clip.color,
             lut: clip.lut,
             chromaKey: clip.chromaKey,
-            masks: clip.masks
+            secondaryGrade: clip.secondaryGrade,
+            masks: try clip.masks.map {
+                try $0.windowed(window, oldDuration: clip.destRange.duration)
+            }
         )
     }
 

@@ -28,6 +28,7 @@ struct AgentOptions {
     let model: String
     let baseURL: String
     let apiKeyEnv: String
+    let searchAPIKeyEnv: String
     let assetURLs: [URL]
     let musicURL: URL?
     let targetDuration: RationalTime
@@ -40,7 +41,8 @@ struct AgentOptions {
     let reportURL: URL
 
     private static let allowedFlags: Set<String> = [
-        "--provider", "--model", "--base-url", "--api-key-env", "--theme",
+        "--provider", "--model", "--base-url", "--api-key-env", "--search-api-key-env",
+        "--theme",
         "--assets", "--music", "--duration", "--style", "--pacing",
         "--frame-rate", "--storyboard-frames", "--title", "--instruction",
         "--input", "--candidates", "--review-frames",
@@ -67,6 +69,10 @@ struct AgentOptions {
         self.model = planner.model
         self.baseURL = planner.baseURL
         self.apiKeyEnv = planner.apiKeyEnv
+        self.searchAPIKeyEnv = try OptionParsing.single(
+            values,
+            "--search-api-key-env"
+        ) ?? "DEEPSEEK_API_KEY"
         let assets = try OptionParsing.assets(values)
         if editMode.instruction == nil, assets.isEmpty {
             throw ParseError.message("缺少 --assets")
@@ -234,7 +240,7 @@ private enum OptionParsing {
         let raw = try single(values, "--provider") ?? LLMProviderKind.local.rawValue
         guard let provider = LLMProviderKind(rawValue: raw) else {
             throw AgentOptions.ParseError.message(
-                "--provider 只支持 local/openai/anthropic/deepseek/gemini/custom"
+                "--provider 只支持 local/openai/anthropic/deepseek/gemini/custom/ollama"
             )
         }
         return provider

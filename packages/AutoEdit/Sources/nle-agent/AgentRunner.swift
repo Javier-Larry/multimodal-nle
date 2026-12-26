@@ -212,8 +212,9 @@ enum AgentRunner {
         brief: CreativeBrief,
         repoRoot: URL
     ) async throws -> Outcome {
-        guard let key = ProcessInfo.processInfo.environment[options.apiKeyEnv],
-              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let key = (ProcessInfo.processInfo.environment[options.apiKeyEnv] ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if options.provider.needsKey, key.isEmpty {
             throw AgentRunError.missingKey(options.apiKeyEnv)
         }
         let media = catalog.assets.map { asset in

@@ -60,6 +60,7 @@ extension Clip {
         let color: ClipColorGrade
         let lut: ClipLUT?
         let chromaKey: ClipChromaKey?
+        let secondaryGrade: ClipSecondaryGrade?
         let masks: [ClipMask]
 
         var isRenderableByPlacement: Bool {
@@ -72,6 +73,7 @@ extension Clip {
                 && color.isIdentity
                 && lut == nil
                 && chromaKey == nil
+                && secondaryGrade == nil
                 && masks.isEmpty
         }
     }

@@ -34,6 +34,7 @@ public struct CompositionSegment: Hashable, Sendable {
     public let color: ClipColorGrade
     public let lut: ClipLUT?
     public let chromaKey: ClipChromaKey?
+    public let secondaryGrade: ClipSecondaryGrade?
     public let masks: [ClipMask]
 
     public init(
@@ -51,6 +52,7 @@ public struct CompositionSegment: Hashable, Sendable {
         color: ClipColorGrade = .identity,
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
+        secondaryGrade: ClipSecondaryGrade? = nil,
         masks: [ClipMask] = []
     ) {
         self.assetID = assetID
@@ -67,6 +69,7 @@ public struct CompositionSegment: Hashable, Sendable {
         self.color = color
         self.lut = lut
         self.chromaKey = chromaKey
+        self.secondaryGrade = secondaryGrade
         self.masks = masks
     }
 }
@@ -236,6 +239,7 @@ public struct CompositionPlan: Hashable, Sendable {
             color: segment.color,
             lut: segment.lut,
             chromaKey: segment.chromaKey,
+            secondaryGrade: segment.secondaryGrade,
             masks: segment.masks
         )
     }
@@ -263,6 +267,7 @@ public struct CompositionPlan: Hashable, Sendable {
             && last.color == segment.color
             && last.lut == segment.lut
             && last.chromaKey == segment.chromaKey
+            && last.secondaryGrade == segment.secondaryGrade
             && last.masks == segment.masks
         guard isContiguous else {
             segments.append(segment)
@@ -285,6 +290,7 @@ public struct CompositionPlan: Hashable, Sendable {
             color: last.color,
             lut: last.lut,
             chromaKey: last.chromaKey,
+            secondaryGrade: last.secondaryGrade,
             masks: last.masks
         )
     }
@@ -305,6 +311,7 @@ public struct CompositionPlan: Hashable, Sendable {
             color: clip.color,
             lut: clip.lut,
             chromaKey: clip.chromaKey,
+            secondaryGrade: clip.secondaryGrade,
             masks: clip.masks
         )
     }

@@ -8,6 +8,7 @@ import TimelineCore
 @MainActor
 public final class PlaybackController {
     public let player = AVPlayer()
+    public let audioMeter = AudioLevelMeter()
 
     private let builder = AVCompositionBuilder()
     private var generation = 0
@@ -30,6 +31,8 @@ public final class PlaybackController {
         )
         guard current == generation else { return }
 
+        audioMeter.reset()
+        audioMeter.attach(to: item)
         player.replaceCurrentItem(with: item)
         seek(to: time)
         if autoplay {
@@ -49,5 +52,11 @@ public final class PlaybackController {
         generation += 1
         player.pause()
         player.replaceCurrentItem(with: nil)
+        audioMeter.reset()
+    }
+
+    /// Current peak levels for the transport meter.
+    public var audioLevels: AudioLevels {
+        audioMeter.levels
     }
 }

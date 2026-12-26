@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import Darwin
 import EditTools
 import Foundation
@@ -78,6 +79,29 @@ private struct ShutdownWireRequest: Encodable {
     let method = "shutdown"
 }
 
+private struct CheckWireRequest: Encodable {
+    let method = "check"
+    let provider: ProviderWire
+}
+
+private struct WebSearchWireRequest: Encodable {
+    let method = "web_search"
+    let apiKey: String
+    let query: String
+    let count: Int
+    let needContent: Bool
+    let baseURL: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case method
+        case apiKey = "api_key"
+        case query
+        case count
+        case needContent = "need_content"
+        case baseURL = "base_url"
+    }
+}
+
 /// Newline-delimited JSON client for the agent sidecar. The API key is sent per
 /// request from Keychain and is never written by the sidecar.
 public final class AgentClient {
@@ -102,6 +126,15 @@ public final class AgentClient {
             let providers: [String]
         }
         return try Self.decode(Payload.self, from: data).providers
+    }
+
+    /// Asks the sidecar to make one minimal request with the supplied key.
+    /// Throws `AgentClientError.server` for a rejected key or provider error.
+    public func check(
+        provider: LLMProviderSettings,
+        apiKey: String
+    ) throws {
+        _ = try send(CheckWireRequest(provider: Self.wire(provider, apiKey: apiKey)))
     }
 
     public func plan(
@@ -135,6 +168,22 @@ public final class AgentClient {
 
     public func shutdown() throws {
         try send(ShutdownWireRequest())
+    }
+
+    public func webSearch(
+        query: AgentWebSearchQuery,
+        apiKey: String,
+        baseURL: String = "https://api.deepseek.com/v1"
+    ) throws -> AgentWebSearchResult {
+        let request = WebSearchWireRequest(
+            apiKey: apiKey,
+            query: query.query,
+            count: query.count,
+            needContent: query.needContent,
+            baseURL: baseURL
+        )
+        let data = try send(request)
+        return try Self.decode(AgentWebSearchResult.self, from: data)
     }
 
     // MARK: - Transport
@@ -374,6 +423,13 @@ extension AgentClient {
         return try Self.decode(AgentCritique.self, from: data)
     }
 
+    /// Narrow two-phase blind council call: proposals never carry tools or
+    /// timeline edits, and invalid proposal JSON is dropped by the sidecar.
+    func council(_ request: CouncilWireRequest) throws -> CouncilWireResponse {
+        let data = try send(request)
+        return try Self.decode(CouncilWireResponse.self, from: data)
+    }
+
     static func wire(_ provider: LLMProviderSettings, apiKey: String) -> ProviderWire {
         ProviderWire(
             kind: provider.kind.rawValue,
@@ -392,3 +448,5 @@ extension AgentClient {
         return data
     }
 }
+
+// swiftlint:enable file_length

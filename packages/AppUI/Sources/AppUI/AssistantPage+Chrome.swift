@@ -9,9 +9,13 @@ extension AssistantPage {
             Text("AI 剪辑对话")
                 .font(.system(size: 13, weight: .semibold))
             Spacer()
-            Text(settings.kind.displayName)
+            Text("\(settings.kind.displayName) · \(settings.statusText)")
                 .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .foregroundStyle(
+                    settings.isReady
+                        ? EditorPalette.tertiaryText
+                        : Color.orange
+                )
             Button {
                 showsSettings = true
             } label: {
@@ -47,8 +51,35 @@ extension AssistantPage {
     }
 
     var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasText = !draft
+            .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let ready = mode == .template || settings.isReady
+        return hasText && ready
             && model.assistantStage == nil && model.agentStage == nil
+    }
+
+    var connectBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "key.fill")
+                .foregroundStyle(EditorPalette.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("先连接 DeepSeek")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("这个预览版的 AI 功能需要联网和 DeepSeek API key。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.secondaryText)
+            }
+            Spacer()
+            Button("验证并连接…") { showsSettings = true }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 8).fill(EditorPalette.accentSoft)
+        )
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
     }
 
 }

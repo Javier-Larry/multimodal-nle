@@ -9,7 +9,8 @@ extension StructuralEvaluator {
         sequence: Sequence,
         aspectRatio: Double = 16.0 / 9.0,
         frameRate: RationalTime? = nil,
-        maximumHookSeconds: Double? = nil
+        maximumHookSeconds: Double? = nil,
+        blueprint: EditBlueprint? = nil
     ) -> [EditFinding] {
         let primaryShots = sortedShots(in: primaryVideoTrack(in: sequence))
         var results = jumpCutFindings(primaryShots)
@@ -23,6 +24,9 @@ extension StructuralEvaluator {
             maximumHookSeconds: maximumHookSeconds
         ) {
             results.append(lateHook)
+        }
+        if let blueprint {
+            results.append(contentsOf: blueprintFindings(sequence: sequence, blueprint: blueprint))
         }
         return results.sorted { ($0.timeSeconds ?? -1) < ($1.timeSeconds ?? -1) }
     }

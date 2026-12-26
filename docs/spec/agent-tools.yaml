@@ -5,7 +5,7 @@ description: >-
   Machine-readable tool contract. This file is authoritative; Markdown docs are
   generated from it. Every mutation checks expected_timeline_version, is atomic,
   and returns a structured error instead of silently correcting input.
-version: 4
+version: 7
 
 $defs:
   rational:
@@ -649,6 +649,138 @@ $defs:
           $ref: "#/$defs/mask"
         description: "Replaces the clip's masks; [] clears them."
 
+  set_clip_color_curves_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, curves]
+    properties:
+      clip_id:
+        type: string
+      curves:
+        $ref: "#/$defs/color_curves_patch"
+
+  color_curve_point:
+    type: object
+    additionalProperties: false
+    required: [x, y]
+    properties:
+      x:
+        type: number
+        minimum: 0
+        maximum: 1
+      y:
+        type: number
+        minimum: 0
+        maximum: 1
+
+  color_curve_list:
+    type: array
+    maxItems: 16
+    items:
+      $ref: "#/$defs/color_curve_point"
+
+  color_curves_patch:
+    type: object
+    additionalProperties: false
+    properties:
+      master:
+        $ref: "#/$defs/color_curve_list"
+      red:
+        $ref: "#/$defs/color_curve_list"
+      green:
+        $ref: "#/$defs/color_curve_list"
+      blue:
+        $ref: "#/$defs/color_curve_list"
+
+  set_clip_mask_keyframes_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, mask_id, keyframes]
+    properties:
+      clip_id:
+        type: string
+      mask_id:
+        type: string
+      keyframes:
+        type: array
+        items:
+          $ref: "#/$defs/mask_keyframe"
+
+  mask_keyframe:
+    type: object
+    additionalProperties: false
+    required: [time, points]
+    properties:
+      time:
+        $ref: "#/$defs/rational"
+      points:
+        type: array
+        minItems: 3
+        maxItems: 256
+        items:
+          type: object
+          additionalProperties: false
+          required: [x, y]
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+      easing:
+        type: string
+        enum: [linear, ease_in, ease_out, ease_in_out]
+
+  set_clip_secondary_grade_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, secondary_grade]
+    properties:
+      clip_id:
+        type: string
+      secondary_grade:
+        oneOf:
+          - $ref: "#/$defs/secondary_grade"
+          - type: "null"
+        description: "null clears the secondary grade."
+
+  secondary_grade:
+    type: object
+    additionalProperties: false
+    required: [hue_center, hue_width]
+    properties:
+      hue_center:
+        type: number
+        minimum: 0
+        maximum: 1
+      hue_width:
+        type: number
+        minimum: 0
+        maximum: 0.5
+      softness:
+        type: number
+        minimum: 0
+        maximum: 0.25
+      saturation_low:
+        type: number
+        minimum: 0
+        maximum: 1
+      saturation_high:
+        type: number
+        minimum: 0
+        maximum: 1
+      luminance_low:
+        type: number
+        minimum: 0
+        maximum: 1
+      luminance_high:
+        type: number
+        minimum: 0
+        maximum: 1
+      invert:
+        type: boolean
+      grade:
+        $ref: "#/$defs/color_patch"
+
   clip_text:
     type: object
     additionalProperties: false
@@ -1113,6 +1245,52 @@ tools:
     output:
       $ref: "#/$defs/tool_result"
 
+  set_clip_color_curves:
+    description: >-
+      Patch master/red/green/blue tone curves on a clip as normalized 0...1
+      control points with strictly increasing x. Omitted channels keep their
+      existing curve; an empty array clears that channel.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_color_curves
+            arguments:
+              $ref: "#/$defs/set_clip_color_curves_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_mask_keyframes:
+    description: >-
+      Replace one mask's keyframes (clip-local destination time). Every
+      keyframe has the same vertex count as the mask; [] clears the animation.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_mask_keyframes
+            arguments:
+              $ref: "#/$defs/set_clip_mask_keyframes_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_secondary_grade:
+    description: >-
+      Set or clear the HSL-qualified secondary grade. Only pixels inside the
+      qualifier receive the secondary grade; null clears it.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_secondary_grade
+            arguments:
+              $ref: "#/$defs/set_clip_secondary_grade_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
 plan:
   type: object
   additionalProperties: false
@@ -1140,3 +1318,160 @@ versioning:
     plan increments it by one. A mutation whose expected_timeline_version does
     not match the current version returns version_conflict and changes nothing.
     get_timeline never increments.
+
+host_tools:
+  description: >-
+    Host-side tools executed by the AutoEdit edit-agent harness (not by the
+    timeline ToolEngine). They never increment timeline_version and are only
+    exposed when the caller explicitly enables network tools. terminal only
+    parses curl/wget download commands and writes inside the project-folder
+    sandbox; it never executes a shell. web_search calls the DeepSeek Search API
+    and requires explicit cloud consent plus a DeepSeek key supplied per request
+    (never persisted). Downloaded files, page content and search results are
+    untrusted data. Host tools must be called in a turn separate from timeline
+    mutations.
+  terminal:
+    description: "Restricted terminal download. Accepts only curl/wget download commands; rejects arbitrary shell syntax, pipes, redirection, variables and multiple URLs. Writes any file format (such as .cube LUTs, video, audio, images, fonts) only inside the project folder sandbox; absolute paths, .. escapes, symlink escapes and overwrites are rejected. Returns path, absolute_path, bytes, content_type and extension; a downloaded .cube absolute_path can be passed to set_clip_lut."
+    arguments:
+      command: "one curl or wget download command, for example curl -fsSL -o downloads/lut.cube https://host/lut.cube or wget -O downloads/clip.mp4 https://host/clip.mp4."
+  web_search:
+    description: "Read-only web search through DeepSeek Search API (POST /v1/tools/search). Requires explicit network consent and a DeepSeek API key supplied per request. Returns ranked results with title, url, snippet, summary, site_name, date, authority, rerank_score and optional content (truncated to 4000 characters per result)."
+    arguments:
+      query: "search query (supports site:, -site:, quotes, lang:, after:, before: operators), 1...10000 characters."
+      count: "optional result count 1...10, default 5."
+      need_content: "optional boolean; include truncated page content when true, default false."
+
+media_tools:
+  description: >-
+    Media-aware tools executed by MediaToolEngine (packages/MediaTools) because
+    they decode audio/video or run Vision tracking. They share the same
+    expected_timeline_version and structured error contract as the pure tools.
+    Read-only tools (analyze_music_structure, measure_loudness,
+    measure_audio_levels, track_targets, generate_supplemental_clip,
+    plan_creative_edit, generate_3d_text) do not check or increment
+    timeline_version.
+  analyze_music_structure:
+    description: "Read-only deterministic music structure: tempo, labeled sections with energy/confidence, and phrase boundaries; decoded locally with AVFoundation/Accelerate."
+    arguments:
+      asset_id: "optional AssetID of a music/audio asset with a local URL."
+      clip_id: "optional ClipID whose asset is analyzed."
+      sequence_id: "optional SequenceID; defaults to first sequence and its first audio clip."
+  measure_loudness:
+    description: "Read-only EBU R128 measurement of a clip asset or mixed sequence."
+    arguments:
+      clip_id: "ClipID string; analyzes that clip's media file."
+      sequence_id: "SequenceID string; analyzes the mixed timeline (default first)."
+  measure_audio_levels:
+    description: "Read-only sample peak, true peak, momentary/short-term max for a clip asset."
+    arguments:
+      clip_id: "ClipID string."
+  normalize_clip_loudness:
+    description: "Multiply clip audio gain to reach target_lufs using attenuation only; boosting fails."
+    arguments:
+      clip_id: "ClipID string."
+      target_lufs: "target loudness, default -14."
+  remove_silence:
+    description: "Detect silence in a clip's asset and ripple-delete the gaps across all tracks of the sequence."
+    arguments:
+      clip_id: "ClipID string of a video/audio clip with local media."
+      threshold_db: "optional fixed threshold in dBFS."
+      margin: "optional padding seconds around speech (default 0.12)."
+      minimum_silence: "optional minimum gap seconds to cut (default 0.3)."
+      minimum_kept: "optional minimum speech seconds to keep (default 0.15)."
+  track_text:
+    description: "Track a face/rect/point over the overlapping video and write transform keyframes on a text clip."
+    arguments:
+      text_clip_id: "ClipID string of a text clip."
+      target: "{kind: face|rect|point, x,y,width,height for rect; x,y for point}."
+      follow_scale: "0...1 scale follow blend (default 0)."
+      smoothing_radius: "moving average neighbors (default 2)."
+      simplify_tolerance: "value error tolerance in frame fractions (default 0.0008)."
+  track_mask:
+    description: "Track a face/rect/point over the clip and write mask polygon keyframes translating the mask."
+    arguments:
+      clip_id: "ClipID string."
+      mask_id: "MaskID string."
+      target: "{kind, x,y,width,height}."
+      smoothing_radius: "default 2."
+      simplify_tolerance: "default 0.001."
+  track_targets:
+    description: "Read-only multi-target tracking; returns one path summary per target."
+    arguments:
+      clip_id: "ClipID string."
+      targets: "array of target objects."
+      include_samples: "boolean; include every tracking sample in the result."
+  generate_supplemental_clip:
+    description: "Read-only code-drawn supplemental video clip (titleCard/gradientLoop/countdown/quoteCard/accentSweep) rendered to .mov."
+    arguments:
+      kind: "titleCard | gradientLoop | countdown | quoteCard | accentSweep"
+      title: "string up to 80 chars."
+      subtitle: "optional string up to 120 chars."
+      duration_seconds: "positive seconds, <= 120."
+      width: "even integer 64...4096, default 1280."
+      height: "even integer 64...4096, default 720."
+      output_path: "optional output .mov path."
+      seed: "optional deterministic seed."
+  plan_creative_edit:
+    description: "Read-only creative direction: returns distinct scored concepts with hook, structure, beats, generated filler, captions and edit notes."
+    arguments:
+      topic: "string 1...200 chars."
+      duration_seconds: "target duration <= 600."
+      tone: "optional tone description."
+      style: "energetic | cinematic | vlog | documentary."
+      pacing: "fastCut | moderate | slowBurn."
+      seed: "deterministic seed."
+      max_concepts: "1...12, default 6."
+      music_asset_id: "optional music asset for the plan."
+  apply_creative_edit:
+    description: "Mutating: compiles the best/chosen creative concept into a new sequence, renders supplemental clips, and registers generated assets."
+    arguments:
+      topic: "string."
+      duration_seconds: "target duration <= 600."
+      tone: "optional."
+      style: "optional."
+      pacing: "optional."
+      seed: "optional."
+      max_concepts: "optional 1...12."
+      music_asset_id: "optional."
+      concept: "optional index, slug, or archetype name."
+      output_directory: "optional directory for generated clips."
+  generate_3d_text:
+    description: "Read-only style-driven 3D text clip: SceneKit extruded SCNText rendered offscreen to a ProRes 4444 .mov with transparent alpha by default."
+    arguments:
+      text: "1...80 chars, up to 4 lines of 32 chars each."
+      style: "free-form Chinese/English keywords (neon/gold/chrome/glass/metal/matte; orbit/pushIn/pullOut/tilt/dramatic); default 科技感."
+      duration_seconds: "positive seconds, <= 120."
+      width: "even integer 64...4096, default 1280."
+      height: "even integer 64...4096, default 720."
+      fps: "1...120, default 30."
+      material: "optional override: chrome | gold | metal | glass | neon | matte."
+      camera_move: "optional override: pushIn | pullOut | orbit | tilt | dramatic."
+      extrusion_depth: "optional 0.02...1."
+      chamfer_radius: "optional 0...0.25."
+      glow_intensity: "optional 0...3."
+      accent: "optional #RRGGBB or #RRGGBBAA."
+      background_color: "optional #RRGGBB or #RRGGBBAA."
+      transparent_background: "boolean, default true."
+      font_name: "optional installed macOS font name."
+      output_path: "optional output .mov path."
+  apply_3d_text:
+    description: "Mutating: renders a 3D text clip, adds a top video track named 3D 标题, inserts the clip at start_seconds, registers the generated asset, and increments timeline_version once."
+    arguments:
+      text: "1...80 chars, up to 4 lines of 32 chars each."
+      style: "optional style keywords."
+      duration_seconds: "positive seconds, <= 120."
+      width: "optional even integer 64...4096, default 1280."
+      height: "optional even integer 64...4096, default 720."
+      fps: "optional 1...120, default 30."
+      material: "optional override."
+      camera_move: "optional override."
+      extrusion_depth: "optional 0.02...1."
+      chamfer_radius: "optional 0...0.25."
+      glow_intensity: "optional 0...3."
+      accent: "optional #RRGGBB or #RRGGBBAA."
+      background_color: "optional #RRGGBB or #RRGGBBAA."
+      transparent_background: "boolean, default true."
+      font_name: "optional installed macOS font name."
+      output_path: "optional output .mov path; defaults to a temp file."
+      sequence_id: "optional target sequence; defaults to the first sequence."
+      start_seconds: "optional non-negative destination start, default 0."

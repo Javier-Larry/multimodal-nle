@@ -27,6 +27,10 @@ let package = Package(
                 "RenderPipeline",
                 .product(name: "TimelineCore", package: "TimelineCore")
             ]
+        ),
+        .executableTarget(
+            name: "nle-loudness",
+            dependencies: ["RenderPipeline"]
         )
     ],
     swiftLanguageModes: [.v6]

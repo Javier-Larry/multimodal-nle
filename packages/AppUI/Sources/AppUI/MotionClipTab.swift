@@ -1,3 +1,5 @@
+// swiftlint:disable type_body_length
+import RenderPipeline
 import SwiftUI
 import TimelineCore
 
@@ -7,12 +9,20 @@ struct MotionClipTab: View {
 
     @State private var property: ClipTransformProperty = .opacity
     @State private var selectedIndex: Int?
+    @State private var targetMode = 0
+    @State private var targetX = 0.5
+    @State private var targetY = 0.5
+    @State private var targetWidth = 0.2
+    @State private var targetHeight = 0.2
 
     var body: some View {
         VStack(spacing: 10) {
             manualSection
             presets
             stabilization
+            if clip.sourceKind == .text {
+                textTracking
+            }
         }
         .onChange(of: clip.id) { _, _ in
             selectedIndex = nil
@@ -145,6 +155,58 @@ struct MotionClipTab: View {
         }
     }
 
+    private var textTracking: some View {
+        InspectorSection("文字追踪") {
+            Picker("目标", selection: $targetMode) {
+                Text("最大人脸").tag(0)
+                Text("画面中心点").tag(1)
+                Text("自定义矩形").tag(2)
+            }
+            .pickerStyle(.menu)
+            .font(.system(size: 11))
+            if targetMode == 1 {
+                InspectorSlider("X", range: 0...1, value: targetX) { targetX = $0 }
+                InspectorSlider("Y", range: 0...1, value: targetY) { targetY = $0 }
+            }
+            if targetMode == 2 {
+                InspectorSlider("X", range: 0...0.9, value: targetX) { targetX = $0 }
+                InspectorSlider("Y", range: 0...0.9, value: targetY) { targetY = $0 }
+                InspectorSlider("宽", range: 0.05...0.8, value: targetWidth) { targetWidth = $0 }
+                InspectorSlider("高", range: 0.05...0.8, value: targetHeight) { targetHeight = $0 }
+            }
+            Button {
+                Task { await model.trackSelectedTextToVideo(target: trackingTarget) }
+            } label: {
+                Label(
+                    model.isAnalyzing ? "正在追踪…" : "开始文字追踪",
+                    systemImage: "scope"
+                )
+                .font(.system(size: 10))
+            }
+            .controlSize(.small)
+            .disabled(model.isAnalyzing)
+            InspectorHint("追踪人脸、中心点或自定义矩形，把移动写成文字片段的位置关键帧；不改源素材，可 undo。")
+        }
+    }
+
+    private var trackingTarget: TrackingTarget {
+        switch targetMode {
+        case 1:
+            .point(CGPoint(x: targetX, y: targetY))
+        case 2:
+            .rect(
+                CGRect(
+                    x: targetX,
+                    y: targetY,
+                    width: targetWidth,
+                    height: targetHeight
+                )
+            )
+        default:
+            .face
+        }
+    }
+
     private var presets: some View {
         InspectorSection("预设") {
             HStack(spacing: 6) {
@@ -256,3 +318,5 @@ private struct EasingPicker: View {
         .controlSize(.small)
     }
 }
+
+// swiftlint:enable type_body_length

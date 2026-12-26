@@ -53,6 +53,8 @@ struct TransportBar: View {
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(EditorPalette.tertiaryText)
                 .frame(width: 92, alignment: .trailing)
+
+            AudioLevelMeterView(model: model)
         }
         .controlSize(.small)
     }
@@ -60,5 +62,34 @@ struct TransportBar: View {
     private func timecode(_ seconds: Double) -> String {
         let fps = Double(model.project.frameRate.num) / Double(model.project.frameRate.den)
         return TimelineTimecode.string(seconds: seconds, frameRate: fps)
+    }
+}
+
+private struct AudioLevelMeterView: View {
+    @ObservedObject var model: TimelineDemoModel
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { _ in
+            let levels = model.playback.audioLevels
+            HStack(alignment: .bottom, spacing: 2) {
+                bar(level: levels.displayLeft)
+                bar(level: levels.displayRight)
+            }
+            .frame(width: 12, height: 16, alignment: .bottom)
+            .help("实时音频峰值")
+        }
+    }
+
+    private func bar(level: Float) -> some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(level > 0.85 ? Color.red : Color.green.opacity(0.85))
+                    .frame(height: max(geometry.size.height * CGFloat(level), 1))
+            }
+        }
+        .frame(width: 4, height: 16)
+        .background(Color.white.opacity(0.08))
     }
 }

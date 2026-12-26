@@ -18,6 +18,8 @@ tools/.cache/
 tools/.backup/
 tools/.share/
 tools/.config/
+# Machine-specific shim for the repo-local Python; create locally if needed.
+tools/bin/python3.12
 
 # Python
 .venv/

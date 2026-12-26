@@ -13,6 +13,10 @@ extension TimelineDemoModel {
         let assets: [AgentAsset]
         let provider: LLMProviderSettings
         let key: String
+        let allowCloud: Bool
+        let sandboxDirectory: URL?
+        let webSearchAPIKey: String
+        let allowNetworkTools: Bool
         let count: Int
         let repoRoot: URL
         let onDelta: @Sendable (Int, String) -> Void
@@ -25,14 +29,20 @@ extension TimelineDemoModel {
         _ instruction: String,
         candidateCount: Int,
         provider: LLMProviderSettings,
-        apiKey: String?
+        apiKey: String?,
+        allowCloud: Bool = true,
+        webSearchAPIKey: String? = nil,
+        allowNetworkTools: Bool = false
     ) async {
         resetAgentRun()
         guard let setup = await makeAgentSetup(
             instruction,
             candidateCount: candidateCount,
             provider: provider,
-            apiKey: apiKey
+            apiKey: apiKey,
+            allowCloud: allowCloud,
+            webSearchAPIKey: webSearchAPIKey,
+            allowNetworkTools: allowNetworkTools
         ) else { return }
         agentStage = "连接 \(provider.kind.displayName)…"
         do {
@@ -63,23 +73,31 @@ extension TimelineDemoModel {
         agentStreamingText = ""
     }
 
+    // swiftlint:disable:next function_parameter_count
     private func makeAgentSetup(
         _ instruction: String,
         candidateCount: Int,
         provider: LLMProviderSettings,
-        apiKey: String?
+        apiKey: String?,
+        allowCloud: Bool,
+        webSearchAPIKey: String?,
+        allowNetworkTools: Bool
     ) async -> AgentRunSetup? {
         guard let sequence = currentSequence else {
             agentError = "当前没有可编辑的序列。"
             return nil
         }
         guard provider.kind != .local else {
-            agentError = "剪辑指令需要云端模型或自定义端点；本地模式只用于生成初剪。"
+            agentError = "剪辑指令只支持 DeepSeek。请在 AI 模型设置里连接 DeepSeek。"
+            return nil
+        }
+        guard allowCloud else {
+            agentError = "还没有连接 DeepSeek：请先在 AI 模型设置里验证 API key。"
             return nil
         }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !key.isEmpty || provider.kind == .custom else {
-            agentError = "先在这个厂商的设置里填入 API key。"
+        guard !key.isEmpty || !provider.kind.needsKey else {
+            agentError = "请先连接 DeepSeek 并填入 API key。"
             return nil
         }
         guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
@@ -105,12 +123,18 @@ extension TimelineDemoModel {
             assets: await makeAgentAssets(),
             provider: provider,
             key: key,
+            allowCloud: allowCloud,
+            sandboxDirectory: projectURL?.deletingLastPathComponent(),
+            webSearchAPIKey: webSearchAPIKey?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            allowNetworkTools: allowNetworkTools,
             count: max(1, min(3, candidateCount)),
             repoRoot: repoRoot,
             onDelta: onDelta
         )
     }
 
+    // swiftlint:disable:next function_body_length
     private nonisolated static func performAgentRun(
         _ setup: AgentRunSetup
     ) async throws -> [EditAgentOutcome] {
@@ -122,11 +146,30 @@ extension TimelineDemoModel {
             let conversation = CloudAgentConversation(
                 client: client,
                 provider: setup.provider,
-                apiKey: setup.key.isEmpty ? "local" : setup.key,
+                apiKey: setup.key,
                 temperature: 0.3,
                 maxOutputTokens: 1500
             )
             let agent = EditAgent(conversation: conversation)
+            let bridge = setup.webSearchAPIKey.isEmpty
+                ? nil
+                : AgentWebSearchBridge(
+                    client: client,
+                    apiKey: setup.webSearchAPIKey
+                )
+            var webSearch: AgentWebSearchHandler?
+            if let bridge {
+                webSearch = { query in
+                    try bridge.search(query)
+                }
+            }
+            let hostTools = AgentHostToolContext(
+                sandboxDirectory: setup.allowNetworkTools
+                    ? setup.sandboxDirectory
+                    : nil,
+                allowNetwork: setup.allowNetworkTools,
+                webSearch: webSearch
+            )
             var results: [EditAgentOutcome] = []
             for index in 0..<setup.count {
                 let request = EditAgentRequest(
@@ -135,7 +178,7 @@ extension TimelineDemoModel {
                     sequenceID: setup.sequenceID,
                     assets: setup.assets,
                     provider: setup.provider,
-                    apiKey: setup.key.isEmpty ? "local" : setup.key,
+                    apiKey: setup.key,
                     frameRate: setup.frameRate,
                     style: .vlog,
                     pacing: .moderate,
@@ -144,6 +187,7 @@ extension TimelineDemoModel {
                     maxReviewRounds: 1,
                     temperature: 0.3,
                     maxOutputTokens: 1500,
+                    hostTools: hostTools,
                     onDelta: { text in setup.onDelta(index, text) }
                 )
                 results.append(try agent.run(request))
@@ -154,18 +198,23 @@ extension TimelineDemoModel {
 
     /// Deterministic review always runs; vision review needs a provider that
     /// accepts image paths over the sidecar.
-    public func reviewAgentCandidate(
+    public func reviewAgentCandidate( // swiftlint:disable:this function_body_length
         _ candidate: AgentEditCandidate,
         provider: LLMProviderSettings,
-        apiKey: String?
+        apiKey: String?,
+        allowCloud: Bool = true
     ) async {
         guard let sequence = candidate.sequence else { return }
+        guard allowCloud else {
+            agentError = "还没有连接 DeepSeek：请先在 AI 模型设置里验证 API key。"
+            return
+        }
         guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
             agentError = "找不到仓库内的 agent sidecar。"
             return
         }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !key.isEmpty || provider.kind == .custom else {
+        guard !key.isEmpty || !provider.kind.needsKey else {
             agentError = "视觉复审需要 API key。"
             return
         }
@@ -180,7 +229,7 @@ extension TimelineDemoModel {
             let service = CloudDraftCritiqueService(
                 client: try sidecar.client(),
                 provider: provider,
-                apiKey: key.isEmpty ? "local" : key
+                apiKey: key
             )
             let report = try await DraftReviewPipeline.review(
                 DraftReviewRequest(

@@ -13,7 +13,7 @@ public enum ClipAudioMode: String, Hashable, Sendable, Codable {
 ///
 /// Source and destination durations stay in a fixed ratio: the clip plays
 /// `sourceRange` at `speed`. At normal speed the two durations are equal.
-public struct Clip: Hashable, Sendable, Codable {
+public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type_body_length
     public let id: ClipID
     public let assetID: AssetID
     public let sourceKind: ClipSourceKind
@@ -33,6 +33,7 @@ public struct Clip: Hashable, Sendable, Codable {
     public let color: ClipColorGrade
     public let lut: ClipLUT?
     public let chromaKey: ClipChromaKey?
+    public let secondaryGrade: ClipSecondaryGrade?
     public let masks: [ClipMask]
 
     public init(
@@ -53,6 +54,7 @@ public struct Clip: Hashable, Sendable, Codable {
         color: ClipColorGrade = .identity,
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
+        secondaryGrade: ClipSecondaryGrade? = nil,
         masks: [ClipMask] = []
     ) throws(TimelineModelError) {
         // Explicit validation keeps every model error typed and local.
@@ -75,6 +77,7 @@ public struct Clip: Hashable, Sendable, Codable {
                 color: color,
                 lut: lut,
                 chromaKey: chromaKey,
+                secondaryGrade: secondaryGrade,
                 masks: masks
             )
         )
@@ -103,6 +106,7 @@ public struct Clip: Hashable, Sendable, Codable {
         self.color = color
         self.lut = lut
         self.chromaKey = chromaKey
+        self.secondaryGrade = secondaryGrade
         self.masks = masks
     }
 
@@ -132,6 +136,7 @@ public struct Clip: Hashable, Sendable, Codable {
         case color
         case lut
         case chromaKey
+        case secondaryGrade
         case masks
     }
 
@@ -192,6 +197,7 @@ public struct Clip: Hashable, Sendable, Codable {
                 color: effects.color,
                 lut: effects.lut,
                 chromaKey: effects.chromaKey,
+                secondaryGrade: effects.secondaryGrade,
                 masks: effects.masks
             )
         } catch {
@@ -208,6 +214,7 @@ public struct Clip: Hashable, Sendable, Codable {
         let color: ClipColorGrade
         let lut: ClipLUT?
         let chromaKey: ClipChromaKey?
+        let secondaryGrade: ClipSecondaryGrade?
         let masks: [ClipMask]
     }
 
@@ -225,6 +232,10 @@ public struct Clip: Hashable, Sendable, Codable {
             chromaKey: try container.decodeIfPresent(
                 ClipChromaKey.self,
                 forKey: .chromaKey
+            ),
+            secondaryGrade: try container.decodeIfPresent(
+                ClipSecondaryGrade.self,
+                forKey: .secondaryGrade
             ),
             masks: try container.decode(
                 [ClipMask].self, forKey: .masks, default: []
@@ -270,6 +281,7 @@ public struct Clip: Hashable, Sendable, Codable {
         }
         try container.encodeIfPresent(lut, forKey: .lut)
         try container.encodeIfPresent(chromaKey, forKey: .chromaKey)
+        try container.encodeIfPresent(secondaryGrade, forKey: .secondaryGrade)
         if !masks.isEmpty {
             try container.encode(masks, forKey: .masks)
         }

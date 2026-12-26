@@ -23,6 +23,28 @@ extension TimelineDemoModel {
         }
     }
 
+    public func setSelectedClipColorCurves(_ curves: ClipColorCurves?) {
+        guard let clip = selectedClip,
+              let color = try? ClipColorGrade(
+                exposure: clip.color.exposure,
+                contrast: clip.color.contrast,
+                saturation: clip.color.saturation,
+                temperature: clip.color.temperature,
+                tint: clip.color.tint,
+                lift: clip.color.lift,
+                gamma: clip.color.gamma,
+                gain: clip.color.gain,
+                curves: curves
+              )
+        else {
+            fail("无法设置 RGB 曲线。")
+            return
+        }
+        applyClipEdit(message: "已修改 RGB 曲线。") { project, clipID in
+            try project.settingClipColor(clipID, color: color)
+        }
+    }
+
     public func setSelectedClipLUT(_ lut: ClipLUT?) {
         applyClipEdit(message: lut == nil ? "已清除 LUT。" : "已应用 LUT。") { project, clipID in
             try project.settingClipLUT(clipID, lut: lut)
@@ -32,6 +54,14 @@ extension TimelineDemoModel {
     public func setSelectedClipChromaKey(_ chromaKey: ClipChromaKey?) {
         applyClipEdit(message: chromaKey == nil ? "已关闭抠像。" : "已更新抠像。") { project, clipID in
             try project.settingClipChromaKey(clipID, chromaKey: chromaKey)
+        }
+    }
+
+    public func setSelectedClipSecondaryGrade(_ secondary: ClipSecondaryGrade?) {
+        applyClipEdit(
+            message: secondary == nil ? "已关闭二级限定器。" : "已更新二级限定器。"
+        ) { project, clipID in
+            try project.settingClipSecondaryGrade(clipID, secondaryGrade: secondary)
         }
     }
 

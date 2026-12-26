@@ -26,6 +26,31 @@ class ProviderError(Exception):
         self.message = message
 
 
+def _http_error(status: int, detail: str) -> ProviderError:
+    """Translate common provider rejections into user-facing, actionable text."""
+    if status == 401:
+        return ProviderError(
+            "invalid_api_key",
+            "DeepSeek API key 无效或已过期，请检查后重试。",
+        )
+    if status == 402:
+        return ProviderError(
+            "insufficient_balance",
+            "DeepSeek 账户余额不足，请充值后重试。",
+        )
+    if status == 429:
+        return ProviderError(
+            "rate_limited",
+            "DeepSeek 请求过于频繁，请稍等片刻再试。",
+        )
+    if status >= 500:
+        return ProviderError(
+            "provider_unavailable",
+            "DeepSeek 服务暂时不可用，请稍后重试。",
+        )
+    return ProviderError("http_error", f"{status}: {detail}")
+
+
 @dataclass(frozen=True)
 class StoryboardImage:
     label: str
@@ -69,7 +94,7 @@ class UrllibTransport:
                 body = response.read()
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:400]
-            raise ProviderError("http_error", f"{error.code}: {detail}") from error
+            raise _http_error(error.code, detail) from error
         except OSError as error:
             raise ProviderError("network_error", str(error)) from error
         try:
@@ -103,7 +128,7 @@ class UrllibTransport:
             response = urllib.request.urlopen(request, timeout=timeout)
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:400]
-            raise ProviderError("http_error", f"{error.code}: {detail}") from error
+            raise _http_error(error.code, detail) from error
         except OSError as error:
             raise ProviderError("network_error", str(error)) from error
         try:
@@ -147,6 +172,23 @@ class TurnProvider(Protocol):
         images: list[StoryboardImage],
         emit: Callable[[str], None],
     ) -> Completion: ...
+
+
+DEEPSEEK_VISION_MODEL = "deepseek-flash"
+
+
+def effective_provider_config(
+    config: ProviderConfig, *, has_images: bool
+) -> ProviderConfig:
+    """Route image-bearing requests to the model that can actually see them.
+
+    DeepSeek documents image input on ``deepseek-flash`` while ``deepseek-chat``
+    is the default text/tool model. Sending frames to the text model makes the
+    whole plan fail, so the vision model is used only when images are attached.
+    """
+    if has_images and config.kind == "deepseek" and config.model == "deepseek-chat":
+        return config.model_copy(update={"model": DEEPSEEK_VISION_MODEL})
+    return config
 
 
 def _make_concrete(
@@ -505,7 +547,9 @@ def _turn_images(
 class OpenAICompatibleProvider:
     def __init__(self, config: ProviderConfig, transport: Transport) -> None:
         default_base = (
-            "https://api.deepseek.com/v1"
+            "http://localhost:11434/v1"
+            if config.kind == "ollama"
+            else "https://api.deepseek.com/v1"
             if config.kind == "deepseek"
             else "https://api.openai.com/v1"
         )
@@ -513,6 +557,12 @@ class OpenAICompatibleProvider:
         self._url = f"{base}/chat/completions"
         self._config = config
         self._transport = transport
+
+    def _headers(self) -> dict[str, str]:
+        key = self._config.api_key.get_secret_value().strip()
+        if not key:
+            return {}
+        return {"Authorization": f"Bearer {key}"}
 
     def complete(
         self,
@@ -542,10 +592,7 @@ class OpenAICompatibleProvider:
         payload = self._payload(
             system, messages, tools, temperature, max_output_tokens, images
         )
-        headers = {
-            "Authorization": f"Bearer {self._config.api_key.get_secret_value()}"
-        }
-        data = self._transport.post_json(self._url, headers, payload, 180)
+        data = self._transport.post_json(self._url, self._headers(), payload, 180)
         return self._parse(data, used_images=bool(images))
 
     def stream_turn(
@@ -563,9 +610,7 @@ class OpenAICompatibleProvider:
         )
         payload["stream"] = True
         payload["stream_options"] = {"include_usage": True}
-        headers = {
-            "Authorization": f"Bearer {self._config.api_key.get_secret_value()}"
-        }
+        headers = self._headers()
         transport = cast(StreamingTransport, self._transport)
         deltas: list[str] = []
         calls: dict[int, dict[str, str]] = {}

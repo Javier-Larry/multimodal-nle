@@ -136,6 +136,7 @@ struct AudioPage: View {
                             .disabled(clip.sourceKind != .video)
                             InspectorHint("关闭后只静音这个片段的声音，画面不受影响。")
                         }
+                        loudnessSection(for: clip)
                         AudioClipTab(model: model, clip: clip)
                     }
                     .padding(10)
@@ -145,5 +146,55 @@ struct AudioPage: View {
             }
         }
         .background(EditorPalette.panel)
+    }
+
+    @ViewBuilder
+    private func loudnessSection(for clip: Clip) -> some View {
+        InspectorSection("响度表") {
+            Button {
+                Task { await model.analyzeSelectedClipLoudness() }
+            } label: {
+                Label(
+                    model.isMeasuringLoudness ? "正在测量…" : "测量响度（EBU R128）",
+                    systemImage: "waveform.badge.magnifyingglass"
+                )
+                .font(.system(size: 10))
+            }
+            .controlSize(.small)
+            .disabled(model.isMeasuringLoudness || clip.sourceKind != .video)
+            if clip.sourceKind == .video, model.assetURLs[clip.assetID] != nil {
+                Button("衰减到 -14 LUFS") {
+                    Task { await model.normalizeSelectedClipLoudness() }
+                }
+                .controlSize(.small)
+                .disabled(model.isMeasuringLoudness)
+            }
+            if let report = model.clipLoudness, model.loudnessClipID == clip.id {
+                VStack(alignment: .leading, spacing: 3) {
+                    loudnessRow("综合响度", report.integratedLoudness, "LUFS")
+                    loudnessRow("真峰值", report.truePeak, "dBTP")
+                    loudnessRow("采样峰值", report.samplePeak, "dBFS")
+                    if let range = report.loudnessRange {
+                        loudnessRow("响度范围", range, "LU")
+                    }
+                }
+            }
+            InspectorHint("K 加权、400ms 门限、4× 过采样真峰值；只测量，不改片段增益。")
+        }
+    }
+
+    private func loudnessRow(_ title: String, _ value: Double, _ unit: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 10))
+                .foregroundStyle(EditorPalette.secondaryText)
+            Spacer()
+            Text(
+                value.isFinite
+                    ? String(format: "%.1f %@", value, unit)
+                    : "—"
+            )
+            .font(.system(size: 10, design: .monospaced))
+        }
     }
 }

@@ -12,6 +12,9 @@ extension EditAgentSession {
 
     func apply(_ result: AgentTurnResult) -> ApplyResult {
         let calls = result.message.toolCalls
+        if calls.contains(where: { hostToolRunner.handles($0.name) }) {
+            return applyHostCalls(calls, result: result)
+        }
         switch resolveCalls(calls) {
         case let .failure(error):
             appendToolErrors(calls, error: error, version: engine.timelineVersion)
@@ -50,6 +53,65 @@ extension EditAgentSession {
                 toolResult.error ?? ToolError(.internalError, "unknown failure")
             )
         }
+    }
+
+    // swiftlint:disable:next function_body_length
+    func applyHostCalls(
+        _ calls: [AgentToolCall],
+        result: AgentTurnResult
+    ) -> ApplyResult {
+        guard calls.allSatisfy({ hostToolRunner.handles($0.name) }) else {
+            let error = ToolError(
+                .invalidArgument,
+                "Host tools (terminal/web_search) must be called in their own turn without timeline edits."
+            )
+            appendToolErrors(calls, error: error, version: engine.timelineVersion)
+            recordStep(
+                result,
+                calls: calls.map { stepCall($0, resolvedArguments: nil) },
+                toolResult: nil
+            )
+            return .rejected(error)
+        }
+        var firstError: ToolError?
+        var lastResult: ToolResult?
+        var stepCalls: [AgentStepCall] = []
+        for call in calls {
+            let toolResult = hostToolRunner.execute(
+                tool: call.name,
+                arguments: call.arguments,
+                timelineVersion: engine.timelineVersion
+            )
+            stepCalls.append(stepCall(call, resolvedArguments: call.arguments))
+            messages.append(
+                AgentMessage(
+                    role: .tool,
+                    content: Self.encode(toolResult),
+                    toolCallID: call.id,
+                    name: call.name
+                )
+            )
+            lastResult = toolResult
+            if !toolResult.isOK, firstError == nil {
+                firstError = toolResult.error
+                    ?? ToolError(.internalError, "host tool failed")
+            }
+        }
+        let stepResult: ToolResult?
+        if let firstError {
+            stepResult = ToolResult(
+                isOK: false,
+                timelineVersion: engine.timelineVersion,
+                error: firstError
+            )
+        } else {
+            stepResult = lastResult
+        }
+        recordStep(result, calls: stepCalls, toolResult: stepResult)
+        if let firstError {
+            return .rejected(firstError)
+        }
+        return .applied
     }
 
     func resolveCalls(_ calls: [AgentToolCall]) -> Resolution {
@@ -127,7 +189,8 @@ extension EditAgentSession {
             StructuralEvaluator.findings(
                 sequence: $0,
                 aspectRatio: configuration.aspectRatio,
-                frameRate: configuration.frameRate
+                frameRate: configuration.frameRate,
+                blueprint: configuration.blueprint
             )
         } ?? []
         let score = sequence.map {
@@ -138,7 +201,8 @@ extension EditAgentSession {
                     pacing: configuration.pacing,
                     frameRate: configuration.frameRate,
                     beats: nil,
-                    aspectRatio: configuration.aspectRatio
+                    aspectRatio: configuration.aspectRatio,
+                    blueprint: configuration.blueprint
                 )
             )
         }

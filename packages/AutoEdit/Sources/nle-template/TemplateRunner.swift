@@ -82,6 +82,10 @@ enum TemplateRunner {
             subtitles: options.subtitles,
             duckMusic: options.duckMusic
         )
+        var musicStructure: MusicStructure?
+        if let musicURL = options.musicURL {
+            musicStructure = try? await MusicStructureAnalyzer().analyze(url: musicURL)
+        }
         let plan: TemplatePlan
         switch options.template {
         case .review, .tutorial, .interview:
@@ -89,13 +93,15 @@ enum TemplateRunner {
                 request: request,
                 options: options,
                 catalog: catalog,
-                repoRoot: repoRoot
+                repoRoot: repoRoot,
+                musicStructure: musicStructure
             )
         case .vlog, .promo:
             plan = try await vlogPlan(
                 request: request,
                 options: options,
-                catalog: catalog
+                catalog: catalog,
+                musicStructure: musicStructure
             )
         }
         let compiled = try TemplateCompiler.compile(
@@ -116,7 +122,8 @@ enum TemplateRunner {
         request: TemplateRequest,
         options: TemplateOptions,
         catalog: MediaCatalog,
-        repoRoot: URL
+        repoRoot: URL,
+        musicStructure: MusicStructure?
     ) async throws -> TemplatePlan {
         guard let talkURL = options.talkURL,
               let talk = catalog.assets.first(where: { $0.url == talkURL }) else {
@@ -157,6 +164,7 @@ enum TemplateRunner {
             analysis: analysis,
             catalog: catalog,
             beats: nil,
+            musicStructure: musicStructure,
             search: { query in
                 try client.search(query: query, topK: 12)
             }
@@ -166,7 +174,8 @@ enum TemplateRunner {
     private static func vlogPlan(
         request: TemplateRequest,
         options: TemplateOptions,
-        catalog: MediaCatalog
+        catalog: MediaCatalog,
+        musicStructure: MusicStructure?
     ) async throws -> TemplatePlan {
         var beats: BeatGrid?
         if let musicURL = options.musicURL {
@@ -177,6 +186,7 @@ enum TemplateRunner {
             analysis: nil,
             catalog: catalog,
             beats: beats,
+            musicStructure: musicStructure,
             search: { _ in [] }
         )
     }

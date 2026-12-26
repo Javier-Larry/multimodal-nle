@@ -5,12 +5,9 @@ import SwiftUI
 extension AssistantPage {
     var agentControls: some View {
         Group {
-            Picker("厂商", selection: $settings.kind) {
-                ForEach(LLMProviderKind.allCases, id: \.self) { value in
-                    Text(value.displayName).tag(value)
-                }
-            }
-            .controlSize(.small)
+            Text("模型：\(settings.kind.displayName) · \(settings.model)")
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
             Picker("候选数", selection: $agentCandidateCount) {
                 Text("1 个").tag(1)
                 Text("2 个").tag(2)
@@ -32,6 +29,13 @@ extension AssistantPage {
     }
 
     func sendAgent(text: String) {
+        guard settings.isReady else {
+            model.appendAssistantMessage(
+                .assistant,
+                "还不能调用模型：\(settings.statusText)。请先在 AI 模型设置里连接 DeepSeek。"
+            )
+            return
+        }
         let provider = LLMProviderSettings(
             kind: settings.kind,
             model: settings.model,
@@ -43,7 +47,10 @@ extension AssistantPage {
                 text,
                 candidateCount: agentCandidateCount,
                 provider: provider,
-                apiKey: settings.apiKey
+                apiKey: settings.apiKey,
+                allowCloud: settings.cloudAllowed,
+                webSearchAPIKey: settings.deepSeekAPIKey,
+                allowNetworkTools: settings.cloudEnabled
             )
         }
     }
@@ -165,7 +172,8 @@ extension AssistantPage {
                     await model.reviewAgentCandidate(
                         candidate,
                         provider: provider,
-                        apiKey: settings.apiKey
+                        apiKey: settings.apiKey,
+                        allowCloud: settings.cloudAllowed
                     )
                 }
             }

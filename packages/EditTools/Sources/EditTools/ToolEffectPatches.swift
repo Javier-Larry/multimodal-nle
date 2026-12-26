@@ -180,7 +180,8 @@ public struct ColorPatch: Codable, Sendable {
             tint: tint ?? color.tint,
             lift: lift ?? color.lift,
             gamma: gamma ?? color.gamma,
-            gain: gain ?? color.gain
+            gain: gain ?? color.gain,
+            curves: color.curves
         )
     }
 }

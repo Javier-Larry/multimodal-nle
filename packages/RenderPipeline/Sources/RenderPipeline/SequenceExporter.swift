@@ -63,7 +63,12 @@ public final class SequenceExporter {
         try ensureCompleted(exportSession, settings: settings)
 
         progress?(1)
-        return try makeResult(plan: plan, settings: settings)
+        let loudness = try? await LoudnessAnalyzer.analyze(url: settings.outputURL)
+        return try makeResult(
+            plan: plan,
+            settings: settings,
+            loudness: loudness
+        )
     }
 
     private func makeSession(
@@ -135,7 +140,8 @@ public final class SequenceExporter {
 
     private func makeResult(
         plan: CompositionPlan,
-        settings: ExportSettings
+        settings: ExportSettings,
+        loudness: LoudnessReport?
     ) throws -> ExportResult {
         ExportResult(
             url: settings.outputURL,
@@ -144,7 +150,8 @@ public final class SequenceExporter {
             height: settings.height,
             frameRate: settings.frameRate,
             duration: plan.duration,
-            fileSize: try fileSize(at: settings.outputURL)
+            fileSize: try fileSize(at: settings.outputURL),
+            loudness: loudness
         )
     }
 

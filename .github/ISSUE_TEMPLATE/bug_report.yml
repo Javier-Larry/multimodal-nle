@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in the macOS preview does not work as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the exact error text shown in the app if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Import ...
+        2. Open ...
+        3. Press ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS and Mac model
+      placeholder: macOS 14.6, Apple Silicon
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - AI / DeepSeek connection
+        - Timeline editing
+        - Preview / export
+        - Templates
+        - Build / sidecar setup
+        - Other
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste an API key or private media here.** Logs are in
+        `tools/.cache/logs/`; redact anything you consider sensitive.

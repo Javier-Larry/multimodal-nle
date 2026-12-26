@@ -9,7 +9,9 @@ let package = Package(
         .executable(name: "nle-autocut", targets: ["nle-autocut"]),
         .executable(name: "nle-narrative", targets: ["nle-narrative"]),
         .executable(name: "nle-agent", targets: ["nle-agent"]),
-        .executable(name: "nle-template", targets: ["nle-template"])
+        .executable(name: "nle-template", targets: ["nle-template"]),
+        .executable(name: "nle-creative", targets: ["nle-creative"]),
+        .executable(name: "nle-text3d", targets: ["nle-text3d"])
     ],
     dependencies: [
         .package(path: "../TimelineCore"),
@@ -57,10 +59,27 @@ let package = Package(
                 .product(name: "RenderPipeline", package: "RenderPipeline")
             ]
         ),
+        .executableTarget(
+            name: "nle-creative",
+            dependencies: [
+                "AutoEdit",
+                .product(name: "TimelineCore", package: "TimelineCore"),
+                .product(name: "RenderPipeline", package: "RenderPipeline")
+            ]
+        ),
+        .executableTarget(
+            name: "nle-text3d",
+            dependencies: [
+                "AutoEdit",
+                .product(name: "TimelineCore", package: "TimelineCore"),
+                .product(name: "RenderPipeline", package: "RenderPipeline")
+            ]
+        ),
         .testTarget(
             name: "AutoEditTests",
             dependencies: [
                 "AutoEdit",
+                .product(name: "RenderPipeline", package: "RenderPipeline"),
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "EditTools", package: "EditTools")
             ]

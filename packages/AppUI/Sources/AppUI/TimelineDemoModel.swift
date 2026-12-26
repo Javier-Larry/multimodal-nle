@@ -38,6 +38,9 @@ public final class TimelineDemoModel: ObservableObject {
     }
     @Published public internal(set) var timelineVisibleSeconds: Double = 12
     @Published public internal(set) var isAnalyzing = false
+    @Published public internal(set) var clipLoudness: LoudnessReport?
+    @Published public internal(set) var loudnessClipID: ClipID?
+    @Published public internal(set) var isMeasuringLoudness = false
     @Published public var page: EditorPage = .edit
     @Published public var showsAssistant = false
     @Published public var showsHelp = false

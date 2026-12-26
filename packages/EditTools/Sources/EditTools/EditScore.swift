@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import Foundation
 import TimelineCore
 
@@ -118,6 +119,11 @@ public struct EditFinding: Codable, Hashable, Sendable {
         case textOverflow = "text_overflow"
         case textUnsafe = "text_unsafe"
         case lateHook = "late_hook"
+        case blueprintMissingSlot = "blueprint_missing_slot"
+        case blueprintOrder = "blueprint_order"
+        case blueprintDuration = "blueprint_duration"
+        case blueprintAnchor = "blueprint_anchor"
+        case adjacentRepeat = "adjacent_repeat"
     }
 
     public let severity: Severity
@@ -156,9 +162,9 @@ public struct EditFinding: Codable, Hashable, Sendable {
 /// plus the same beat grid always produce the same numbers. Technical checks
 /// hard-gate delivery; structural scores rank candidates.
 public struct EditScore: Codable, Hashable, Sendable {
-    /// Version 2 adds jump cuts, deterministic text layout issues, the hook
-    /// time, and the aspect ratio used for text layout.
-    public static let evaluatorVersion = 2
+    /// Version 3 adds optional music-structure metrics (section/phrase
+    /// boundary alignment, energy/density fit) and blueprint conformance.
+    public static let evaluatorVersion = 3
 
     public let evaluatorVersion: Int
     public let technicalPass: Bool
@@ -178,6 +184,14 @@ public struct EditScore: Codable, Hashable, Sendable {
     /// Seconds until the picture first changes (a cut or text appearing). Nil
     /// when nothing ever changes.
     public let hookSeconds: Double?
+    /// Fraction of cuts landing on music section/phrase boundaries. Nil when
+    /// no music structure was supplied or the structure is unusable.
+    public let musicSectionAlignment: Double?
+    /// How well cut density follows music energy (short shots on high-energy
+    /// sections). Nil without a music structure.
+    public let energyDensityFit: Double?
+    /// Blueprint conformance 0...1. Nil when no blueprint was supplied.
+    public let blueprintFit: Double?
 
     public init(
         evaluatorVersion: Int = EditScore.evaluatorVersion,
@@ -192,7 +206,10 @@ public struct EditScore: Codable, Hashable, Sendable {
         meanShotDuration: RationalTime?,
         jumpCuts: Int = 0,
         textIssues: [String] = [],
-        hookSeconds: Double? = nil
+        hookSeconds: Double? = nil,
+        musicSectionAlignment: Double? = nil,
+        energyDensityFit: Double? = nil,
+        blueprintFit: Double? = nil
     ) {
         self.evaluatorVersion = evaluatorVersion
         self.technicalPass = technicalPass
@@ -207,6 +224,9 @@ public struct EditScore: Codable, Hashable, Sendable {
         self.jumpCuts = jumpCuts
         self.textIssues = textIssues
         self.hookSeconds = hookSeconds
+        self.musicSectionAlignment = musicSectionAlignment
+        self.energyDensityFit = energyDensityFit
+        self.blueprintFit = blueprintFit
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -223,6 +243,9 @@ public struct EditScore: Codable, Hashable, Sendable {
         case jumpCuts = "jump_cuts"
         case textIssues = "text_issues"
         case hookSeconds = "hook_seconds"
+        case musicSectionAlignment = "music_section_alignment"
+        case energyDensityFit = "energy_density_fit"
+        case blueprintFit = "blueprint_fit"
     }
 
     /// Version 1 reports predate the layout checks; they decode with neutral
@@ -263,6 +286,18 @@ public struct EditScore: Codable, Hashable, Sendable {
             Double.self,
             forKey: .hookSeconds
         )
+        musicSectionAlignment = try container.decodeIfPresent(
+            Double.self,
+            forKey: .musicSectionAlignment
+        )
+        energyDensityFit = try container.decodeIfPresent(
+            Double.self,
+            forKey: .energyDensityFit
+        )
+        blueprintFit = try container.decodeIfPresent(
+            Double.self,
+            forKey: .blueprintFit
+        )
     }
 }
 
@@ -278,6 +313,11 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
     public var requireCleanText: Bool
     /// Nil ignores how late the first change happens.
     public var maximumHookSeconds: Double?
+    /// Optional music/blueprint gates. Each only applies when the score has
+    /// the matching metric; a low-confidence or missing analysis never gates.
+    public var minimumMusicSectionAlignment: Double?
+    public var minimumEnergyDensityFit: Double?
+    public var minimumBlueprintFit: Double?
 
     public static let beatMontage = EditScoreGates(
         minimumBeatAlignment: 0.8,
@@ -293,7 +333,10 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
         requireBeatAlignment: Bool = true,
         maximumJumpCuts: Int? = nil,
         requireCleanText: Bool = false,
-        maximumHookSeconds: Double? = nil
+        maximumHookSeconds: Double? = nil,
+        minimumMusicSectionAlignment: Double? = nil,
+        minimumEnergyDensityFit: Double? = nil,
+        minimumBlueprintFit: Double? = nil
     ) {
         self.minimumBeatAlignment = minimumBeatAlignment
         self.minimumPacingFit = minimumPacingFit
@@ -302,8 +345,12 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
         self.maximumJumpCuts = maximumJumpCuts
         self.requireCleanText = requireCleanText
         self.maximumHookSeconds = maximumHookSeconds
+        self.minimumMusicSectionAlignment = minimumMusicSectionAlignment
+        self.minimumEnergyDensityFit = minimumEnergyDensityFit
+        self.minimumBlueprintFit = minimumBlueprintFit
     }
 
+    // swiftlint:disable:next function_body_length cyclomatic_complexity
     public func failures(for score: EditScore) -> [String] {
         var failures: [String] = []
         if requireTechnicalPass, !score.technicalPass {
@@ -335,6 +382,39 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
             let value = String(format: "%.1f", hook)
             failures.append("first change at \(value)s > \(maximumHookSeconds)s")
         }
+        if let minimumMusicSectionAlignment,
+           let alignment = score.musicSectionAlignment,
+           alignment < minimumMusicSectionAlignment {
+            failures.append(
+                String(
+                    format: "music section alignment %.2f < %.2f",
+                    alignment,
+                    minimumMusicSectionAlignment
+                )
+            )
+        }
+        if let minimumEnergyDensityFit,
+           let fit = score.energyDensityFit,
+           fit < minimumEnergyDensityFit {
+            failures.append(
+                String(
+                    format: "energy density fit %.2f < %.2f",
+                    fit,
+                    minimumEnergyDensityFit
+                )
+            )
+        }
+        if let minimumBlueprintFit,
+           let fit = score.blueprintFit,
+           fit < minimumBlueprintFit {
+            failures.append(
+                String(
+                    format: "blueprint fit %.2f < %.2f",
+                    fit,
+                    minimumBlueprintFit
+                )
+            )
+        }
         return failures
     }
 
@@ -350,6 +430,9 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
         case maximumJumpCuts = "maximum_jump_cuts"
         case requireCleanText = "require_clean_text"
         case maximumHookSeconds = "maximum_hook_seconds"
+        case minimumMusicSectionAlignment = "minimum_music_section_alignment"
+        case minimumEnergyDensityFit = "minimum_energy_density_fit"
+        case minimumBlueprintFit = "minimum_blueprint_fit"
     }
 
     public init(from decoder: Decoder) throws {
@@ -382,5 +465,19 @@ public struct EditScoreGates: Codable, Hashable, Sendable {
             Double.self,
             forKey: .maximumHookSeconds
         )
+        minimumMusicSectionAlignment = try container.decodeIfPresent(
+            Double.self,
+            forKey: .minimumMusicSectionAlignment
+        )
+        minimumEnergyDensityFit = try container.decodeIfPresent(
+            Double.self,
+            forKey: .minimumEnergyDensityFit
+        )
+        minimumBlueprintFit = try container.decodeIfPresent(
+            Double.self,
+            forKey: .minimumBlueprintFit
+        )
     }
 }
+
+// swiftlint:enable file_length

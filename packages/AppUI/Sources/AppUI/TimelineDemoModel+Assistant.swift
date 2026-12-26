@@ -4,9 +4,21 @@ import Foundation
 import RenderPipeline
 import TimelineCore
 
-enum AssistantError: Error, Equatable {
+enum AssistantError: LocalizedError, Equatable {
     case missingKey
     case missingTalk
+    case cloudDisabled
+
+    var errorDescription: String? {
+        switch self {
+        case .missingKey:
+            "请先连接 DeepSeek 并填入 API key。"
+        case .missingTalk:
+            "这个模板需要先选择一段口播素材。"
+        case .cloudDisabled:
+            "还没有连接 DeepSeek：请先在 AI 模型设置里验证 API key。"
+        }
+    }
 }
 
 private struct AssistantCutContext {
@@ -284,15 +296,22 @@ extension TimelineDemoModel {
         )
     }
 
+    // swiftlint:disable:next function_body_length
     private nonisolated static func cloudCut(
         _ context: AssistantCutContext
     ) throws -> Planned {
         let request = context.request
         let catalog = context.catalog
         let stage = context.stage
-        guard let apiKey = request.apiKey, !apiKey.isEmpty else {
+        guard request.allowCloud else {
+            throw AssistantError.cloudDisabled
+        }
+        let trimmedKey = request.apiKey?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmedKey.isEmpty || !request.provider.kind.needsKey else {
             throw AssistantError.missingKey
         }
+        let apiKey = trimmedKey
         let brief = try CreativeBrief(
             title: "云规划 · \(request.theme)",
             style: request.style,

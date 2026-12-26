@@ -188,6 +188,38 @@ extension Project {
             throw mapEditError(error)
         }
     }
+
+    /// Removes several destination ranges from every track of a sequence and
+    /// closes the gaps. Ranges are applied from the end so earlier ranges keep
+    /// their original coordinates. Any locked track rejects the whole plan.
+    public func rippleDeletingRanges(
+        _ ranges: [TimeRange],
+        in sequenceID: SequenceID
+    ) throws(TimelineEditError) -> Project {
+        let sorted = ranges
+            .filter { !$0.isEmpty }
+            .sorted { $0.start > $1.start }
+        guard !sorted.isEmpty else {
+            throw .emptyRange
+        }
+        var working = self
+        for range in sorted {
+            guard let sequence = working.sequences.first(where: { $0.id == sequenceID }) else {
+                throw .sequenceNotFound(sequenceID)
+            }
+            for track in sequence.tracks {
+                if track.isLocked {
+                    throw .trackLocked(track.id)
+                }
+                working = try working.rippleDeletingRange(
+                    range,
+                    in: sequenceID,
+                    track: track.id
+                )
+            }
+        }
+        return working
+    }
 }
 
 /// Builds the clip list for a standard insert: split the clip under the

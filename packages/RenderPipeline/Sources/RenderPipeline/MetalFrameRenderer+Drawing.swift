@@ -70,6 +70,10 @@ extension MetalFrameRenderer {
             layer.mask.flatMap { maskTexture(for: $0) },
             index: 2
         )
+        encoder.setFragmentTexture(
+            layer.color.curves.flatMap { curveTexture(for: $0) },
+            index: 3
+        )
         encoder.setFragmentSamplerState(sampler, index: 0)
         encoder.drawPrimitives(
             type: .triangleStrip,
@@ -100,7 +104,8 @@ extension MetalFrameRenderer {
                 color: layer.color,
                 lut: layer.lut,
                 strength: layer.lutStrength,
-                chromaKey: layer.chromaKey
+                chromaKey: layer.chromaKey,
+                secondary: layer.secondary
             )
         )
     }
@@ -227,6 +232,14 @@ extension MetalFrameRenderer {
             frame.toMask.flatMap { maskTexture(for: $0) },
             index: 5
         )
+        encoder.setFragmentTexture(
+            frame.fromColor.curves.flatMap { curveTexture(for: $0) },
+            index: 6
+        )
+        encoder.setFragmentTexture(
+            frame.toColor.curves.flatMap { curveTexture(for: $0) },
+            index: 7
+        )
         encoder.setFragmentSamplerState(sampler, index: 0)
         encoder.drawPrimitives(
             type: .triangleStrip,
@@ -253,13 +266,15 @@ extension MetalFrameRenderer {
                     color: frame.fromColor,
                     lut: frame.fromLUT,
                     strength: frame.fromLUTStrength,
-                    chromaKey: frame.fromChromaKey
+                    chromaKey: frame.fromChromaKey,
+                    secondary: frame.fromSecondary
                 ),
                 toColor: ColorUniforms(
                     color: frame.toColor,
                     lut: frame.toLUT,
                     strength: frame.toLUTStrength,
-                    chromaKey: frame.toChromaKey
+                    chromaKey: frame.toChromaKey,
+                    secondary: frame.toSecondary
                 )
             )
         )

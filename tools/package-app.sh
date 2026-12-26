@@ -1,5 +1,8 @@
 #!/bin/sh
-# Builds a release .app and an ad-hoc signed zip in tools/.cache/dist.
+# Builds a local development .app and an ad-hoc signed zip in tools/.cache/dist.
+# NOT a distributable preview: the zip has no Python sidecars/uv/runtime, is
+# arm64-only on an Apple Silicon Mac, is not notarised and its bundle id is a
+# placeholder. Release assets are source archives only.
 # Usage: tools/package-app.sh
 set -eu
 

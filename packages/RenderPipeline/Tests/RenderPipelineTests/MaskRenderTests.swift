@@ -150,3 +150,47 @@ struct MaskRenderTests {
         )
     }
 }
+
+@Suite("Animated mask coverage")
+struct AnimatedMaskCoverageTests {
+    private func square(_ offset: Double) throws -> [MaskPoint] {
+        [
+            try MaskPoint(x: offset, y: 0.2),
+            try MaskPoint(x: offset + 0.3, y: 0.2),
+            try MaskPoint(x: offset + 0.3, y: 0.8),
+            try MaskPoint(x: offset, y: 0.8)
+        ]
+    }
+
+    @Test("rasterizer samples the polygon at the requested clip time")
+    func evaluatesKeyframes() throws {
+        let mask = try ClipMask(
+            points: try square(0),
+            keyframes: [
+                try MaskKeyframe(time: .zero, points: try square(0)),
+                try MaskKeyframe(
+                    time: try RationalTime(num: 2, den: 1),
+                    points: try square(0.5)
+                )
+            ]
+        )
+        let duration = try RationalTime(num: 2, den: 1)
+        let start = try #require(
+            MaskRasterizer.coverage(masks: [mask], size: 64, at: .zero, duration: duration)
+        )
+        let end = try #require(
+            MaskRasterizer.coverage(
+                masks: [mask],
+                size: 64,
+                at: try RationalTime(num: 2, den: 1),
+                duration: duration
+            )
+        )
+        // Column 10 (x ~0.16) is inside the left square, column 50 (x ~0.8)
+        // is inside the right square.
+        #expect(start.value(column: 10, row: 32) > 0.9)
+        #expect(start.value(column: 50, row: 32) < 0.1)
+        #expect(end.value(column: 10, row: 32) < 0.1)
+        #expect(end.value(column: 50, row: 32) > 0.9)
+    }
+}

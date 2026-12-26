@@ -29,6 +29,9 @@ public enum ToolInvocation: Sendable {
     case insertStillClip(InsertStillClipArgs)
     case insertTextClip(InsertTextClipArgs)
     case setClipText(SetClipTextArgs)
+    case setClipColorCurves(SetClipColorCurvesArgs)
+    case setClipMaskKeyframes(SetClipMaskKeyframesArgs)
+    case setClipSecondaryGrade(SetClipSecondaryGradeArgs)
 
     /// Names accepted by `make(tool:arguments:)`. Kept next to the dispatch so a
     /// new case cannot be forgotten in the LLM-facing catalog.
@@ -58,7 +61,10 @@ public enum ToolInvocation: Sendable {
         "set_clip_masks",
         "insert_still_clip",
         "insert_text_clip",
-        "set_clip_text"
+        "set_clip_text",
+        "set_clip_color_curves",
+        "set_clip_mask_keyframes",
+        "set_clip_secondary_grade"
     ]
 
     public static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
@@ -176,6 +182,18 @@ public enum ToolInvocation: Sendable {
         case "set_clip_masks":
             return .setClipMasks(
                 try decode(SetClipMasksArgs.self, from: arguments)
+            )
+        case "set_clip_color_curves":
+            return .setClipColorCurves(
+                try decode(SetClipColorCurvesArgs.self, from: arguments)
+            )
+        case "set_clip_mask_keyframes":
+            return .setClipMaskKeyframes(
+                try decode(SetClipMaskKeyframesArgs.self, from: arguments)
+            )
+        case "set_clip_secondary_grade":
+            return .setClipSecondaryGrade(
+                try decode(SetClipSecondaryGradeArgs.self, from: arguments)
             )
         default:
             return nil

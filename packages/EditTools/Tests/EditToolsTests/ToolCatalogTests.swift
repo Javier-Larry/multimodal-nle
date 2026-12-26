@@ -23,7 +23,7 @@ struct ToolCatalogTests {
             }
         }
         // Every dispatch case in ToolInvocation has a catalog entry.
-        #expect(names.count == 26)
+        #expect(names.count == 29)
     }
 
     @Test("names, required arguments, and properties match the authoritative spec")

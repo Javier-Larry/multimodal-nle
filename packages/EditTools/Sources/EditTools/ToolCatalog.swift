@@ -15,7 +15,7 @@ public enum ToolCatalog {
         public let parameters: JSONValue
     }
 
-    public static let all: [Entry] = load()
+    public static let all: [Entry] = load() + proEntries
 
     public static func entry(named name: String) -> Entry? {
         all.first { $0.name == name }

@@ -2,11 +2,11 @@ import AutoEdit
 import EditTools
 import SwiftUI
 
-/// Real AI panel: local semantic planning works offline; cloud vendors use the
-/// user's own key from Keychain. Nothing is applied until the user approves.
+/// AI panel backed by the single DeepSeek connection. Nothing is applied
+/// until the user approves a candidate.
 struct AssistantPanel: View {
     @ObservedObject var model: TimelineDemoModel
-    @StateObject private var settings = LLMSettingsStore()
+    @ObservedObject var settings: LLMSettingsStore
     @State private var theme = "蓝色 冷静 科技感"
     @State private var style: EditStyle = .energetic
     @State private var pacing: EditPacing = .fastCut
@@ -20,6 +20,12 @@ struct AssistantPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     providerRow
+                    if !settings.isReady {
+                        Button("验证并连接 DeepSeek…") {
+                            showsSettings = true
+                        }
+                        .controlSize(.small)
+                    }
                     briefControls
                     generateButton
                     if let stage = model.assistantStage {
@@ -36,7 +42,7 @@ struct AssistantPanel: View {
                     if let candidate = model.assistantCandidate {
                         candidateCard(candidate)
                     }
-                    Text("本地模式用 Chinese-CLIP 按主题选镜头；云端模式把 brief、素材目录和 storyboard 抽帧发给你选的模型。key 只存 Keychain，应用前可撤销。")
+                    Text(footnote)
                         .font(.system(size: 9))
                         .foregroundStyle(EditorPalette.tertiaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -46,7 +52,11 @@ struct AssistantPanel: View {
         }
         .background(EditorPalette.panel)
         .sheet(isPresented: $showsSettings) {
-            LLMSettingsView(store: settings) { showsSettings = false }
+            LLMSettingsView(
+                store: settings,
+                onVerify: { key in await model.verifyDeepSeekKey(key) },
+                onClose: { showsSettings = false }
+            )
         }
     }
 
@@ -63,7 +73,7 @@ struct AssistantPanel: View {
                 Image(systemName: "gearshape")
             }
             .buttonStyle(.borderless)
-            .help("厂商、模型与 API key")
+            .help("连接 DeepSeek 与 API key")
             Button {
                 model.showsAssistant = false
             } label: {
@@ -77,13 +87,8 @@ struct AssistantPanel: View {
 
     private var providerRow: some View {
         HStack {
-            Picker("", selection: $settings.kind) {
-                ForEach(LLMProviderKind.allCases, id: \.self) { kind in
-                    Text(kind.displayName).tag(kind)
-                }
-            }
-            .labelsHidden()
-            .controlSize(.small)
+            Text("DeepSeek")
+                .font(.system(size: 10, weight: .medium))
             Spacer()
             Text(keyStatus)
                 .font(.system(size: 9))
@@ -140,7 +145,8 @@ struct AssistantPanel: View {
                             baseURL: settings.baseURL,
                             includeImages: settings.includeImages
                         ),
-                        apiKey: settings.apiKey
+                        apiKey: settings.apiKey,
+                        allowCloud: settings.cloudAllowed
                     )
                 )
             }
@@ -163,13 +169,14 @@ struct AssistantPanel: View {
     }
 
     private var keyStatus: String {
-        if settings.kind == .local {
-            return "本地 · 无需 key"
+        settings.statusText
+    }
+
+    private var footnote: String {
+        if !settings.isReady {
+            return "还没有连接 DeepSeek：打开设置，验证 API key 后即可生成候选。"
         }
-        if settings.hasKey {
-            return "key 已存 Keychain"
-        }
-        return "缺少 key"
+        return "会把 brief、素材目录和可选 storyboard 抽帧发给 DeepSeek。key 只存 Keychain，应用前可撤销。"
     }
 
     private func candidateCard(_ candidate: AssistantCandidate) -> some View {

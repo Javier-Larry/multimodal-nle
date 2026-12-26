@@ -3,10 +3,11 @@
 Status: M7 implemented, schema v3. `RationalTime`, `TimeRange`, the
 `Project`/`Sequence`/`Track`/`Clip`/`Marker` model, constant speed, transform
 keyframes, audio gain/fades/automation, color grade, `.cube` LUT references,
-chroma key, polygon masks, still/text sources, nested sequences,
-trim/insert/overwrite/ripple, razor split, slide, slip, markers, multi-track
-ordering, track flags, and undo are implemented. Arbitrary effect graphs and
-secondary grading are not.
+chroma key, HSL secondary grade, RGB tone curves, polygon masks with path
+keyframes, still/text sources, nested sequences, trim/insert/overwrite/ripple,
+razor split, slide, slip, markers, multi-track ordering, track flags, and undo
+are implemented. Arbitrary effect
+graphs and qualifier/window combinations are not.
 
 L1 is a pure Swift package. It must not import SwiftUI, AppKit, AVFoundation,
 CoreMedia, Metal, or any third-party package. It is the only layer an agent may
@@ -94,9 +95,10 @@ Clip
   transitionOut: Transition?    // at the cut after this clip
   animation: ClipAnimation?     // transform keyframes, omitted when nil
   audio: ClipAudioSettings      // unity by default, omitted at unity
-  color: ClipColorGrade         // identity by default, omitted in JSON
+  color: ClipColorGrade         // identity by default; optional RGB curves inside
   lut: ClipLUT?                 // external .cube reference, omitted when nil
   chromaKey: ClipChromaKey?     // omitted when absent
+  secondaryGrade: ClipSecondaryGrade? // HSL qualifier + bounded grade, omitted when absent
   masks: [ClipMask]             // empty by default, omitted in JSON
 
 ClipSpeed
@@ -204,8 +206,8 @@ Marker
 ```
 
 Deferred until the first feature that needs them: `Bin`/asset registry,
-arbitrary effect node graphs, secondary grading, animated mask paths, bezier
-handles, text, and speed ramps. L1 stores only `AssetID`; the App/L2 asset
+arbitrary effect node graphs, qualifier/window grading, animated mask paths,
+bezier handles, text, and speed ramps. L1 stores only `AssetID`; the App/L2 asset
 resolver owns file URLs, bookmarks, and media metadata. A LUT stays a path plus
 a grid size because L1 must not read files.
 
@@ -484,7 +486,8 @@ They never mutate the original project.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 
-- The authoritative schema is `docs/spec/agent-tools.yaml` (v4). One call is
+- The authoritative schema is `docs/spec/agent-tools.yaml` (v7, 44 tools: 29
+  pure in `EditTools` + 13 media in `MediaTools` + 2 host in `AutoEdit`). One call is
   `{ tool, arguments, expected_timeline_version }`; a multi-call transaction
   uses a separate plan envelope with a `plan_id`.
 - A successful mutation increments `timeline_version` once. A version mismatch
@@ -504,12 +507,42 @@ They never mutate the original project.
   still open; the engine accepts and returns JSON at the boundary.
 - M4–M6 model fields (`speed`, `animation`, `audio`, `transform`,
   `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are exposed through
-  `set_clip_*`, `insert_still_clip`, `insert_text_clip`, and `set_clip_text` in schema v4. A new tool still requires the spec,
+  `set_clip_*`, `insert_still_clip`, `insert_text_clip`, and `set_clip_text` in schema v4+. A new tool still requires the spec,
   implementation, tests, and agent-prompt update required by `AGENTS.md` §4.
+- Schema v7 adds the restricted host tools `terminal` and `web_search`
+  executed by AutoEdit (never by the pure engine); schema v6 added the
+  read-only media tool `analyze_music_structure`; schema v5 added
+  `set_clip_color_curves`, `set_clip_mask_keyframes`, and
+  `set_clip_secondary_grade`.
 - Nested-sequence placement is not exposed to the tool schema yet (deliberately
   deferred until the L3/L4 agent surface is designed). `get_timeline` still
   returns existing nested clips with their `sourceKind` and
   `nestedSequenceID`.
+
+## Secondary grade
+
+- `Clip.secondaryGrade` is optional and additive. It holds an HSL qualifier
+  (`hueCenter` 0...1, `hueWidth` 0...0.5, `softness` 0...0.25, saturation and
+  luminance ranges with low <= high, `invert`) and a bounded `ClipColorGrade`.
+- Invalid ranges throw `invalidColor`; nested sequence placements require the
+  field to stay nil (`invalidNestedSequence`).
+- Split/trim/slip/speed/edit copies preserve the field. It is omitted from JSON
+  when nil, so pre-existing documents decode unchanged (ADR 0022).
+
+## RGB curves and animated masks
+
+- `ClipColorGrade.curves` is an optional `ClipColorCurves` with `master`, `red`,
+  `green`, and `blue` control-point curves. Each is empty (identity) or
+  2...16 normalized 0...1 points with strictly increasing x; the mapping is
+  piecewise linear, with master applied before the per-channel curve. Identity
+  curves normalize to nil and are omitted from JSON.
+- `ClipMask.keyframes` adds an optional `[MaskKeyframe]` (`time`, `points`,
+  `easing`) with the same vertex count as the mask, strictly increasing clip-local
+  times, and `MaskKeyframe.points` interpolating polygons/easing. Mask windowing
+  on split/trim and speed time mapping apply to keyframes exactly like transform
+  animation; the static `points` remain the seed polygon.
+- `Project.rippleDeletingRanges(_:in:)` applies several destination ranges from
+  the end across every track of a sequence; any locked track rejects the plan.
 
 ## JSON sketch (v3)
 
@@ -628,7 +661,8 @@ that L2 ignores.
 - Bins and the asset registry.
 - Arbitrary effect graphs; M4.1–M6 use one linear grade/key/mask chain.
 - Animated color, mask, or text keyframes; M5 only animates `ClipTransform`.
-- Secondary grading (qualifiers/windows), camera matching, motion tracking.
+- Combining the HSL qualifier with polygon windows, colour wheels, camera
+  matching automation, and mask-path tracking.
 - Speed ramps, reverse, freeze frames.
 - Audio filters, EQ, compression, and positive dB gain.
 - Nested sequences and multicam.

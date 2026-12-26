@@ -1,3 +1,4 @@
+// swiftlint:disable type_body_length
 import AutoEdit
 import EditTools
 import Foundation
@@ -8,7 +9,7 @@ import TimelineCore
 @Suite("AI assistant")
 @MainActor
 struct AssistantTests {
-    @Test("provider presets persist and keys stay in the secret store")
+    @Test("DeepSeek connection persists the key and survives a failed retry")
     func settingsStore() {
         let suiteName = "assistant-tests-\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
@@ -18,21 +19,92 @@ struct AssistantTests {
         let secrets = InMemorySecretStore()
         let store = LLMSettingsStore(defaults: defaults, secrets: secrets)
 
-        #expect(store.kind == .local)
-        #expect(store.isReady)
-        store.kind = .deepseek
+        #expect(store.kind == .deepseek)
+        #expect(LLMProviderKind.appSupportedKinds == [.deepseek])
         #expect(store.model == LLMProviderKind.deepseek.defaultModel)
         #expect(store.baseURL == LLMProviderKind.deepseek.defaultBaseURL)
         #expect(!store.isReady)
-        #expect(store.saveKey("sk-test"))
+        #expect(store.statusText == "未连接")
+
+        store.beginVerification()
+        #expect(store.isVerifying)
+        #expect(store.statusText == "正在验证…")
+        store.failVerification("network down")
+        #expect(!store.isVerifying)
+        #expect(store.verificationError == "network down")
+        #expect(store.statusText == "验证失败")
+        #expect(!store.isReady)
+        #expect(store.acceptVerifiedKey("sk-test"))
+        #expect(store.hasKey)
+        #expect(store.cloudEnabled)
         #expect(store.isReady)
+        #expect(store.statusText == "已连接 DeepSeek")
+        #expect(store.deepSeekAPIKey == "sk-test")
 
         let restored = LLMSettingsStore(defaults: defaults, secrets: secrets)
         #expect(restored.kind == .deepseek)
         #expect(restored.hasKey)
+        #expect(restored.cloudEnabled)
+        #expect(restored.isReady)
+        // A failed attempt must not discard the key that already works.
+        restored.beginVerification()
+        restored.failVerification("new key rejected")
+        #expect(restored.isReady)
+        #expect(restored.apiKey == "sk-test")
+        #expect(restored.verificationError == "new key rejected")
+        #expect(restored.acceptVerifiedKey("sk-next"))
+        #expect(restored.apiKey == "sk-next")
+        #expect(restored.verificationError == nil)
         restored.clearKey()
         #expect(!restored.hasKey)
+        #expect(!restored.isReady)
+        #expect(!restored.cloudEnabled)
+        #expect(restored.apiKey == nil)
         defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test("the preview drops a stored local or third-party provider selection")
+    func legacyProviderMigration() {
+        let suiteName = "assistant-migration-tests-\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            return
+        }
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults.set("ollama", forKey: "llm.provider.kind")
+        defaults.set("llama3.2", forKey: "llm.provider.model")
+        defaults.set("http://localhost:11434/v1", forKey: "llm.provider.baseURL")
+        defaults.set(true, forKey: "llm.provider.cloudEnabled")
+        defaults.set(false, forKey: "llm.provider.includeImages")
+        let secrets = InMemorySecretStore()
+        #expect(secrets.write("sk-legacy-ollama", account: "ollama"))
+        let store = LLMSettingsStore(defaults: defaults, secrets: secrets)
+
+        #expect(store.kind == .deepseek)
+        #expect(store.model == LLMProviderKind.deepseek.defaultModel)
+        #expect(store.baseURL == LLMProviderKind.deepseek.defaultBaseURL)
+        #expect(!store.hasKey)
+        #expect(!store.cloudEnabled)
+        #expect(!store.isReady)
+        #expect(!store.includeImages)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test("cloud-disabled requests describe how to enable cloud calls")
+    func cloudDisabledMessage() {
+        #expect(
+            AssistantError.cloudDisabled.errorDescription?.contains("DeepSeek")
+                == true
+        )
+        let request = AssistantRequest(
+            theme: "t",
+            style: .vlog,
+            pacing: .moderate,
+            targetSeconds: 10,
+            provider: LLMProviderSettings(kind: .deepseek),
+            apiKey: "sk",
+            allowCloud: false
+        )
+        #expect(!request.allowCloud)
     }
 
     private func makeGeneratedCandidate() throws -> AssistantCandidate? {
@@ -220,3 +292,5 @@ struct AssistantTests {
         #expect(model.sequenceID != candidate.sequence.id)
     }
 }
+
+// swiftlint:enable type_body_length

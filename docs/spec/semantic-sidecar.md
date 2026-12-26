@@ -110,6 +110,12 @@ Scores:
   Gate ≥0.6. Raw cosine is reported as `mean_cosine`.
 - Technical gate: non-empty speech, positive timeline, no zero-length clips.
 
+`SemanticRelevanceEvaluator` (AutoEdit, `SemanticRelevance.swift`) generalizes
+the same `(cosine + 1) / 2` normalization for any natural-language query over
+the sidecar's existing `search` results (`SemanticMatch`); it returns `nil`
+when the sidecar is unavailable or there are no matches and never blocks an
+edit. `NarrativeScore.visualRelevance` uses the same shared normalization.
+
 ## CLI
 
 ```bash

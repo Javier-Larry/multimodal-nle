@@ -240,3 +240,91 @@ struct MotionExportTests {
         )
     }
 }
+
+@Suite("Crossfade and audio level helpers")
+struct CrossfadeAndMeterTests {
+    @Test("equal-power crossfade keeps constant power at the midpoint")
+    func crossfadeCurve() {
+        #expect(AVCompositionBuilder.crossfadeFactor(
+            localSeconds: 0,
+            durationSeconds: 1,
+            outgoing: nil,
+            incoming: 0.4
+        ) == 0)
+        let midIn = AVCompositionBuilder.crossfadeFactor(
+            localSeconds: 0.2,
+            durationSeconds: 1,
+            outgoing: nil,
+            incoming: 0.4
+        )
+        let midOut = AVCompositionBuilder.crossfadeFactor(
+            localSeconds: 0.8,
+            durationSeconds: 1,
+            outgoing: 0.4,
+            incoming: nil
+        )
+        #expect(abs(midIn - 0.7071) < 0.01)
+        #expect(abs(midOut - 0.7071) < 0.01)
+        #expect(abs(midIn * midIn + midOut * midOut - 1) < 0.01)
+        #expect(AVCompositionBuilder.crossfadeFactor(
+            localSeconds: 0.2,
+            durationSeconds: 1,
+            outgoing: 0.4,
+            incoming: nil
+        ) == 1)
+    }
+
+    @Test("audio meter peaks and display scale")
+    func meterPeaks() {
+        let levels = AudioLevelMeter.peaks(
+            left: [0.1, -0.5, 0.2],
+            right: [0.25, 0.1]
+        )
+        #expect(levels.left == 0.5)
+        #expect(levels.right == 0.25)
+        #expect(levels.displayLeft > 0.8)
+        #expect(AudioLevels.silent.displayLeft == 0)
+    }
+
+    @Test("exported result carries an EBU R128 loudness report")
+    @MainActor
+    func exportLoudnessReport() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nle-export-loudness-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let sourceURL = directory.appendingPathComponent("source.mov")
+        try await TestMediaFactory.makeVideoWithAudio(at: sourceURL, duration: 0.5)
+        let outputURL = directory.appendingPathComponent("output.mp4")
+        let assetID = AssetID()
+        let clip = try Clip(
+            assetID: assetID,
+            sourceRange: exportHalfSecond(),
+            destRange: exportHalfSecond()
+        )
+        let track = try Track(kind: .video, clips: [clip])
+        let plan = try CompositionPlan.make(sequence: try Sequence(name: "Loud", tracks: [track]))
+        let settings = try ExportSettings(
+            codec: .h264,
+            width: 160,
+            height: 120,
+            frameRate: RationalTime(num: 10, den: 1),
+            outputURL: outputURL
+        )
+        let result = try await SequenceExporter().export(
+            plan: plan,
+            assets: [assetID: sourceURL],
+            settings: settings
+        )
+        let loudness = try #require(result.loudness)
+        #expect(loudness.integratedLoudness.isFinite)
+        #expect(loudness.samplePeak.isFinite)
+
+        let sequenceReport = try await LoudnessAnalyzer.analyze(
+            plan: plan,
+            assets: [assetID: sourceURL]
+        )
+        let report = try #require(sequenceReport)
+        #expect(report.integratedLoudness.isFinite)
+    }
+}

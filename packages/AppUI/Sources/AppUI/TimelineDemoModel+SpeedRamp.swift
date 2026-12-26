@@ -136,6 +136,7 @@ extension TimelineDemoModel {
                 color: splitClip.color,
                 lut: splitClip.lut,
                 chromaKey: splitClip.chromaKey,
+                secondaryGrade: splitClip.secondaryGrade,
                 masks: splitClip.masks
             )
         }

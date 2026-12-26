@@ -5,6 +5,7 @@ from typing import Any, cast
 from agent_service.planning import Planner
 from agent_service.protocol import (
     ChatMessage,
+    CheckRequest,
     CritiqueRequest,
     FrameRef,
     ProviderConfig,
@@ -493,3 +494,38 @@ def test_critique_rejects_missing_frame(tmp_path: Path) -> None:
     assert not response.ok
     assert response.error
     assert response.error.code == "invalid_argument"
+
+
+def test_check_makes_one_minimal_request() -> None:
+    provider = FakeProvider(
+        Completion(
+            content="OK",
+            tool_calls=[],
+            usage=Usage(prompt_tokens=1, completion_tokens=1, total_tokens=2),
+            finish_reason="stop",
+        )
+    )
+    request = CheckRequest(method="check", provider=config("deepseek"))
+    assert isinstance(parse_request(request.model_dump_json()), CheckRequest)
+    response, shutdown = service(provider).handle(request)
+    assert not shutdown
+    assert response.ok
+    assert response.result == {"model": "model-1"}
+    assert provider.last_messages == [
+        ChatMessage(role="user", content="Reply with OK.")
+    ]
+    assert provider.last_images == []
+
+
+def test_check_surfaces_a_rejected_key() -> None:
+    provider = FakeProvider(
+        Completion(content="", tool_calls=[], usage=Usage())
+    )
+    provider.failure = ProviderError(
+        "invalid_api_key", "DeepSeek API key 无效或已过期，请检查后重试。"
+    )
+    request = CheckRequest(method="check", provider=config("deepseek"))
+    response, _ = service(provider).handle(request)
+    assert not response.ok
+    assert response.error
+    assert response.error.code == "invalid_api_key"

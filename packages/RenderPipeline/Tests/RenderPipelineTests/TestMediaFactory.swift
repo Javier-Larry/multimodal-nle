@@ -17,6 +17,8 @@ private enum VideoPattern {
     case solid(TestMediaColor)
     /// Green screen with a centered red rectangle, the M6 keying fixture.
     case greenScreen
+    /// Dark frame with a bright square sliding right, the tracker fixture.
+    case movingSquare
 }
 
 private struct VideoSpec {
@@ -47,6 +49,16 @@ private struct VideoSpec {
                 return TestMediaColor(red: 240, green: 30, blue: 20)
             }
             return TestMediaColor(red: 0, green: 210, blue: 10)
+        case .movingSquare:
+            let side = 30
+            let originX = 20 + frame * 3
+            let originY = 45
+            let insideColumns = column >= originX && column < originX + side
+            let insideRows = row >= originY && row < originY + side
+            if insideColumns && insideRows {
+                return TestMediaColor(red: 240, green: 240, blue: 240)
+            }
+            return TestMediaColor(red: 40, green: 40, blue: 40)
         }
     }
 }
@@ -127,6 +139,21 @@ enum TestMediaFactory {
             size: size,
             fps: fps,
             pattern: .greenScreen
+        )
+    }
+
+    static func makeMovingSquareVideo(
+        at outputURL: URL,
+        duration: Double = 1,
+        size: CGSize = CGSize(width: 160, height: 120),
+        fps: Int32 = 10
+    ) async throws {
+        try await makeSilentVideo(
+            at: outputURL,
+            duration: duration,
+            size: size,
+            fps: fps,
+            pattern: .movingSquare
         )
     }
 

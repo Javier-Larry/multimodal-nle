@@ -32,19 +32,27 @@ public struct AutoCutConfiguration: Sendable {
     public var minimumImprovement: Double
     public var beatWeight: Double
     public var pacingWeight: Double
+    /// Extra ranking weight used only when a music structure was analyzed.
+    public var musicWeight: Double
+    /// Extra ranking weight used only when a blueprint was supplied.
+    public var blueprintWeight: Double
 
     public init(
         gates: EditScoreGates = .beatMontage,
         maxRefinementSteps: Int = 6,
         minimumImprovement: Double = 0.005,
         beatWeight: Double = 0.65,
-        pacingWeight: Double = 0.35
+        pacingWeight: Double = 0.35,
+        musicWeight: Double = 0.2,
+        blueprintWeight: Double = 0.1
     ) {
         self.gates = gates
         self.maxRefinementSteps = maxRefinementSteps
         self.minimumImprovement = minimumImprovement
         self.beatWeight = beatWeight
         self.pacingWeight = pacingWeight
+        self.musicWeight = musicWeight
+        self.blueprintWeight = blueprintWeight
     }
 }
 
@@ -88,19 +96,25 @@ public struct AutoCutLoop: Sendable {
     let beats: BeatGrid
     let frameRate: RationalTime
     let configuration: AutoCutConfiguration
+    let musicStructure: MusicStructure?
+    let blueprint: EditBlueprint?
 
     public init(
         catalog: MediaCatalog,
         brief: CreativeBrief,
         beats: BeatGrid,
         frameRate: RationalTime,
-        configuration: AutoCutConfiguration = AutoCutConfiguration()
+        configuration: AutoCutConfiguration = AutoCutConfiguration(),
+        musicStructure: MusicStructure? = nil,
+        blueprint: EditBlueprint? = nil
     ) {
         self.catalog = catalog
         self.brief = brief
         self.beats = beats
         self.frameRate = frameRate
         self.configuration = configuration
+        self.musicStructure = musicStructure
+        self.blueprint = blueprint
     }
 
     public func run() throws -> AutoCutOutcome {
@@ -153,8 +167,19 @@ public struct AutoCutLoop: Sendable {
     func rank(of score: EditScore) -> Double {
         guard score.technicalPass else { return 0 }
         let alignment = score.beatAlignment ?? 0
-        return configuration.beatWeight * alignment
+        var total = configuration.beatWeight * alignment
             + configuration.pacingWeight * score.pacingFit
+        var weight = configuration.beatWeight + configuration.pacingWeight
+        if let structure = score.musicSectionAlignment,
+           let energy = score.energyDensityFit {
+            total += configuration.musicWeight * (0.5 * structure + 0.5 * energy)
+            weight += configuration.musicWeight
+        }
+        if let fit = score.blueprintFit {
+            total += configuration.blueprintWeight * fit
+            weight += configuration.blueprintWeight
+        }
+        return weight > 0 ? total / weight : 0
     }
 
     func candidate(plan: EditPlan, compiled: CompiledEdit) -> EditCandidate {
@@ -164,7 +189,9 @@ public struct AutoCutLoop: Sendable {
                 style: brief.style,
                 pacing: brief.pacing,
                 frameRate: frameRate,
-                beats: beats
+                beats: beats,
+                musicStructure: musicStructure,
+                blueprint: blueprint
             )
         )
         return EditCandidate(

@@ -1,3 +1,9 @@
 #!/bin/sh
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-exec "$ROOT/tools/.toolchain/xcodegen/bin/xcodegen" "$@"
+LOCAL="$ROOT/tools/.toolchain/xcodegen/bin/xcodegen"
+if [ -x "$LOCAL" ]; then
+  exec "$LOCAL" "$@"
+fi
+PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$ROOT/tools/bin" | paste -sd ':' -)"
+export PATH
+exec xcodegen "$@"

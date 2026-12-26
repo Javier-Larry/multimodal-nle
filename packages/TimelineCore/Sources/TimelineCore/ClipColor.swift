@@ -11,6 +11,7 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
     public let lift: ColorGradeRGB
     public let gamma: ColorGradeRGB
     public let gain: ColorGradeRGB
+    public let curves: ClipColorCurves?
 
     public static let identity = ClipColorGrade(
         uncheckedExposure: 0,
@@ -20,7 +21,8 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         tint: 0,
         lift: .zero,
         gamma: .one,
-        gain: .one
+        gain: .one,
+        curves: nil
     )
 
     public init(
@@ -31,7 +33,8 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         tint: Double = 0,
         lift: ColorGradeRGB = .zero,
         gamma: ColorGradeRGB = .one,
-        gain: ColorGradeRGB = .one
+        gain: ColorGradeRGB = .one,
+        curves: ClipColorCurves? = nil
     ) throws(TimelineModelError) {
         guard
             exposure.isFinite, (-4...4).contains(exposure),
@@ -53,7 +56,8 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
             tint: tint,
             lift: lift,
             gamma: gamma,
-            gain: gain
+            gain: gain,
+            curves: (curves?.isIdentity ?? true) ? nil : curves
         )
     }
 
@@ -74,7 +78,8 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         tint: Double,
         lift: ColorGradeRGB,
         gamma: ColorGradeRGB,
-        gain: ColorGradeRGB
+        gain: ColorGradeRGB,
+        curves: ClipColorCurves?
     ) {
         self.exposure = exposure
         self.contrast = contrast
@@ -84,6 +89,7 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         self.lift = lift
         self.gamma = gamma
         self.gain = gain
+        self.curves = curves
     }
 
     public var isIdentity: Bool { self == .identity }
@@ -97,6 +103,7 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         case lift
         case gamma
         case gain
+        case curves
     }
 
     public init(from decoder: Decoder) throws {
@@ -131,7 +138,11 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
                 gain: container.decodeIfPresent(
                     ColorGradeRGB.self,
                     forKey: .gain
-                ) ?? .one
+                ) ?? .one,
+                curves: container.decodeIfPresent(
+                    ClipColorCurves.self,
+                    forKey: .curves
+                )
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -168,6 +179,9 @@ public struct ClipColorGrade: Hashable, Sendable, Codable {
         }
         if !gain.isOne {
             try container.encode(gain, forKey: .gain)
+        }
+        if let curves, !curves.isIdentity {
+            try container.encode(curves, forKey: .curves)
         }
     }
 }

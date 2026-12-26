@@ -5,13 +5,19 @@ Homebrew installation, no `~/.local` install, and no shell-profile edit.
 
 ## Use
 
+From the repository root:
+
 ```bash
-cd "/Users/javier/Desktop/cut pro"
 source tools/env.sh
 ```
 
-This prepends `tools/bin` to `PATH` and redirects uv, pip, ruff, mypy, SwiftPM,
-and Xcode DerivedData caches into `tools/.cache/`.
+When `tools/.toolchain/` exists, this prepends `tools/bin` to `PATH` and
+redirects uv, pip, ruff, mypy, SwiftPM, and Xcode DerivedData caches into
+`tools/.cache/`. A fresh clone has no toolchain: the wrappers in `tools/bin/`
+then fall back to `xcodegen` / `uv` / `swiftlint` on your `PATH`. Install those
+yourself (for example with Homebrew) if you do not have the repo-local copies.
+`tools/bin/python3` similarly uses the managed Python when present, otherwise
+the system Python.
 
 ## Contents
 

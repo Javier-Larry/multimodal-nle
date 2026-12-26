@@ -50,6 +50,12 @@ extension ToolEngine {
             return try setChromaKey(args, in: project)
         case let .setClipMasks(args):
             return try setMasks(args, in: project)
+        case let .setClipColorCurves(args):
+            return try setColorCurves(args, in: project)
+        case let .setClipMaskKeyframes(args):
+            return try setMaskKeyframes(args, in: project)
+        case let .setClipSecondaryGrade(args):
+            return try setSecondaryGrade(args, in: project)
         default:
             throw ToolError(.internalError, "Grade invocation routed incorrectly.")
         }
@@ -204,6 +210,54 @@ extension ToolEngine {
         let updated = try project.settingClipMasks(
             args.clipID,
             masks: masks
+        )
+        return (updated, clipPayload([args.clipID]))
+    }
+
+    private func setColorCurves(
+        _ args: SetClipColorCurvesArgs,
+        in project: Project
+    ) throws -> (Project, JSONValue) {
+        let clip = try existingClip(args.clipID, in: project)
+        let curves = try args.curves.applying(to: clip.color.curves)
+        let color = try ClipColorGrade(
+            exposure: clip.color.exposure,
+            contrast: clip.color.contrast,
+            saturation: clip.color.saturation,
+            temperature: clip.color.temperature,
+            tint: clip.color.tint,
+            lift: clip.color.lift,
+            gamma: clip.color.gamma,
+            gain: clip.color.gain,
+            curves: curves
+        )
+        let updated = try project.settingClipColor(args.clipID, color: color)
+        return (updated, clipPayload([args.clipID]))
+    }
+
+    private func setMaskKeyframes(
+        _ args: SetClipMaskKeyframesArgs,
+        in project: Project
+    ) throws -> (Project, JSONValue) {
+        _ = try existingClip(args.clipID, in: project)
+        let keyframes = try args.keyframes.map { try $0.model() }
+        let updated = try project.settingClipMaskKeyframes(
+            args.clipID,
+            maskID: args.maskID,
+            keyframes: keyframes
+        )
+        return (updated, clipPayload([args.clipID]))
+    }
+
+    private func setSecondaryGrade(
+        _ args: SetClipSecondaryGradeArgs,
+        in project: Project
+    ) throws -> (Project, JSONValue) {
+        _ = try existingClip(args.clipID, in: project)
+        let secondary = try args.secondaryGrade?.model()
+        let updated = try project.settingClipSecondaryGrade(
+            args.clipID,
+            secondaryGrade: secondary
         )
         return (updated, clipPayload([args.clipID]))
     }

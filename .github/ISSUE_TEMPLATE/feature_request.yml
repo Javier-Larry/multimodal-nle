@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement for the DeepSeek-native preview.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What could the editor do?
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        This preview supports DeepSeek only. Requests for other model providers
+        are not in scope yet; reports about unsupported adapters are welcome as
+        issues but will not be exposed in the UI.

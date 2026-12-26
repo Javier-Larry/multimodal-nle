@@ -31,6 +31,8 @@ public struct AutoCutReport: Codable, Sendable {
     public let export: ExportProbeResult?
     public let outputPath: String?
     public let fileSizeBytes: Int?
+    public let musicStructure: MusicStructure?
+    public let deliveryCheck: DeliveryCheckReport?
 
     public init(
         brief: CreativeBrief,
@@ -43,7 +45,9 @@ public struct AutoCutReport: Codable, Sendable {
         gateFailures: [String],
         export: ExportProbeResult?,
         outputPath: String?,
-        fileSizeBytes: Int?
+        fileSizeBytes: Int?,
+        musicStructure: MusicStructure? = nil,
+        deliveryCheck: DeliveryCheckReport? = nil
     ) {
         self.brief = brief
         self.bpm = bpm
@@ -57,6 +61,8 @@ public struct AutoCutReport: Codable, Sendable {
         self.export = export
         self.outputPath = outputPath
         self.fileSizeBytes = fileSizeBytes
+        self.musicStructure = musicStructure
+        self.deliveryCheck = deliveryCheck
     }
 
     // One report needs the outcome, brief, beats, and export facts together;
@@ -68,7 +74,9 @@ public struct AutoCutReport: Codable, Sendable {
         beats: BeatGrid,
         export: ExportProbeResult?,
         outputPath: String?,
-        fileSizeBytes: Int?
+        fileSizeBytes: Int?,
+        musicStructure: MusicStructure? = nil,
+        deliveryCheck: DeliveryCheckReport? = nil
     ) -> AutoCutReport {
         let candidates = outcome.candidates.map {
             CandidateReport(
@@ -89,7 +97,9 @@ public struct AutoCutReport: Codable, Sendable {
             gateFailures: outcome.gateFailures,
             export: export,
             outputPath: outputPath,
-            fileSizeBytes: fileSizeBytes
+            fileSizeBytes: fileSizeBytes,
+            musicStructure: musicStructure,
+            deliveryCheck: deliveryCheck
         )
     }
 
@@ -106,5 +116,7 @@ public struct AutoCutReport: Codable, Sendable {
         case export
         case outputPath = "output_path"
         case fileSizeBytes = "file_size_bytes"
+        case musicStructure = "music_structure"
+        case deliveryCheck = "delivery_check"
     }
 }

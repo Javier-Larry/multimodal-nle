@@ -4,22 +4,24 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError, field_validator
+from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError, field_validator, model_validator
+
+ProviderKind = Literal["openai", "deepseek", "anthropic", "gemini", "custom", "ollama"]
 
 
 class ProviderConfig(BaseModel):
-    kind: Literal["openai", "deepseek", "anthropic", "gemini", "custom"]
+    kind: ProviderKind
     model: str = Field(min_length=1, max_length=200)
-    api_key: SecretStr
+    api_key: SecretStr = SecretStr("")
     base_url: str | None = None
     include_images: bool = True
 
-    @field_validator("api_key")
-    @classmethod
-    def _non_empty_key(cls, value: SecretStr) -> SecretStr:
-        if not value.get_secret_value().strip():
+    @model_validator(mode="after")
+    def _key_requirement(self) -> ProviderConfig:
+        # Ollama defaults to a local loopback endpoint and needs no key.
+        if self.kind != "ollama" and not self.api_key.get_secret_value().strip():
             raise ValueError("api_key must not be empty")
-        return value
+        return self
 
 
 class Brief(BaseModel):
@@ -45,6 +47,13 @@ class PingRequest(BaseModel):
 
 class StatusRequest(BaseModel):
     method: Literal["status"]
+
+
+class CheckRequest(BaseModel):
+    """Verify one provider/key pair without producing editing output."""
+
+    method: Literal["check"]
+    provider: ProviderConfig
 
 
 class ShutdownRequest(BaseModel):
@@ -132,19 +141,6 @@ class CritiqueResult(CritiquePayload):
     model: str
 
 
-Request = Annotated[
-    PingRequest
-    | StatusRequest
-    | ShutdownRequest
-    | PlanRequest
-    | TurnRequest
-    | CritiqueRequest,
-    Field(discriminator="method"),
-]
-
-_REQUEST_ADAPTER: TypeAdapter[Request] = TypeAdapter(Request)
-
-
 class PlanShot(BaseModel):
     asset_id: str = Field(min_length=1)
     source_in_seconds: float = Field(ge=0)
@@ -155,6 +151,110 @@ class PlanPayload(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     shots: list[PlanShot] = Field(min_length=1, max_length=200)
     music_asset_id: str | None = None
+
+
+class CouncilMedia(BaseModel):
+    asset_id: str = Field(min_length=1)
+    duration_seconds: float = Field(gt=0)
+    label: str | None = None
+
+
+class CouncilPerspective(BaseModel):
+    id: str = Field(min_length=1, max_length=60)
+    focus: str = Field(min_length=1, max_length=120)
+    instruction: str = Field(min_length=1, max_length=500)
+
+
+class CouncilRequest(BaseModel):
+    """Narrow blind council call: text-only, plan proposals only, no tools."""
+
+    method: Literal["council"]
+    provider: ProviderConfig
+    task: str = Field(min_length=1, max_length=4000)
+    media: list[CouncilMedia] = Field(min_length=1, max_length=100)
+    target_duration_seconds: float = Field(gt=0, le=3600)
+    music_asset_id: str | None = None
+    perspectives: list[CouncilPerspective] = Field(min_length=2, max_length=5)
+
+
+class CouncilProposalResult(BaseModel):
+    perspective: str
+    plan: PlanPayload
+    rationale: str
+    self_score: float | None = None
+
+
+class CouncilPeerReviewResult(BaseModel):
+    reviewer: str
+    ranking: list[str]
+    critique: str
+
+
+class CouncilResult(BaseModel):
+    proposals: list[CouncilProposalResult]
+    peer_reviews: list[CouncilPeerReviewResult]
+    rejected_proposals: int = 0
+    usage: Usage
+
+
+class WebSearchRequest(BaseModel):
+    """DeepSeek Search API call made on behalf of the agent's web_search tool."""
+
+    method: Literal["web_search"]
+    api_key: SecretStr
+    query: str = Field(min_length=1, max_length=10000)
+    count: int = Field(default=5, ge=1, le=10)
+    need_content: bool = False
+    ori_question: str | None = Field(default=None, min_length=1, max_length=10000)
+    base_url: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @field_validator("api_key")
+    @classmethod
+    def _key_required(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("api_key must not be empty")
+        return value
+
+    @field_validator("query")
+    @classmethod
+    def _query_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("query must not be blank")
+        return value
+
+
+class WebSearchHit(BaseModel):
+    title: str
+    url: str
+    snippet: str = ""
+    summary: str = ""
+    content: str = ""
+    site_name: str | None = None
+    site_icon: str | None = None
+    date: str | None = None
+    authority: int | None = None
+    rerank_score: float = 0.0
+
+
+class WebSearchResult(BaseModel):
+    query: str
+    results: list[WebSearchHit]
+
+
+Request = Annotated[
+    PingRequest
+    | StatusRequest
+    | CheckRequest
+    | ShutdownRequest
+    | PlanRequest
+    | TurnRequest
+    | CritiqueRequest
+    | CouncilRequest
+    | WebSearchRequest,
+    Field(discriminator="method"),
+]
+
+_REQUEST_ADAPTER: TypeAdapter[Request] = TypeAdapter(Request)
 
 
 class PlanResult(BaseModel):
@@ -171,6 +271,10 @@ class PingResult(BaseModel):
 class StatusResult(BaseModel):
     version: str
     providers: list[str]
+
+
+class CheckResult(BaseModel):
+    model: str
 
 
 class ErrorInfo(BaseModel):
