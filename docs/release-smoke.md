@@ -4,7 +4,8 @@ Target tag: `v0.1.0-preview.0` (2026-12-26).
 
 ## Automated checks
 
-These are run locally and by GitHub Actions (`ci.yml`):
+These were run locally on 2026-12-26 and are configured for GitHub Actions
+(`ci.yml`). The workflow has not yet run on a GitHub runner:
 
 - [x] `swift test` for TimelineCore, EditTools, RenderPipeline, AutoEdit,
       Interchange, MediaTools, AppUI
@@ -12,6 +13,7 @@ These are run locally and by GitHub Actions (`ci.yml`):
       `services/semantic`
 - [x] `swiftlint --strict`
 - [x] `xcodegen generate` + `xcodebuild … test`
+- [x] TimelineCore line coverage 94.56% (gate is 90%)
 
 ## Live DeepSeek smoke (requires the owner's key)
 
