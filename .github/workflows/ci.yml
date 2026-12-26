@@ -22,14 +22,14 @@ jobs:
       - name: Build and test Swift packages
         run: |
           swift build --package-path packages/TimelineCore
-          swift test --package-path packages/TimelineCore
-          swift test --package-path packages/EditTools
+          swift test --package-path packages/TimelineCore --no-parallel
+          swift test --package-path packages/EditTools --no-parallel
           # Parallel AVFoundation exports deadlock on hosted macOS runners.
           swift test --package-path packages/RenderPipeline --no-parallel
-          swift test --package-path packages/AutoEdit
-          swift test --package-path packages/MediaTools
-          swift test --package-path packages/Interchange
-          swift test --package-path packages/AppUI
+          swift test --package-path packages/AutoEdit --no-parallel
+          swift test --package-path packages/MediaTools --no-parallel
+          swift test --package-path packages/Interchange --no-parallel
+          swift test --package-path packages/AppUI --no-parallel
       - name: Coverage gate
         run: |
           tools/coverage.sh
