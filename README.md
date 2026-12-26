@@ -10,6 +10,8 @@ and undo with one step.
 > signed `.app` download yet. See [Known limitations](#known-limitations) and
 > [How to run](#how-to-run).
 
+![Multimodal NLE AI page, with the DeepSeek connection prompt](docs/assets/deepseek-preview.png)
+
 ## What makes it different
 
 - **The model never edits pixels.** DeepSeek returns structured intent. The
@@ -45,7 +47,7 @@ unsupported.
 ## How to run
 
 ```bash
-git clone https://github.com/<you>/multimodal-nle.git
+git clone https://github.com/Javier-Larry/multimodal-nle.git
 cd multimodal-nle
 
 # Optional: use the repo-local toolchain when present

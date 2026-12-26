@@ -71,7 +71,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,
-            text: "把素材导入媒体池，然后告诉我要做什么。我可以用本地模型先出初剪，也可以走你自己的云端 key。"
+            text: "把素材导入媒体池，然后告诉我要做什么。首次使用请先在右上角设置里验证并连接 DeepSeek。"
         )
     ]
 
