@@ -95,7 +95,6 @@ public enum ThemeCaptionError: Error, LocalizedError, Equatable, Sendable {
     case invalidShot(Int)
     case duplicateShot(Int)
     case emptyCaption(Int)
-    case captionTooLong(Int)
     case requiredCaptionsMissing
 
     public var errorDescription: String? {
@@ -110,8 +109,6 @@ public enum ThemeCaptionError: Error, LocalizedError, Equatable, Sendable {
             "镜头 \(index) 有多条字幕，文字轨会重叠。"
         case let .emptyCaption(index):
             "镜头 \(index) 的字幕为空。"
-        case let .captionTooLong(index):
-            "镜头 \(index) 的字幕太长，无法在镜头时长内读完。"
         case .requiredCaptionsMissing:
             "这次没有生成字幕；可以换一种说法，或把字幕改为「关」。"
         }
@@ -191,9 +188,10 @@ public struct ThemeCaptionPlanner: Sendable {
     - Use only shot indices in the supplied shot list; at most one caption per shot.
     - Captions form a short, coherent script in the language of the user's prompt
       (normally Chinese). Avoid clichés, hashtags and quotation marks.
-    - Keep each caption short enough to read during its shot: at most 16 Chinese
-      characters or about 8 English words. The composer can split longer lines but
-      will reject captions that cannot be read in time.
+    - Prefer concise captions (around 16 Chinese characters or 8 English words),
+      but keep all essential content. The composer splits longer lines into
+      sequential subtitle clips inside the same shot; they are never rejected
+      merely for being long.
     - When the mode is "on", captions are required and must not be empty.
     - When the mode is "auto", return an empty captions array for a pure scenery
       or ambient piece where captions would hurt the mood; otherwise write 3–8 lines.
@@ -278,10 +276,6 @@ public struct ThemeCaptionPlanner: Sendable {
             guard seen.insert(rawLine.shotIndex).inserted else {
                 throw ThemeCaptionError.duplicateShot(rawLine.shotIndex)
             }
-            let reading = estimatedReadingSeconds(text)
-            guard reading <= max(0.8, shot.durationSeconds + 0.25) else {
-                throw ThemeCaptionError.captionTooLong(rawLine.shotIndex)
-            }
             captions.append(ThemeCaptionLine(shotIndex: rawLine.shotIndex, text: text))
         }
         return ThemeCaptionResult(
@@ -299,22 +293,6 @@ public struct ThemeCaptionPlanner: Sendable {
         if request.mode == .always { return true }
         guard request.mode == .auto else { return false }
         return hasPositiveCue(request.prompt) && !hasNegativeCue(request.prompt)
-    }
-
-    static func estimatedReadingSeconds(_ text: String) -> Double {
-        let scalars = text.unicodeScalars
-        let cjk = scalars.filter { scalar in
-            (0x3400...0x9FFF).contains(scalar.value)
-                || (0xF900...0xFAFF).contains(scalar.value)
-                || (0x20000...0x2FA1F).contains(scalar.value)
-        }.count
-        let latin = scalars.filter { scalar in
-            !CharacterSet.whitespacesAndNewlines.contains(scalar)
-                && !(0x3400...0x9FFF).contains(scalar.value)
-                && !(0xF900...0xFAFF).contains(scalar.value)
-                && !(0x20000...0x2FA1F).contains(scalar.value)
-        }.count
-        return 0.35 + Double(cjk) / 4.2 + Double(latin) / 13.0
     }
 
     private static func hasNegativeCue(_ prompt: String) -> Bool {

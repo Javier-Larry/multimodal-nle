@@ -36,6 +36,16 @@ struct ThemeAssistantTests {
             TimelineDemoModel.themeTarget(requested: 15, visuals: visuals)
         )
         #expect(EditTime.seconds(explicit) == 15)
+        let oddMaterial = [
+            MediaAsset(
+                url: URL(fileURLWithPath: "/tmp/odd.mov"),
+                duration: time(49.88)
+            )
+        ]
+        let rounded = try #require(
+            TimelineDemoModel.themeTarget(requested: nil, visuals: oddMaterial)
+        )
+        #expect(EditTime.seconds(rounded) == 50)
         let huge = [
             MediaAsset(
                 url: URL(fileURLWithPath: "/tmp/long.mov"),
@@ -82,6 +92,23 @@ struct ThemeAssistantTests {
         #expect(model.themeCandidate == nil)
         #expect(model.assistantError?.contains("配乐") != true)
         #expect(model.assistantError != nil)
+    }
+
+    @Test("agent server errors are shown instead of generic error 2")
+    func agentErrorText() {
+        let plan = TimelineDemoModel.themeAgentErrorMessage(
+            .server(code: "invalid_plan", message: "shots sum to 48.0s")
+        )
+        #expect(plan.contains("镜头计划"))
+        #expect(plan.contains("48.0s"))
+        let network = TimelineDemoModel.themeAgentErrorMessage(
+            .server(code: "network_error", message: "timeout")
+        )
+        #expect(network.contains("网络"))
+        let unavailable = TimelineDemoModel.themeAgentErrorMessage(
+            .unavailable("no socket")
+        )
+        #expect(unavailable.contains("sidecar"))
     }
 
     @Test("theme mode has its own welcome suggestions and prefill only")

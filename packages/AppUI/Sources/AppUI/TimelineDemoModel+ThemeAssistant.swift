@@ -126,6 +126,9 @@ extension TimelineDemoModel {
             } else {
                 assistantError = candidate.gateFailures.joined(separator: "；")
             }
+        } catch let error as AgentClientError {
+            assistantStage = nil
+            assistantError = Self.themeAgentErrorMessage(error)
         } catch {
             assistantStage = nil
             assistantError = error.localizedDescription
@@ -175,10 +178,38 @@ extension TimelineDemoModel {
             let sum = visuals.reduce(0.0) {
                 $0 + max(EditTime.seconds($1.duration), 0.05)
             }
-            seconds = min(max(sum, 1), maximumAutomaticThemeSeconds)
+            // A whole-second target is much easier for the cloud planner's
+            // exact duration-sum validator to hit than a sum like 49.88s.
+            seconds = min(max(sum.rounded(), 1), maximumAutomaticThemeSeconds)
         }
         guard seconds.isFinite, seconds > 0 else { return nil }
         return EditTime.time(seconds: seconds, denominator: 1000)
+    }
+
+    nonisolated static func themeAgentErrorMessage(
+        _ error: AgentClientError
+    ) -> String {
+        switch error {
+        case let .server(code, message):
+            if code == "network_error" {
+                return "无法连接 DeepSeek：网络不可用或请求超时。"
+            }
+            if code == "invalid_plan" {
+                return "DeepSeek 返回的镜头计划未通过校验：\(message)"
+            }
+            return "DeepSeek 调用失败：\(message)"
+        case .unavailable, .transport:
+            return "无法启动或连接 agent sidecar。请确认已按 README 安装 Python 依赖。"
+        case .decoding:
+            return "DeepSeek 返回了无法识别的响应。"
+        }
+    }
+
+    nonisolated static func themeFallbackTitle(_ prompt: String) -> String {
+        let line = prompt.split(whereSeparator: \.isNewline).first.map(String.init)
+            ?? prompt
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "主题成片" : String(trimmed.prefix(16))
     }
 
     // swiftlint:disable:next function_parameter_count function_body_length
@@ -234,19 +265,37 @@ extension TimelineDemoModel {
                 platform: .horizontal16x9
             )
             stage("理解主题并选择本地镜头…")
-            let planned = try client.plan(
-                brief: brief,
-                media: media,
-                provider: request.provider,
-                apiKey: key,
-                maxStoryboardFrames: request.provider.includeImages ? 6 : 0
-            )
-            let editPlan = try LLMPlanCompiler.compile(
-                planned,
-                targetDuration: target,
-                catalog: visualCatalog,
-                frameRate: frameRate
-            )
+            let editPlan: EditPlan
+            do {
+                let planned = try client.plan(
+                    brief: brief,
+                    media: media,
+                    provider: request.provider,
+                    apiKey: key,
+                    maxStoryboardFrames: request.provider.includeImages ? 6 : 0
+                )
+                editPlan = try LLMPlanCompiler.compile(
+                    planned,
+                    targetDuration: target,
+                    catalog: visualCatalog,
+                    frameRate: frameRate
+                )
+            } catch let error as AgentClientError {
+                guard case let .server(code, _) = error, code == "invalid_plan" else {
+                    throw error
+                }
+                // The cloud planner is strict about exact duration sums. A
+                // theme cut can still be built from the local material, so
+                // keep going with a deterministic fallback instead of failing.
+                stage("云镜头计划未通过校验，改用本地顺序兜底…")
+                editPlan = try ThemeFallbackPlanner.plan(
+                    name: Self.themeFallbackTitle(request.prompt),
+                    targetDuration: target,
+                    visuals: visuals,
+                    style: request.style,
+                    pacing: request.pacing
+                )
+            }
             let shotList = editPlan.shots.enumerated().map { index, shot in
                 ThemeCaptionShot(
                     index: index,

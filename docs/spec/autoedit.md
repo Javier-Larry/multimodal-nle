@@ -275,8 +275,9 @@ longer applied to template generation.
 `ThemeCaptionPlanner` turns the theme brief plus the shot list from
 `LLMPlanCompiler` into short captions with the existing sidecar `turn` method.
 It sends no tools and returns JSON `{captions:[{shot,text}]}`. Captions are
-validated against the shot list (valid, unique indices; non-empty text;
-estimated reading time fits the shot) with one repair attempt. Modes are
+validated against the shot list (valid, unique indices; non-empty text)
+with one repair attempt. Long captions are never rejected for length: the
+composer splits them into sequential subtitle clips inside the shot. Modes are
 `auto`, `always` (UI: 开) and `off`; `auto` may return an empty list for a pure
 scenery/ambient brief, while `always` requires at least one caption. The
 planner itself never downloads or searches for media.

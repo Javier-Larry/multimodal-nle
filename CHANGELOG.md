@@ -71,6 +71,15 @@ Notable changes are documented here. This is a preview; the version is
 
 - The colour page effect chain no longer lights the grade stage when no clip is
   selected.
+- **主题成片** no longer rejects a caption because its text is too long for
+  the shot. Long lines are split into sequential subtitle clips inside the
+  shot, so one verbose line cannot fail the whole generation.
+- **主题成片** no longer fails with a generic `AgentClientError error 2` when
+  the cloud shot planner cannot hit an exact duration sum. Automatic duration
+  is rounded to whole seconds, and an invalid cloud visual plan now falls back
+  to a deterministic local shot plan before captioning, look, compile and
+  undo. Client/server errors now surface the real DeepSeek or sidecar message
+  instead of Swift's generic enum description.
 
 ## [0.1.0-preview.0] - 2026-12-26
 

@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import CoreGraphics
 import EditTools
 import Foundation
@@ -49,7 +50,7 @@ struct ThemeReelTests {
         #expect(result.captions.map(\.text) == ["雨落下来", "灯火醒着"])
     }
 
-    @Test("invalid, duplicate and unreadable captions are rejected")
+    @Test("invalid and duplicate captions are rejected")
     func captionRejections() {
         #expect(throws: ThemeCaptionError.invalidShot(9)) {
             try ThemeCaptionPlanner.parse(
@@ -63,19 +64,47 @@ struct ThemeReelTests {
                 request: captionRequest()
             )
         }
-        let long = String(repeating: "风", count: 40)
-        #expect(throws: ThemeCaptionError.captionTooLong(0)) {
-            try ThemeCaptionPlanner.parse(
-                #"{"captions":[{"shot":0,"text":"\#(long)"}]}"#,
-                request: captionRequest()
-            )
-        }
         #expect(throws: ThemeCaptionError.emptyCaption(0)) {
             try ThemeCaptionPlanner.parse(
                 #"{"captions":[{"shot":0,"text":"   "}]}"#,
                 request: captionRequest()
             )
         }
+    }
+
+    @Test("long captions are accepted and split inside their shot")
+    func longCaptionSplits() throws {
+        let fixture = try catalog()
+        let long = String(repeating: "风", count: 40)
+        let parsed = try ThemeCaptionPlanner.parse(
+            #"{"captions":[{"shot":0,"text":"\#(long)"}]}"#,
+            request: captionRequest()
+        )
+        #expect(parsed.captions.first?.text == long)
+        let plan = try editPlan(
+            video: fixture.video,
+            photo: fixture.photo,
+            music: fixture.music
+        )
+        let result = try ThemeReelComposer.compose(
+            ThemeReelRequest(
+                title: "长字幕",
+                style: .cinematic,
+                pacing: .moderate,
+                editPlan: plan,
+                captions: parsed.captions,
+                musicAssetID: fixture.music
+            ),
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(result.captionsEnabled)
+        #expect(result.plan.subtitles.count > 1)
+        #expect(
+            result.plan.subtitles.allSatisfy {
+                $0.destRange.start >= .zero && $0.destRange.end <= time(3)
+            }
+        )
     }
 
     @Test("auto captions skip a pure scenery prompt but captions-on never skips")
@@ -346,6 +375,44 @@ struct ThemeReelTests {
         #expect(compiled.sequence.duration == time(8))
         let polished = try ThemeReelLook.applying(.cinematic, to: compiled.sequence)
         #expect(polished.tracks.contains { $0.kind == .audio } == false)
+    }
+
+    @Test("fallback planner fills the exact target from local visuals")
+    func fallbackPlan() throws {
+        let fixture = try catalog()
+        let visuals = fixture.catalog.assets.filter { $0.kind != .audio }
+        let plan = try ThemeFallbackPlanner.plan(
+            name: "雨夜城市",
+            targetDuration: time(8),
+            visuals: visuals,
+            style: .cinematic,
+            pacing: .moderate
+        )
+        #expect(plan.shots.count >= 2)
+        #expect(plan.shots.allSatisfy { $0.sourceIn == .zero })
+        let total = plan.shots.reduce(RationalTime.zero) { partial, shot in
+            (try? partial + shot.duration) ?? partial
+        }
+        #expect(total == time(8))
+        let reel = try ThemeReelComposer.compose(
+            ThemeReelRequest(
+                title: plan.name,
+                style: .cinematic,
+                pacing: .moderate,
+                editPlan: plan,
+                captions: [],
+                musicAssetID: nil
+            ),
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        let compiled = try TemplateCompiler.compile(
+            plan: reel.plan,
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(compiled.sequence.duration == time(8))
+        #expect(!compiled.sequence.tracks.contains { $0.kind == .audio })
     }
 
 }
