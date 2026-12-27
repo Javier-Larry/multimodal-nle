@@ -274,7 +274,9 @@ public enum ThemeReelLook {
                     guard clip.sourceKind == .video || clip.sourceKind == .image else {
                         return clip
                     }
-                    return try recolored(clip, color: grade)
+                    // The look is best-effort polish. Keep the original clip
+                    // if a grade can never make it invalid or fail the cut.
+                    return (try? recolored(clip, color: grade)) ?? clip
                 }
                 tracks.append(
                     try Track(
@@ -288,7 +290,9 @@ public enum ThemeReelLook {
                     )
                 )
             } else if track.kind == .audio {
-                let clips = try track.clips.map(withMusicFades)
+                let clips = track.clips.map {
+                    (try? withMusicFades($0)) ?? $0
+                }
                 tracks.append(
                     try Track(
                         id: track.id,

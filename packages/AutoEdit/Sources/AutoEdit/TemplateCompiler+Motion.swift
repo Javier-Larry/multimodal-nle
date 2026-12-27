@@ -120,7 +120,10 @@ extension TemplateCompiler {
         let duration = text.destRange.duration
         let seconds = EditTime.seconds(duration)
         guard text.entrance != .none, seconds > 0.1 else { return nil }
-        let enter = min(0.55, max(0.18, seconds * 0.4))
+        // A very short subtitle piece can be shorter than the nominal 0.18s
+        // fade-in. Clamp to the clip duration so animation keyframes never
+        // exceed the clip and crash the whole compile.
+        let enter = min(seconds, min(0.55, max(0.18, seconds * 0.4)))
         guard let enterTime = EditTime.time(seconds: enter) else {
             return nil
         }

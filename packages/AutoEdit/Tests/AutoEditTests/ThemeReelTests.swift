@@ -415,4 +415,46 @@ struct ThemeReelTests {
         #expect(!compiled.sequence.tracks.contains { $0.kind == .audio })
     }
 
+    @Test("very short subtitle pieces do not break animation validation")
+    func tinySubtitleCompiles() throws {
+        let fixture = try catalog()
+        let plan = try EditPlan(
+            name: "短镜头",
+            targetDuration: time(0.5),
+            shots: [
+                EditPlanShot(
+                    assetID: fixture.video,
+                    sourceIn: .zero,
+                    duration: time(0.5)
+                )
+            ],
+            music: nil,
+            seed: 1
+        )
+        let result = try ThemeReelComposer.compose(
+            ThemeReelRequest(
+                title: "短镜头",
+                style: .cinematic,
+                pacing: .fastCut,
+                editPlan: plan,
+                captions: [
+                    ThemeCaptionLine(
+                        shotIndex: 0,
+                        text: String(repeating: "风", count: 40)
+                    )
+                ],
+                musicAssetID: nil
+            ),
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(result.plan.subtitles.count > 1)
+        let compiled = try TemplateCompiler.compile(
+            plan: result.plan,
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(compiled.sequence.duration == time(0.5))
+    }
+
 }

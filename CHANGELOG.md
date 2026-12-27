@@ -71,6 +71,9 @@ Notable changes are documented here. This is a preview; the version is
 
 - The colour page effect chain no longer lights the grade stage when no clip is
   selected.
+- **主题成片** text animation for very short subtitle pieces is clamped to the
+  clip duration, and the look/music-fade polish is best-effort, so one invalid
+  animation or audio parameter no longer fails the whole compile.
 - **主题成片** no longer rejects a caption because its text is too long for
   the shot. Long lines are split into sequential subtitle clips inside the
   shot, so one verbose line cannot fail the whole generation.
