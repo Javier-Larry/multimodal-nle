@@ -197,6 +197,11 @@ effects libraries, and node graphs are intentionally absent.
 - 剪辑指令 mode runs the tool-loop agent on the current sequence:
   - provider/model/key come from the same settings gear; local mode is rejected
     because the agent needs a cloud or custom endpoint;
+  - the mode picker has **先计划 / 开剪**. 先计划 is a read-only pass with only
+    `get_timeline` and optional `web_search`, and writes no candidate. Its plan
+    appears in a plan card with **放弃计划** and **按计划开剪**; the latter runs
+    the same instruction through 开剪. A plan card never implies an edit was
+    made;
   - 1/2/3 candidates; the streaming assistant text appears in a bubble while
     the turn runs, then candidate cards show rank, shot count/duration, token
     usage, a disclosure with every tool call and result, and the deterministic
@@ -208,6 +213,9 @@ effects libraries, and node graphs are intentionally absent.
     result shows verdict, score, issues, and suggestions. It never auto-applies
     a fix;
   - **全部放弃** clears candidates without touching the project.
+  - when the transcript budget is exceeded, old tool results (and older
+    assistant prose) are compacted locally for the next model turn; the
+    candidate or plan card shows the compaction count and characters saved.
 - **我的模板** saves/loads named parameter presets (template, title, host,
   tagline, style, pacing, duration, typewriter/subtitles/ducking). Music and
   assets stay project-specific. Presets are stored in UserDefaults.

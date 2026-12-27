@@ -32,6 +32,7 @@ struct AssistantPage: View {
     @State private var duration: Double = 15
     @State var showsSettings = false
     @State var agentCandidateCount = 1
+    @State var agentMode: EditAgentMode = .cut
     @FocusState private var composerFocused: Bool
 
     var body: some View {
@@ -81,6 +82,9 @@ struct AssistantPage: View {
                                         .fill(Color.orange.opacity(0.08))
                                 )
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let plan = model.agentPlan {
+                            agentPlanCard(plan)
                         }
                         if !model.agentCandidates.isEmpty {
                             agentCandidateSection

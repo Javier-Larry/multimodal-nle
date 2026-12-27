@@ -108,7 +108,10 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   project browser, autosave, export queue, relinking, help and onboarding.
 - **AI**: DeepSeek theme and instruction planners, a server-validated edit plan
   compiler, media perception, streamed tool-call text, candidates, deterministic
-  self-review and ranking, vision review, and a one-step undoable apply.
+  self-review and ranking, vision review, and a one-step undoable apply. The
+  instruction agent has a read-only **先计划** mode (plan card, then
+  **按计划开剪**) and **开剪** mode; long tool traces compact old results
+  locally, reporting compaction count and characters saved.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
   ducking, intro/outro, auto-cut by music beats, and local semantic

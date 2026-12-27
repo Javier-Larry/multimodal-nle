@@ -15,13 +15,24 @@ public final class EditAgentSession {
     var usage: AgentUsage = .zero
     var steps: [AgentStep] = []
     var stepCounter = 0
+    var contextCompactions = 0
+    var contextCharactersSaved = 0
 
     public init(request: EditAgentRequest, conversation: AgentConversation) {
         self.configuration = request
         self.conversation = conversation
         let runner = AgentHostToolRunner(context: request.hostTools ?? AgentHostToolContext())
         self.hostToolRunner = runner
-        self.tools = ToolCatalog.all.map(AgentToolDefinition.init) + runner.tools
+        let catalogEntries = request.mode == .plan
+            ? ToolCatalog.all.filter { EditAgentMode.planToolNames.contains($0.name) }
+            : ToolCatalog.all
+        let hostTools = request.mode == .plan
+            ? runner.tools.filter { $0.name == "web_search" }
+            : runner.tools
+        self.tools = catalogEntries.map(AgentToolDefinition.init) + hostTools
+        let hostToolLines = runner.promptLines.filter { line in
+            hostTools.contains { line.hasPrefix("- \($0.name):") }
+        }
         self.engine = ToolEngine(
             project: request.project,
             timelineVersion: request.timelineVersion
@@ -33,7 +44,8 @@ public final class EditAgentSession {
                     tools: tools,
                     frameRate: request.frameRate,
                     maximumSteps: request.maxSteps,
-                    hostToolLines: runner.promptLines
+                    hostToolLines: hostToolLines,
+                    mode: request.mode
                 )
             )
         ]
@@ -62,15 +74,17 @@ public final class EditAgentSession {
         appendUserTurn(instruction)
         var finish = try runTurns()
         var reviewRounds = 0
-        while !finish.didReachLimit,
-              reviewRounds < configuration.maxReviewRounds {
-            let findings = currentFindings()
-            guard !findings.isEmpty else { break }
-            messages.append(
-                AgentMessage(role: .user, content: reviewPrompt(findings: findings))
-            )
-            reviewRounds += 1
-            finish = try runTurns()
+        if configuration.mode != .plan {
+            while !finish.didReachLimit,
+                  reviewRounds < configuration.maxReviewRounds {
+                let findings = currentFindings()
+                guard !findings.isEmpty else { break }
+                messages.append(
+                    AgentMessage(role: .user, content: reviewPrompt(findings: findings))
+                )
+                reviewRounds += 1
+                finish = try runTurns()
+            }
         }
         return outcome(
             summary: finish.summary,
@@ -144,6 +158,7 @@ public final class EditAgentSession {
     private func runTurns() throws -> (summary: String, didReachLimit: Bool) {
         var repairs = 0
         for _ in 0..<configuration.maxSteps {
+            compactContextIfNeeded()
             let result = try conversation.turn(
                 messages: messages,
                 tools: tools,

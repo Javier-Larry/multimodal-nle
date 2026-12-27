@@ -11,19 +11,37 @@ public enum EditAgentPrompt {
         tools: [AgentToolDefinition],
         frameRate: RationalTime,
         maximumSteps: Int,
-        hostToolLines: [String] = []
+        hostToolLines: [String] = [],
+        mode: EditAgentMode = .cut
     ) -> String {
         let fps = frameRate.den == 1
             ? "\(frameRate.num)"
             : "\(frameRate.num)/\(frameRate.den)"
-        let toolLines = ToolCatalog.summaryLines.joined(separator: "\n")
+        let visibleTools = Set(tools.map(\.name))
+        let toolLines = ToolCatalog.all
+            .filter { visibleTools.contains($0.name) }
+            .map { "- \($0.name): \($0.summary)" }
+            .joined(separator: "\n")
         let hostSection = hostToolLines.isEmpty
             ? ""
             : "\n\nHost tools (only when explicitly enabled; network + project-folder sandbox):\n"
                 + hostToolLines.joined(separator: "\n")
+        let planSection = mode == .plan
+            ? """
+
+              PLAN MODE:
+              - This is a read-only planning pass. You do not have editing tools.
+              - Explore with get_timeline and, if listed, web_search. Then finish
+                without tool calls with a concrete numbered edit plan in Chinese.
+              - Name the target shot/cue and the intended operation and arguments
+                where useful. Call out assumptions, risks, and what to verify.
+              - Do not claim that any edit has happened.
+              """
+            : ""
         return """
         You are an edit agent driving a deterministic timeline engine. You never
         touch pixels and never invent tools or arguments.
+        \(planSection)
 
         How you work:
         - Use tool calls to change the cut. Prose is shown to the user as

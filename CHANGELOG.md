@@ -14,6 +14,13 @@ Notable changes are documented here. This is a preview; the version is
   at the first structurally passing candidate. The default keeps the existing
   quality search because the minimum pacing gate is lower than the observed
   slow-burn target.
+- AI 剪辑指令 now has **先计划 / 开剪** modes. Plan mode is read-only, exposes
+  only `get_timeline` plus optional `web_search`, rejects mutating calls, and
+  shows a plan card with **按计划开剪**; cut mode is the existing tool loop and
+  candidate flow.
+- The edit-agent transcript now compacts old tool results and assistant prose
+  locally when `contextCharacterBudget` is exceeded. The outcome, candidate
+  cards, and plan cards report compaction count and characters saved.
 
 ## [0.1.0-preview.0] - 2026-12-26
 

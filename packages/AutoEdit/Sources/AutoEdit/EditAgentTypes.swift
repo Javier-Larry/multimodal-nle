@@ -2,6 +2,17 @@ import EditTools
 import Foundation
 import TimelineCore
 
+/// `plan` is a read-only proposal pass; `cut` executes the normal typed tools.
+public enum EditAgentMode: String, Codable, Hashable, Sendable {
+    case cut
+    case plan
+
+    /// The only names the model may call while planning. `get_timeline` is the
+    /// pure read tool; `web_search` is a read-only host tool and is only added
+    /// when the host context exposes it. Terminal downloads are excluded.
+    public static let planToolNames: Set<String> = ["get_timeline", "web_search"]
+}
+
 /// One instruction plus the world it applies to. The harness never mutates the
 /// caller's project; it edits a copy held by `ToolEngine`.
 public struct EditAgentRequest: Sendable {
@@ -21,6 +32,11 @@ public struct EditAgentRequest: Sendable {
     public var maxReviewRounds: Int
     public var temperature: Double
     public var maxOutputTokens: Int
+    /// Plan mode exposes only read-only tools and never applies a change.
+    public var mode: EditAgentMode
+    /// Best-effort transcript character budget. Older tool outputs and
+    /// assistant prose are compacted locally before the next model turn.
+    public var contextCharacterBudget: Int
     /// Optional structural blueprint checked alongside the ordinary findings.
     public var blueprint: EditBlueprint?
     /// Optional network/sandbox host tools (terminal download, web search).
@@ -44,6 +60,8 @@ public struct EditAgentRequest: Sendable {
         maxReviewRounds: Int = 1,
         temperature: Double = 0.3,
         maxOutputTokens: Int = 1500,
+        mode: EditAgentMode = .cut,
+        contextCharacterBudget: Int = 48_000,
         blueprint: EditBlueprint? = nil,
         hostTools: AgentHostToolContext? = nil,
         onDelta: (@Sendable (String) -> Void)? = nil
@@ -64,6 +82,8 @@ public struct EditAgentRequest: Sendable {
         self.maxReviewRounds = maxReviewRounds
         self.temperature = temperature
         self.maxOutputTokens = maxOutputTokens
+        self.mode = mode
+        self.contextCharacterBudget = max(0, contextCharacterBudget)
         self.blueprint = blueprint
         self.hostTools = hostTools
         self.onDelta = onDelta
@@ -123,6 +143,8 @@ public struct EditAgentOutcome: Sendable {
     public let messages: [AgentMessage]
     public let didReachLimit: Bool
     public let reviewRounds: Int
+    public let contextCompactions: Int
+    public let contextCharactersSaved: Int
 
     public init(
         project: Project,
@@ -135,7 +157,9 @@ public struct EditAgentOutcome: Sendable {
         score: EditScore?,
         messages: [AgentMessage],
         didReachLimit: Bool,
-        reviewRounds: Int = 0
+        reviewRounds: Int = 0,
+        contextCompactions: Int = 0,
+        contextCharactersSaved: Int = 0
     ) {
         self.project = project
         self.timelineVersion = timelineVersion
@@ -148,6 +172,8 @@ public struct EditAgentOutcome: Sendable {
         self.messages = messages
         self.didReachLimit = didReachLimit
         self.reviewRounds = reviewRounds
+        self.contextCompactions = contextCompactions
+        self.contextCharactersSaved = contextCharactersSaved
     }
 
     /// Deterministic ranking for multiple candidate edits: technical pass

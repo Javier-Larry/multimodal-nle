@@ -62,6 +62,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
     @Published public internal(set) var autosavedAt: Date?
     @Published public internal(set) var agentCandidates: [AgentEditCandidate] = []
+    @Published public internal(set) var agentPlan: AgentEditPlan?
     @Published public internal(set) var agentStreamingText = ""
     @Published public internal(set) var agentStreamingCandidate = 0
     @Published public internal(set) var agentStage: String?

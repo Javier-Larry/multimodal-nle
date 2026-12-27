@@ -60,7 +60,9 @@ func makeAgentProject() throws -> AgentProjectFixture {
 func agentRequest(
     _ instruction: String,
     fixture: AgentProjectFixture,
-    hostTools: AgentHostToolContext? = nil
+    hostTools: AgentHostToolContext? = nil,
+    mode: EditAgentMode = .cut,
+    contextCharacterBudget: Int = 48_000
 ) -> EditAgentRequest {
     EditAgentRequest(
         instruction: instruction,
@@ -77,6 +79,8 @@ func agentRequest(
         provider: LLMProviderSettings(kind: .custom, model: "scripted"),
         apiKey: "test",
         frameRate: (try? agentTime(30)) ?? .zero,
+        mode: mode,
+        contextCharacterBudget: contextCharacterBudget,
         hostTools: hostTools
     )
 }
@@ -109,6 +113,7 @@ func scriptedFinal(_ text: String) -> AgentTurnResult {
 final class ScriptedConversation: AgentConversation {
     private var responses: [AgentTurnResult]
     private(set) var requests: [[AgentMessage]] = []
+    private(set) var toolNames: [[String]] = []
 
     init(_ responses: [AgentTurnResult]) {
         self.responses = responses
@@ -121,6 +126,7 @@ final class ScriptedConversation: AgentConversation {
     ) throws -> AgentTurnResult {
         _ = (tools, onDelta)
         requests.append(messages)
+        toolNames.append(tools.map(\.name))
         guard !responses.isEmpty else {
             throw ToolError(.internalError, "no scripted response left")
         }

@@ -43,3 +43,25 @@ public struct AgentEditCandidate: Identifiable, Sendable {
         outcome.didReachLimit
     }
 }
+
+/// Result of a read-only planning pass. Applying still goes through the normal
+/// cut pass; the plan itself never holds a mutated project.
+public struct AgentEditPlan: Identifiable, Sendable {
+    public let id: UUID
+    public let instruction: String
+    public let outcome: EditAgentOutcome
+
+    public init(
+        id: UUID = UUID(),
+        instruction: String,
+        outcome: EditAgentOutcome
+    ) {
+        self.id = id
+        self.instruction = instruction
+        self.outcome = outcome
+    }
+
+    public var text: String {
+        outcome.summary.isEmpty ? "模型没有返回计划文本。" : outcome.summary
+    }
+}

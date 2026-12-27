@@ -12,6 +12,9 @@ extension EditAgentSession {
 
     func apply(_ result: AgentTurnResult) -> ApplyResult {
         let calls = result.message.toolCalls
+        if let rejection = rejectPlanModeMutation(result, calls: calls) {
+            return rejection
+        }
         if calls.contains(where: { hostToolRunner.handles($0.name) }) {
             return applyHostCalls(calls, result: result)
         }
@@ -53,6 +56,30 @@ extension EditAgentSession {
                 toolResult.error ?? ToolError(.internalError, "unknown failure")
             )
         }
+    }
+
+    private func rejectPlanModeMutation(
+        _ result: AgentTurnResult,
+        calls: [AgentToolCall]
+    ) -> ApplyResult? {
+        guard configuration.mode == .plan,
+              let forbidden = calls.first(where: {
+                  !EditAgentMode.planToolNames.contains($0.name)
+              }) else {
+            return nil
+        }
+        let error = ToolError(
+            .invalidArgument,
+            "Plan mode is read-only: \(forbidden.name) is not available. "
+                + "Return a text plan without editing."
+        )
+        appendToolErrors(calls, error: error, version: engine.timelineVersion)
+        recordStep(
+            result,
+            calls: calls.map { stepCall($0, resolvedArguments: nil) },
+            toolResult: nil
+        )
+        return .rejected(error)
     }
 
     // swiftlint:disable:next function_body_length
@@ -217,7 +244,9 @@ extension EditAgentSession {
             score: score,
             messages: messages,
             didReachLimit: didReachLimit,
-            reviewRounds: reviewRounds
+            reviewRounds: reviewRounds,
+            contextCompactions: contextCompactions,
+            contextCharactersSaved: contextCharactersSaved
         )
     }
 

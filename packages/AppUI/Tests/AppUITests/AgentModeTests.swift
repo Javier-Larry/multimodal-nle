@@ -144,4 +144,25 @@ struct AgentModeTests {
         #expect(candidate.didReachLimit == false)
         #expect(candidate.findings.isEmpty)
     }
+
+    @Test("a read-only plan can be shown and discarded without touching the project")
+    func planState() throws {
+        let model = TimelineDemoModel()
+        let originalClips = model.videoClips
+        let outcome = try makeEditedOutcome(changing: model)
+        let plan = AgentEditPlan(
+            instruction: "去掉最后一镜",
+            outcome: outcome
+        )
+        model.agentPlan = plan
+
+        #expect(plan.text == "去掉最后一镜")
+        #expect(plan.instruction == "去掉最后一镜")
+        #expect(model.videoClips == originalClips)
+        #expect(!model.canUndo)
+
+        model.discardAgentPlan()
+        #expect(model.agentPlan == nil)
+        #expect(model.videoClips == originalClips)
+    }
 }

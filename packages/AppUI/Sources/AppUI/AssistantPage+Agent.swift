@@ -8,27 +8,46 @@ extension AssistantPage {
             Text("模型：\(settings.kind.displayName) · \(settings.model)")
                 .font(.system(size: 9))
                 .foregroundStyle(EditorPalette.tertiaryText)
-            Picker("候选数", selection: $agentCandidateCount) {
-                Text("1 个").tag(1)
-                Text("2 个").tag(2)
-                Text("3 个").tag(3)
+            Picker("模式", selection: $agentMode) {
+                Text("先计划").tag(EditAgentMode.plan)
+                Text("开剪").tag(EditAgentMode.cut)
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
-            Text(
-                agentCandidateCount == 1
-                    ? "一个候选，token 消耗最少。"
-                    : "\(agentCandidateCount) 个候选会重复调用模型，按结构评分排序。"
-            )
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
-            Text("指令作用于当前序列；应用后可以一次撤销。")
+            if agentMode == .plan {
+                Text("只读计划：只暴露 get_timeline 和可用时的 web_search，不改时间线。确认后点「按计划开剪」。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Picker("候选数", selection: $agentCandidateCount) {
+                    Text("1 个").tag(1)
+                    Text("2 个").tag(2)
+                    Text("3 个").tag(3)
+                }
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                Text(
+                    agentCandidateCount == 1
+                        ? "一个候选，token 消耗最少。"
+                        : "\(agentCandidateCount) 个候选会重复调用模型，按结构评分排序。"
+                )
                 .font(.system(size: 9))
                 .foregroundStyle(EditorPalette.tertiaryText)
+                Text("指令作用于当前序列；应用后可以一次撤销。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+            }
+            Text("上下文超过约 4.8 万字会自动压缩旧工具结果，不额外调用模型。")
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    func sendAgent(text: String) {
+    func sendAgent(text: String, overrideMode: EditAgentMode? = nil) {
+        let mode = overrideMode ?? agentMode
+        agentMode = mode
         guard settings.isReady else {
             model.appendAssistantMessage(
                 .assistant,
@@ -50,9 +69,54 @@ extension AssistantPage {
                 apiKey: settings.apiKey,
                 allowCloud: settings.cloudAllowed,
                 webSearchAPIKey: settings.deepSeekAPIKey,
-                allowNetworkTools: settings.cloudEnabled
+                allowNetworkTools: settings.cloudEnabled,
+                mode: mode
             )
         }
+    }
+
+    func agentPlanCard(_ plan: AgentEditPlan) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("AI 剪辑计划")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("只读 · 未改时间线")
+                    .font(.system(size: 9))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+                Spacer()
+                Button("放弃计划") { model.discardAgentPlan() }
+                    .controlSize(.small)
+            }
+            Text(plan.text)
+                .font(.system(size: 11))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("按计划开剪") {
+                    sendAgent(text: plan.instruction, overrideMode: .cut)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(model.agentStage != nil)
+                Spacer()
+                Text("\(plan.outcome.usage.totalTokens) tokens")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(EditorPalette.tertiaryText)
+            }
+            if plan.outcome.contextCompactions > 0 {
+                Text(
+                    "上下文已压缩 \(plan.outcome.contextCompactions) 次"
+                        + " · 省下约 \(plan.outcome.contextCharactersSaved) 字"
+                )
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 9)
+                .fill(EditorPalette.accentSoft)
+        )
     }
 
     var agentStreamingBubble: some View {
@@ -93,6 +157,14 @@ extension AssistantPage {
     private func agentCandidateCard(_ candidate: AgentEditCandidate) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             agentCandidateHeader(candidate)
+            if candidate.outcome.contextCompactions > 0 {
+                Text(
+                    "上下文已压缩 \(candidate.outcome.contextCompactions) 次"
+                        + " · 省下约 \(candidate.outcome.contextCharactersSaved) 字"
+                )
+                .font(.system(size: 9))
+                .foregroundStyle(EditorPalette.tertiaryText)
+            }
             if !candidate.outcome.summary.isEmpty {
                 Text(candidate.outcome.summary)
                     .font(.system(size: 10))

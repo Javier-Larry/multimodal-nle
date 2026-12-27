@@ -221,6 +221,37 @@ sequence. It is not a planner: the timeline engine remains the only writer.
 | Self-review | Deterministic review of the result (technical pass, findings, hook, jump cuts, text layout) can append at most one corrective turn (`maxReviewRounds`, default 1). |
 | Candidates | `--candidates 1...3` re-runs the same request from the base project; results sort by `rank`. |
 
+### Plan mode and cut mode
+
+`EditAgentRequest.mode` selects the pass:
+
+- `.cut` (default) runs the tool loop with every catalog tool and enabled host
+  tool. A model turn is compiled as one atomic `ToolPlan`; the app holds it as a
+  candidate until the user applies it.
+- `.plan` is a read-only planning pass. It exposes only `get_timeline` and —
+  only when the host context supplies it — `web_search`; the system prompt gets
+  a `PLAN MODE` section and the tool list is filtered accordingly. Calls to any
+  other name are rejected with `invalid_argument` without applying a plan, and
+  the review loop is skipped. The project and `timeline_version` stay
+  unchanged; the plan is the model's final prose (`EditAgentOutcome.summary`).
+
+The app can therefore show a plan and, after approval, run the same instruction
+through `.cut`. A plan is not an executable `EditPlan`; it is a proposal that
+must still pass the normal typed-tool validation on the second pass.
+
+### Context compaction
+
+Before each model turn in the tool loop, an estimated transcript budget
+(`contextCharacterBudget`, default 48,000 characters) is checked. If the
+transcript exceeds it, old tool results — never the newest one — become small
+JSON receipts (`compressed: true`, `ok`, `timeline_version`, `tool`,
+`original_characters`, `note`, `error`), and older assistant prose may be
+clipped to its head and tail. System and user messages are never rewritten.
+Compaction is local (no extra model call) and loses detail: the model is told
+to call `get_timeline` again if it needs the exact snapshot. A session records
+`contextCompactions` and `contextCharactersSaved` on the outcome; candidates and
+plan cards show those numbers when non-zero.
+
 `rank` is `0` when the technical check fails; otherwise
 `0.5 × pacing_fit + 0.5 × beat_alignment − 0.05 × findings.count`, clamped at 0.
 It is a deterministic way to pick among model attempts, not an aesthetic score.

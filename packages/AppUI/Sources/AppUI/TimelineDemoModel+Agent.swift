@@ -18,6 +18,7 @@ extension TimelineDemoModel {
         let webSearchAPIKey: String
         let allowNetworkTools: Bool
         let count: Int
+        let mode: EditAgentMode
         let repoRoot: URL
         let onDelta: @Sendable (Int, String) -> Void
     }
@@ -32,7 +33,8 @@ extension TimelineDemoModel {
         apiKey: String?,
         allowCloud: Bool = true,
         webSearchAPIKey: String? = nil,
-        allowNetworkTools: Bool = false
+        allowNetworkTools: Bool = false,
+        mode: EditAgentMode = .cut
     ) async {
         resetAgentRun()
         guard let setup = await makeAgentSetup(
@@ -42,20 +44,36 @@ extension TimelineDemoModel {
             apiKey: apiKey,
             allowCloud: allowCloud,
             webSearchAPIKey: webSearchAPIKey,
-            allowNetworkTools: allowNetworkTools
+            allowNetworkTools: allowNetworkTools,
+            mode: mode
         ) else { return }
         agentStage = "连接 \(provider.kind.displayName)…"
         do {
             let outcomes = try await Self.performAgentRun(setup)
-            agentCandidates = outcomes.map { AgentEditCandidate(outcome: $0) }
             agentStreamingText = ""
             agentStage = nil
-            if let first = agentCandidates.first {
-                appendAssistantMessage(
-                    .assistant,
-                    "给出 \(agentCandidates.count) 个候选，最高分：\(first.summary)。"
-                        + "确认后应用；应用可以一次撤销。"
-                )
+            if mode == .plan {
+                agentCandidates = []
+                if let outcome = outcomes.first {
+                    agentPlan = AgentEditPlan(
+                        instruction: instruction,
+                        outcome: outcome
+                    )
+                    appendAssistantMessage(
+                        .assistant,
+                        "计划已生成；没有改动时间线。确认后点「按计划开剪」。\n\n"
+                            + outcome.summary
+                    )
+                }
+            } else {
+                agentCandidates = outcomes.map { AgentEditCandidate(outcome: $0) }
+                if let first = agentCandidates.first {
+                    appendAssistantMessage(
+                        .assistant,
+                        "给出 \(agentCandidates.count) 个候选，最高分：\(first.summary)。"
+                            + "确认后应用；应用可以一次撤销。"
+                    )
+                }
             }
         } catch {
             agentStage = nil
@@ -70,6 +88,7 @@ extension TimelineDemoModel {
         agentReview = nil
         agentReviewCandidateID = nil
         agentCandidates = []
+        agentPlan = nil
         agentStreamingText = ""
     }
 
@@ -81,7 +100,8 @@ extension TimelineDemoModel {
         apiKey: String?,
         allowCloud: Bool,
         webSearchAPIKey: String?,
-        allowNetworkTools: Bool
+        allowNetworkTools: Bool,
+        mode: EditAgentMode
     ) async -> AgentRunSetup? {
         guard let sequence = currentSequence else {
             agentError = "当前没有可编辑的序列。"
@@ -128,7 +148,8 @@ extension TimelineDemoModel {
             webSearchAPIKey: webSearchAPIKey?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             allowNetworkTools: allowNetworkTools,
-            count: max(1, min(3, candidateCount)),
+            count: mode == .plan ? 1 : max(1, min(3, candidateCount)),
+            mode: mode,
             repoRoot: repoRoot,
             onDelta: onDelta
         )
@@ -187,6 +208,7 @@ extension TimelineDemoModel {
                     maxReviewRounds: 1,
                     temperature: 0.3,
                     maxOutputTokens: 1500,
+                    mode: setup.mode,
                     hostTools: hostTools,
                     onDelta: { text in setup.onDelta(index, text) }
                 )
@@ -293,6 +315,12 @@ extension TimelineDemoModel {
         agentCandidates = []
         agentReview = nil
         agentReviewCandidateID = nil
+        agentStreamingText = ""
+        agentError = nil
+    }
+
+    public func discardAgentPlan() {
+        agentPlan = nil
         agentStreamingText = ""
         agentError = nil
     }
