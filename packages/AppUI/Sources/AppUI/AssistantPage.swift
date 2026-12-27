@@ -233,7 +233,7 @@ struct AssistantPage: View {
             return "还没有连接 DeepSeek：在设置里验证 API key 后，AI 功能才可用。"
         }
         if mode == .theme {
-            return "主题成片只使用媒体池里已导入的画面与配乐，会调用 DeepSeek 生成镜头、字幕和节奏；不搜索或下载素材。"
+            return "主题成片只使用媒体池里已导入的画面与可选配乐，会调用 DeepSeek 生成镜头、字幕和节奏；不搜索或下载素材。"
         }
         if mode == .agent {
             if agentMode == .onlyCut {

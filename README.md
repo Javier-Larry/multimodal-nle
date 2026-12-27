@@ -73,7 +73,7 @@ demo data; DeepSeek is not connected in these captures.
 
 | Theme reel settings |
 |---|
-| ![Theme reel mode with local-media, required local music, caption mode, duration and reference-style controls under the composer](docs/assets/nucleus-theme.webp) |
+| ![Theme reel mode with local-media, optional local music, caption mode, duration and reference-style controls under the composer](docs/assets/nucleus-theme.webp) |
 
 ## Requirements
 
@@ -161,8 +161,8 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   clip-scoped tools are exposed and every call must address the selected clip.
   Long tool traces compact old results locally, reporting compaction count and
   characters saved. **主题成片** turns a theme prompt into a cut from the
-  project's existing visuals and a user-selected local music track: optional
-  captions (auto / on / off), a required licensed-by-you music bed, an editable
+  project's existing visuals and an optional local music track: optional
+  captions (auto / on / off), no soundtrack when none is selected, an editable
   cinematic look, candidate preview and one-step apply/append.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
@@ -195,9 +195,10 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
 - The agent edits an existing sequence. Creating or nesting sequences from the
   agent needs an explicit tool-schema change.
 - **主题成片 is local-media only.** It does not search for or download stock
-  footage or music. Import visuals and at least one music track first; a
-  candidate is not created without a selected music track, and the automatic
-  duration is based on the imported visual material (capped at 120 seconds).
+  footage or music. Import visuals first; music is optional — choose an
+  imported track to add a soundtrack, otherwise the cut has no audio track.
+  The automatic duration is based on the imported visual material (capped at
+  120 seconds).
 - Multi-template composition, style transfer, multi-speaker interviews and
   subtitles with word-level karaoke are not implemented yet. Tutorial steps use
   text markers with a fixed cadence fallback.

@@ -299,22 +299,24 @@ effects libraries, and node graphs are intentionally absent.
   The media import panel accepts audio files for the music list. Template
   generation is local and needs no key; both apply paths are one undo step.
   The error copy points to the 参数 tray for the talking-head picker.
-- **主题成片** builds a cut from the project's existing videos, photos and one
-  selected local music track. It never searches for or downloads stock media.
+- **主题成片** builds a cut from the project's existing videos, photos and an
+  optional local music track. It never searches for or downloads stock media.
   The dock offers subtitles (自动 / 开 / 关), duration (自动 or 15/30/45/60/90
-  seconds), a required local music picker, a reference/style field, style and
-  pacing. Automatic duration is the imported visual duration, capped at 120
-  seconds; playable music must be at least as long as the cut. The model plans
-  shots from the local media catalogue (optional storyboard frames follow the
-  existing include-images toggle) and may write captions; `ThemeReelComposer`
-  builds a normal editable plan with one title, optional subtitle text clips,
-  one music track and a deterministic look. A pure-scenery brief may have no
-  captions; an explicit captions-on request must produce them. The candidate
-  card shows shot count, duration, caption state and music name, with apply as
-  new sequence, append, and discard. Applying registers only existing local
-  assets and is one undo step; export stays on the delivery page. Missing
-  visuals, missing music, a short music track or a disconnected DeepSeek key
-  are reported before any model call.
+  seconds), an optional local music picker (无配乐 / an imported track), a
+  reference/style field, style and pacing. Automatic duration is the imported
+  visual duration, capped at 120 seconds. With no music selected the candidate
+  has no audio track; if a track is selected it must be at least as long as the
+  cut. The model plans shots from the local media catalogue (optional
+  storyboard frames follow the existing include-images toggle) and may write
+  captions; `ThemeReelComposer` builds a normal editable plan with one title,
+  optional subtitle text clips, an optional music track and a deterministic
+  look. A pure-scenery brief may have no captions; an explicit captions-on
+  request must produce them. The candidate card shows shot count, duration,
+  caption state and music name, with apply as new sequence, append, and
+  discard. Applying registers only existing local assets and is one undo step;
+  export stays on the delivery page. Missing visuals, a stale/short selected
+  music track or a disconnected DeepSeek key are reported before any model
+  call.
 - 剪辑指令 mode runs the tool-loop agent on the current sequence:
   - provider/model/key come from the same settings gear; local mode is rejected
     because the agent needs a cloud or custom endpoint;

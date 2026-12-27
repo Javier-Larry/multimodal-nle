@@ -307,4 +307,45 @@ struct ThemeReelTests {
         #expect(textAfter.map(\.id) == textBefore.map(\.id))
         #expect(textAfter.allSatisfy { $0.color == .identity })
     }
+    @Test("music is optional and a silent cut has no audio track")
+    func composerWithoutMusic() throws {
+        let fixture = try catalog()
+        let plan = try EditPlan(
+            name: "无声城市",
+            targetDuration: time(8),
+            shots: [
+                EditPlanShot(assetID: fixture.video, sourceIn: .zero, duration: time(3)),
+                EditPlanShot(assetID: fixture.video, sourceIn: time(3), duration: time(3)),
+                EditPlanShot(assetID: fixture.photo, sourceIn: .zero, duration: time(2))
+            ],
+            music: nil,
+            seed: 1
+        )
+        let result = try ThemeReelComposer.compose(
+            ThemeReelRequest(
+                title: "无声城市",
+                style: .cinematic,
+                pacing: .moderate,
+                editPlan: plan,
+                captions: [ThemeCaptionLine(shotIndex: 0, text: "雨落下来")],
+                musicAssetID: nil
+            ),
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(result.plan.musicAssetID == nil)
+        #expect(result.plan.speech.count == 3)
+        #expect(result.plan.subtitles.count == 1)
+        #expect(result.gateFailures.isEmpty)
+        let compiled = try TemplateCompiler.compile(
+            plan: result.plan,
+            catalog: fixture.catalog,
+            frameRate: time(30)
+        )
+        #expect(!compiled.sequence.tracks.contains { $0.kind == .audio })
+        #expect(compiled.sequence.duration == time(8))
+        let polished = try ThemeReelLook.applying(.cinematic, to: compiled.sequence)
+        #expect(polished.tracks.contains { $0.kind == .audio } == false)
+    }
+
 }

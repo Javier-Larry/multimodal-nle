@@ -63,8 +63,8 @@ struct ThemeAssistantTests {
         #expect(model.assistantError?.contains("已导入") == true)
     }
 
-    @Test("theme mode requires an imported music track and never downloads one")
-    func missingMusic() async throws {
+    @Test("theme mode without a music track is not rejected before planning")
+    func missingMusicIsOptional() async throws {
         let model = TimelineDemoModel()
         let assetID = AssetID()
         model.assetURLs[assetID] = URL(fileURLWithPath: "/tmp/theme-rain.mov")
@@ -75,13 +75,13 @@ struct ThemeAssistantTests {
             ThemeAssistantRequest(
                 prompt: "雨夜城市",
                 musicAssetID: nil,
-                provider: LLMProviderSettings(kind: .deepseek),
+                provider: LLMProviderSettings(kind: .local),
                 apiKey: "sk-test"
             )
         )
         #expect(model.themeCandidate == nil)
-        #expect(model.assistantError?.contains("配乐") == true)
-        #expect(model.assistantError?.contains("不会自动下载") == true)
+        #expect(model.assistantError?.contains("配乐") != true)
+        #expect(model.assistantError != nil)
     }
 
     @Test("theme mode has its own welcome suggestions and prefill only")

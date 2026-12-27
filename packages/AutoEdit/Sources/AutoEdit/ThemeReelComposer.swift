@@ -9,7 +9,9 @@ public struct ThemeReelRequest: Sendable {
     public let pacing: EditPacing
     public let editPlan: EditPlan
     public let captions: [ThemeCaptionLine]
-    public let musicAssetID: AssetID
+    /// Optional: a cut without a soundtrack is valid; when supplied, the
+    /// track must exist and cover the whole cut.
+    public let musicAssetID: AssetID?
 
     public init(
         title: String,
@@ -17,7 +19,7 @@ public struct ThemeReelRequest: Sendable {
         pacing: EditPacing,
         editPlan: EditPlan,
         captions: [ThemeCaptionLine],
-        musicAssetID: AssetID
+        musicAssetID: AssetID?
     ) {
         self.title = title
         self.style = style
@@ -87,11 +89,17 @@ public enum ThemeReelComposer {
     ) throws -> ThemeReelResult {
         let shots = request.editPlan.shots
         guard !shots.isEmpty else { throw ThemeReelError.emptyShots }
-        guard let music = catalog.asset(request.musicAssetID) else {
-            throw ThemeReelError.musicMissing
-        }
-        guard music.duration >= request.editPlan.targetDuration else {
-            throw ThemeReelError.musicTooShort
+        let music: MediaAsset?
+        if let musicAssetID = request.musicAssetID {
+            guard let asset = catalog.asset(musicAssetID) else {
+                throw ThemeReelError.musicMissing
+            }
+            guard asset.duration >= request.editPlan.targetDuration else {
+                throw ThemeReelError.musicTooShort
+            }
+            music = asset
+        } else {
+            music = nil
         }
 
         var speech: [TemplateClip] = []
@@ -182,7 +190,7 @@ public enum ThemeReelComposer {
             overlays: [],
             texts: texts,
             subtitles: subtitles,
-            musicAssetID: request.musicAssetID,
+            musicAssetID: music?.id,
             duckMusic: false,
             totalDuration: request.editPlan.targetDuration,
             warnings: []

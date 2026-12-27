@@ -49,8 +49,9 @@ policy. This project does not control it.
 - Timeline editing, compositing and export run locally with AVFoundation and
   Metal.
 - 主题成片 does not search for or download stock footage or music. It only
-  reads visuals already imported by the user and the music track selected in
-  the dock; the only network step is the DeepSeek plan/caption request.
+  reads visuals already imported by the user and, if chosen, the music track
+  selected in the dock; the only network step is the DeepSeek plan/caption
+  request.
 - The app sends no analytics to the project author.
 
 ## What this preview does not do

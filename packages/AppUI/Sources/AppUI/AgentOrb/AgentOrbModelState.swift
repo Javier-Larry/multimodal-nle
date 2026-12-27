@@ -130,13 +130,13 @@ enum AssistantWelcomeState {
             AssistantWelcomeSuggestion(
                 label: "用本地素材剪一条带字幕的主题短片",
                 action: .themeReel(
-                    prompt: "用这些素材剪一条带字幕的主题短片，配一段与主题相符的本地音乐，节奏参考影视飓风。"
+                    prompt: "用这些素材剪一条带字幕的主题短片，节奏参考影视飓风。"
                 )
             ),
             AssistantWelcomeSuggestion(
                 label: "用本地素材做一条纯风光氛围片",
                 action: .themeReel(
-                    prompt: "用这些素材剪一条纯风光氛围短片，不要字幕，配一段有意境的纯音乐，节奏舒缓。"
+                    prompt: "用这些素材剪一条纯风光氛围短片，不要字幕，节奏舒缓。"
                 )
             )
         ]

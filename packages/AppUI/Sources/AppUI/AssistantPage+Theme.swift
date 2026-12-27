@@ -17,8 +17,8 @@ extension AssistantPage {
                 Text("画面素材：媒体池里的 \(model.themeVisualAssets.count) 个视频 / 照片")
                     .font(InstrumentTypography.caption)
                     .foregroundStyle(InstrumentColor.linen.color)
-                Picker("配乐（必选）", selection: themeMusicSelection) {
-                    Text("未选择").tag(AssetID?.none)
+                Picker("配乐（可选）", selection: $themeMusicID) {
+                    Text("无配乐（无声成片）").tag(AssetID?.none)
                     ForEach(model.themeMusicAssets, id: \.id) { item in
                         Text(item.name).tag(AssetID?.some(item.id))
                     }
@@ -26,13 +26,13 @@ extension AssistantPage {
                 .controlSize(.small)
                 .font(InstrumentTypography.caption)
                 if model.themeMusicAssets.isEmpty {
-                    Text("还没有配乐。主题成片不会自动下载素材；请先在媒体池导入音乐。")
+                    Text("未导入音乐也可以生成无声成片；导入音乐后可在这里选择配乐。主题成片不会自动下载素材。")
                         .font(InstrumentTypography.caption)
-                        .foregroundStyle(InstrumentColor.warning.color)
+                        .foregroundStyle(InstrumentColor.smoke.color)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("只使用已导入的画面与配乐，不搜索、不下载新素材。")
+                    Text("配乐可选；留空则生成无声成片。只使用已导入的画面与配乐，不搜索、不下载新素材。")
                         .font(InstrumentTypography.caption)
                         .foregroundStyle(InstrumentColor.smoke.color)
                         .fixedSize(horizontal: false, vertical: true)
@@ -72,7 +72,7 @@ extension AssistantPage {
                 }
                 Text(
                     "自动时长按已导入画面总长计算（最多 120 秒）；"
-                        + "字幕自动时会判断纯风光片是否留白；配乐必须已导入且足够长。"
+                        + "字幕自动时会判断纯风光片是否留白；配乐可选，若选择则必须足够长。"
                 )
                 .font(InstrumentTypography.caption)
                 .foregroundStyle(InstrumentColor.smoke.color)
@@ -86,13 +86,6 @@ extension AssistantPage {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var themeMusicSelection: Binding<AssetID?> {
-        Binding(
-            get: { themeMusicID ?? model.themeMusicAssets.first?.id },
-            set: { themeMusicID = $0 }
-        )
     }
 
     func sendTheme(text: String) {
@@ -117,7 +110,7 @@ extension AssistantPage {
             pacing: themePacing,
             targetSeconds: target,
             captions: themeCaptionMode,
-            musicAssetID: themeMusicID ?? model.themeMusicAssets.first?.id,
+            musicAssetID: themeMusicID,
             provider: provider,
             apiKey: settings.apiKey,
             allowCloud: settings.cloudAllowed

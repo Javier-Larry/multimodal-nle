@@ -281,11 +281,13 @@ estimated reading time fits the shot) with one repair attempt. Modes are
 scenery/ambient brief, while `always` requires at least one caption. The
 planner itself never downloads or searches for media.
 
-`ThemeReelComposer` consumes the visual `EditPlan` and the chosen local music
-asset. It requires the music to exist and to be at least as long as the cut,
+`ThemeReelComposer` consumes the visual `EditPlan` and an optional local music
+asset. Music is optional: when `musicAssetID` is `nil` the plan has no A1 track
+and compiles to a silent cut. A supplied track must exist and be at least as
+long as the cut, producing one A1 music clip with `duckMusic = false`. It also
 builds visual `TemplateClip`s (photos use Ken Burns, videos use a style/pacing
-motion), adds one title text, optional subtitle text split by the existing
-`SubtitleBuilder`, and one A1 music clip with `duckMusic = false`. The result is
+motion), adds one title text, and optional subtitle text split by the existing
+`SubtitleBuilder`. The result is
 an internal `TemplatePlan` compiled by the existing `TemplateCompiler` — theme
 reels are not exposed as a template preset. `ThemeReelLook` then applies an
 editable color grade per style and short music fades to the compiled sequence;

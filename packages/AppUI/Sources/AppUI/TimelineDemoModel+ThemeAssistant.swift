@@ -6,7 +6,6 @@ import TimelineCore
 
 enum ThemeAssistantError: LocalizedError, Equatable {
     case missingVisuals
-    case missingMusic
     case musicTooShort
     case localProvider
     case cloudDisabled
@@ -17,8 +16,6 @@ enum ThemeAssistantError: LocalizedError, Equatable {
         switch self {
         case .missingVisuals:
             "主题成片只使用已导入的素材。请先导入视频或照片。"
-        case .missingMusic:
-            "主题成片需要配乐。请先在媒体池导入音乐，再在参数里选择；不会自动下载素材。"
         case .musicTooShort:
             "所选配乐短于成片时长。请换一首更长的配乐，或把成片时长改短。"
         case .localProvider:
@@ -43,8 +40,8 @@ struct ThemeMusicAsset: Identifiable, Sendable {
 extension TimelineDemoModel {
     static let maximumAutomaticThemeSeconds = 120.0
 
-    /// Visuals used by the theme cut. Music is kept separately because it must
-    /// be selected explicitly and is never treated as a picture source.
+    /// Visuals used by the theme cut. Music is kept separately and is optional;
+    /// when selected it is never treated as a picture source.
     var themeVisualAssets: [MediaAsset] {
         assistantTemplateAssets.filter {
             $0.kind != .audio && !Self.isAudioFile($0.url)
@@ -71,7 +68,7 @@ extension TimelineDemoModel {
         _ request: ThemeAssistantRequest
     ) async {
         assistantError = nil
-        assistantStage = "准备本地素材与配乐…"
+        assistantStage = "准备本地素材…"
         themeCandidate = nil
         templateCandidate = nil
         assistantCandidate = nil
@@ -81,10 +78,12 @@ extension TimelineDemoModel {
             assistantError = ThemeAssistantError.missingVisuals.errorDescription
             return
         }
-        guard let musicID = request.musicAssetID,
-              let music = themeMusicAssets.first(where: { $0.id == musicID }) else {
+        let music = request.musicAssetID.flatMap { musicID in
+            themeMusicAssets.first(where: { $0.id == musicID })
+        }
+        if request.musicAssetID != nil, music == nil {
             assistantStage = nil
-            assistantError = ThemeAssistantError.missingMusic.errorDescription
+            assistantError = "所选配乐已不在媒体池中；请重新选择，或改为「无配乐」。"
             return
         }
         guard let target = Self.themeTarget(
@@ -95,18 +94,20 @@ extension TimelineDemoModel {
             assistantError = ThemeAssistantError.invalidDuration.errorDescription
             return
         }
-        guard music.duration >= target else {
+        if let music, music.duration < target {
             assistantStage = nil
             assistantError = ThemeAssistantError.musicTooShort.errorDescription
             return
         }
-        let musicAsset = MediaAsset(
-            id: music.id,
-            url: music.url,
-            duration: music.duration,
-            displayName: music.name,
-            kind: .audio
-        )
+        let musicAsset = music.map { item in
+            MediaAsset(
+                id: item.id,
+                url: item.url,
+                duration: item.duration,
+                displayName: item.name,
+                kind: .audio
+            )
+        }
         do {
             let candidate = try await Self.buildThemeCandidate(
                 request,
@@ -136,7 +137,7 @@ extension TimelineDemoModel {
             appendAssistantMessage(
                 .assistant,
                 "主题成片「\(candidate.title)」：\(candidate.summary)。"
-                    + "只使用了已导入的素材与配乐，没有下载任何新素材；"
+                    + "只使用了已导入的素材与所选配乐（可留空），没有下载任何新素材；"
                     + "确认后应用为新序列，再在交付页导出。"
             )
         } else if let error = assistantError {
@@ -184,7 +185,7 @@ extension TimelineDemoModel {
     private nonisolated static func buildThemeCandidate(
         _ request: ThemeAssistantRequest,
         visuals: [MediaAsset],
-        music: MediaAsset,
+        music: MediaAsset?,
         target: RationalTime,
         frameRate: RationalTime,
         stage: @escaping @Sendable (String) -> Void
@@ -204,7 +205,9 @@ extension TimelineDemoModel {
             throw ThemeAssistantError.missingKey
         }
         let visualCatalog = try MediaCatalog(assets: visuals)
-        let catalog = try MediaCatalog(assets: visuals + [music])
+        let catalog = try MediaCatalog(
+            assets: visuals + (music.map { [$0] } ?? [])
+        )
         return try await Task.detached(priority: .userInitiated) {
             stage("连接 \(request.provider.kind.displayName)…")
             let sidecar = AgentSidecar(repoRoot: repoRoot)
@@ -266,7 +269,7 @@ extension TimelineDemoModel {
                 provider: request.provider,
                 apiKey: key
             )
-            stage("排布镜头、字幕与配乐…")
+            stage("排布镜头、字幕与音频…")
             let reel = try ThemeReelComposer.compose(
                 ThemeReelRequest(
                     title: editPlan.name,
@@ -274,7 +277,7 @@ extension TimelineDemoModel {
                     pacing: request.pacing,
                     editPlan: editPlan,
                     captions: captions.captions,
-                    musicAssetID: music.id
+                    musicAssetID: music?.id
                 ),
                 catalog: catalog,
                 frameRate: frameRate
@@ -298,7 +301,7 @@ extension TimelineDemoModel {
                 gateFailures: reel.gateFailures,
                 captionsEnabled: reel.captionsEnabled,
                 captionCount: reel.captionCount,
-                musicName: music.displayName
+                musicName: music?.displayName ?? ""
             )
         }.value
     }

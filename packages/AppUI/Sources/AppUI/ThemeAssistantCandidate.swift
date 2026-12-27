@@ -85,12 +85,13 @@ public struct ThemeAssistantCandidate: Sendable {
         let captions = captionsEnabled
             ? "\(captionCount) 条字幕"
             : "无字幕"
+        let music = musicName.isEmpty ? "无配乐" : "配乐 \(musicName)"
         return String(
-            format: "%d 镜 · %.1fs · %@ · 配乐 %@",
+            format: "%d 镜 · %.1fs · %@ · %@",
             plan.speech.count,
             EditTime.seconds(plan.totalDuration),
             captions,
-            musicName
+            music
         )
     }
 }

@@ -34,7 +34,7 @@ extension AssistantPage {
                 .foregroundStyle(InstrumentColor.bone.color)
                 .multilineTextAlignment(.center)
             Text(
-                "先导入画面与配乐，再把想法交给核心。模板不需要 API key；"
+                "先导入画面（配乐可选），再把想法交给核心。模板不需要 API key；"
                     + "自由主题、主题成片与剪辑指令会连接 DeepSeek。"
                     + "主题成片只用本地素材，任何修改都先给你确认。"
             )

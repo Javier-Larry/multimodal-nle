@@ -30,8 +30,9 @@ Notable changes are documented here. This is a preview; the version is
   music already in the project: DeepSeek plans shots from the local media
   catalogue and writes captions, while `ThemeReelComposer` builds a normal
   editable `TemplatePlan`/`Sequence`. Captions can be auto / on / off (a pure
-  scenery prompt may omit them); a selected local music track is required and
-  must cover the cut. `ThemeReelLook` applies an editable look and short music
+  scenery prompt may omit them). Local music is optional: with no track the cut
+  has no audio track; a selected track must cover the cut. `ThemeReelLook`
+  applies an editable look and short music
   fades. The candidate can be previewed, applied as a new sequence, appended,
   or discarded; undo/save/export use the existing paths. **No material is
   searched for or downloaded by this mode.** The automatic target follows the
