@@ -167,7 +167,7 @@ struct BasicClipTab: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .controlSize(.mini)
-                    .tint(InstrumentColor.mercury.color)
+                    .tint(InstrumentColor.focus.color)
                 }
                 DisclosureGroup("自定义速度曲线") {
                     SpeedCurveEditor(values: $speedCurve)

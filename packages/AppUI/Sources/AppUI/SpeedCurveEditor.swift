@@ -29,7 +29,7 @@ struct SpeedCurveEditor: View {
                 }
                 context.stroke(
                     path,
-                    with: .color(InstrumentColor.mercury.color),
+                    with: .color(InstrumentColor.focus.color),
                     lineWidth: 1.5
                 )
                 for index in values.indices {

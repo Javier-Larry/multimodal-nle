@@ -128,7 +128,7 @@ struct AudioPage: View {
         .overlay {
             shape.strokeBorder(
                 isSelected
-                    ? InstrumentColor.mercury.color(opacity: 0.45)
+                    ? InstrumentColor.focus.color(opacity: 0.45)
                     : InstrumentColor.edgeLight.color(opacity: 0.28),
                 lineWidth: 1
             )
@@ -137,7 +137,7 @@ struct AudioPage: View {
 
     private func trackIconColor(_ track: Track, isSelected: Bool) -> Color {
         if isSelected {
-            return InstrumentColor.mercury.color
+            return InstrumentColor.focus.color
         }
         return track.kind == .video
             ? InstrumentColor.smoke.color
@@ -157,7 +157,7 @@ struct AudioPage: View {
             )
             shape.strokeBorder(
                 isSelected
-                    ? InstrumentColor.mercury.color(opacity: 0.5)
+                    ? InstrumentColor.focus.color(opacity: 0.5)
                     : InstrumentColor.edgeLight.color(opacity: 0.22),
                 lineWidth: 1
             )
@@ -274,7 +274,7 @@ struct AudioPage: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
                 InstrumentLamp(
-                    color: InstrumentColor.phosphor,
+                    color: InstrumentColor.signal,
                     isOn: lampOn,
                     size: 5
                 )

@@ -53,8 +53,8 @@ struct TimelineTrackHeaderRenderer {
 
     private func drawBadge(_ track: Track, rowRect: CGRect) {
         let accent = track.kind == .video
-            ? InstrumentColor.mercury.nsColor
-            : InstrumentColor.phosphor.nsColor
+            ? InstrumentColor.focus.nsColor
+            : InstrumentColor.signal.nsColor
         let badgeRect = CGRect(
             x: 8,
             y: rowRect.minY + 10,

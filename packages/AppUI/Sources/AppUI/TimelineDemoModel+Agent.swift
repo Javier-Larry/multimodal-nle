@@ -19,6 +19,7 @@ extension TimelineDemoModel {
         let allowNetworkTools: Bool
         let count: Int
         let mode: EditAgentMode
+        let onlyCutClipID: ClipID?
         let repoRoot: URL
         let onDelta: @Sendable (Int, String) -> Void
     }
@@ -34,7 +35,8 @@ extension TimelineDemoModel {
         allowCloud: Bool = true,
         webSearchAPIKey: String? = nil,
         allowNetworkTools: Bool = false,
-        mode: EditAgentMode = .cut
+        mode: EditAgentMode = .cut,
+        onlyCutClipID: ClipID? = nil
     ) async {
         resetAgentRun()
         guard let setup = await makeAgentSetup(
@@ -45,7 +47,8 @@ extension TimelineDemoModel {
             allowCloud: allowCloud,
             webSearchAPIKey: webSearchAPIKey,
             allowNetworkTools: allowNetworkTools,
-            mode: mode
+            mode: mode,
+            onlyCutClipID: onlyCutClipID
         ) else { return }
         agentStage = "连接 \(provider.kind.displayName)…"
         do {
@@ -92,7 +95,7 @@ extension TimelineDemoModel {
         agentStreamingText = ""
     }
 
-    // swiftlint:disable:next function_parameter_count
+    // swiftlint:disable:next function_parameter_count function_body_length
     private func makeAgentSetup(
         _ instruction: String,
         candidateCount: Int,
@@ -101,11 +104,23 @@ extension TimelineDemoModel {
         allowCloud: Bool,
         webSearchAPIKey: String?,
         allowNetworkTools: Bool,
-        mode: EditAgentMode
+        mode: EditAgentMode,
+        onlyCutClipID: ClipID?
     ) async -> AgentRunSetup? {
         guard let sequence = currentSequence else {
             agentError = "当前没有可编辑的序列。"
             return nil
+        }
+        if mode == .onlyCut {
+            let targetExists = onlyCutClipID.map { targetID in
+                sequence.tracks.contains { track in
+                    track.clips.contains { $0.id == targetID }
+                }
+            } ?? false
+            guard targetExists else {
+                agentError = "Only Cut 需要先在当前序列选择一个片段。"
+                return nil
+            }
         }
         guard provider.kind != .local else {
             agentError = "剪辑指令只支持 DeepSeek。请在 AI 模型设置里连接 DeepSeek。"
@@ -150,6 +165,7 @@ extension TimelineDemoModel {
             allowNetworkTools: allowNetworkTools,
             count: mode == .plan ? 1 : max(1, min(3, candidateCount)),
             mode: mode,
+            onlyCutClipID: mode == .onlyCut ? onlyCutClipID : nil,
             repoRoot: repoRoot,
             onDelta: onDelta
         )
@@ -209,6 +225,7 @@ extension TimelineDemoModel {
                     temperature: 0.3,
                     maxOutputTokens: 1500,
                     mode: setup.mode,
+                    targetClipID: setup.onlyCutClipID,
                     hostTools: hostTools,
                     onDelta: { text in setup.onDelta(index, text) }
                 )

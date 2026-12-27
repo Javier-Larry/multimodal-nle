@@ -1,58 +1,17 @@
-// swiftlint:disable file_length
 import AutoEdit
 import EditTools
 import SwiftUI
 
 extension AssistantPage {
-    var agentControls: some View {
-        Group {
-            Text("模型：\(settings.kind.displayName) · \(settings.model)")
-                .font(InstrumentTypography.mono(10))
-                .foregroundStyle(InstrumentColor.smoke.color)
-            Picker("模式", selection: $agentMode) {
-                Text("先计划").tag(EditAgentMode.plan)
-                Text("开剪").tag(EditAgentMode.cut)
-            }
-            .pickerStyle(.segmented)
-            .controlSize(.small)
-            .font(InstrumentTypography.caption)
-            if agentMode == .plan {
-                Text("只读计划：只暴露 get_timeline 和可用时的 web_search，不改时间线。确认后点「按计划开剪」。")
-                    .font(InstrumentTypography.caption)
-                    .foregroundStyle(InstrumentColor.smoke.color)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Picker("候选数", selection: $agentCandidateCount) {
-                    Text("1 个").tag(1)
-                    Text("2 个").tag(2)
-                    Text("3 个").tag(3)
-                }
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .font(InstrumentTypography.caption)
-                Text(
-                    agentCandidateCount == 1
-                        ? "一个候选，token 消耗最少。"
-                        : "\(agentCandidateCount) 个候选会重复调用模型，按结构评分排序。"
-                )
-                .font(InstrumentTypography.caption)
-                .foregroundStyle(InstrumentColor.smoke.color)
-                Text("指令作用于当前序列；应用后可以一次撤销。")
-                    .font(InstrumentTypography.caption)
-                    .foregroundStyle(InstrumentColor.smoke.color)
-            }
-            Text("上下文超过约 4.8 万字会自动压缩旧工具结果，不额外调用模型。")
-                .font(InstrumentTypography.caption)
-                .foregroundStyle(InstrumentColor.smoke.color)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     func sendAgent(text: String, overrideMode: EditAgentMode? = nil) {
         let mode = overrideMode ?? agentMode
         agentMode = mode
+        if mode != .onlyCut { onlyCutClipID = nil }
+        if mode == .onlyCut, onlyCutClipID == nil {
+            model.appendAssistantMessage(.assistant, "Only Cut 需要先选择一个目标片段。")
+            return
+        }
+        let targetClipID = mode == .onlyCut ? onlyCutClipID : nil
         guard settings.isReady else {
             model.appendAssistantMessage(
                 .assistant,
@@ -75,7 +34,8 @@ extension AssistantPage {
                 allowCloud: settings.cloudAllowed,
                 webSearchAPIKey: settings.deepSeekAPIKey,
                 allowNetworkTools: settings.cloudEnabled,
-                mode: mode
+                mode: mode,
+                onlyCutClipID: targetClipID
             )
         }
     }
@@ -85,7 +45,7 @@ extension AssistantPage {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 InstrumentLamp(
-                    color: InstrumentColor.phosphor,
+                    color: InstrumentColor.signal,
                     isOn: true,
                     size: 5
                 )
@@ -94,7 +54,7 @@ extension AssistantPage {
                     .foregroundStyle(InstrumentColor.bone.color)
                 Text("只读 · 未改时间线")
                     .font(InstrumentTypography.caption)
-                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.82))
+                    .foregroundStyle(InstrumentColor.signal.color(opacity: 0.82))
                 Spacer()
                 Button("放弃计划") { model.discardAgentPlan() }
                     .buttonStyle(InstrumentQuietButtonStyle())
@@ -134,14 +94,14 @@ extension AssistantPage {
             shape.fill(InstrumentColor.hideBase.color)
                 .overlay {
                     shape.strokeBorder(
-                        InstrumentColor.phosphor.color(opacity: 0.22),
+                        InstrumentColor.signal.color(opacity: 0.22),
                         lineWidth: 1
                     )
                 }
         }
         .overlay(alignment: .leading) {
             Rectangle()
-                .fill(InstrumentColor.phosphor.color(opacity: 0.72))
+                .fill(InstrumentColor.signal.color(opacity: 0.72))
                 .frame(width: 2)
                 .padding(.vertical, 10)
         }
@@ -184,7 +144,7 @@ extension AssistantPage {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 InstrumentLamp(
-                    color: InstrumentColor.mercury,
+                    color: InstrumentColor.focus,
                     isOn: true,
                     size: 5
                 )
@@ -247,7 +207,7 @@ extension AssistantPage {
         }
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(InstrumentColor.mercury.color(opacity: 0.3))
+                .fill(InstrumentColor.focus.color(opacity: 0.3))
                 .frame(height: 1)
                 .padding(.horizontal, 10)
         }
@@ -263,7 +223,7 @@ extension AssistantPage {
         HStack {
             Text("rank \(candidate.rankText)")
                 .font(InstrumentTypography.readout)
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
             Text(candidate.summary)
                 .font(InstrumentTypography.section)
                 .foregroundStyle(InstrumentColor.bone.color)

@@ -26,13 +26,13 @@ struct EditorStatusBar: View {
             if model.isExporting {
                 HStack(spacing: 5) {
                     InstrumentLamp(
-                        color: InstrumentColor.cadmium,
+                        color: InstrumentColor.action,
                         isOn: true,
                         size: 5
                     )
                     Text("导出 \(Int(model.exportProgress * 100))%")
                         .font(InstrumentTypography.readout)
-                        .foregroundStyle(InstrumentColor.cadmium.color)
+                        .foregroundStyle(InstrumentColor.action.color)
                         .monospacedDigit()
                 }
                 .help("导出进度")

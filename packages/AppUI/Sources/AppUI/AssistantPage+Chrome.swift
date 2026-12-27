@@ -16,7 +16,7 @@ extension AssistantPage {
                 Text("NUCLEUS / DEEPSEEK EDIT AGENT")
                     .font(InstrumentTypography.mono(9, weight: .semibold))
                     .tracking(1.3)
-                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.78))
+                    .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
             }
             Spacer()
             HStack(spacing: 6) {
@@ -74,7 +74,7 @@ extension AssistantPage {
                     .overlay {
                         shape.strokeBorder(
                             message.role == .user
-                                ? InstrumentColor.mercury.color(opacity: 0.24)
+                                ? InstrumentColor.focus.color(opacity: 0.24)
                                 : InstrumentColor.edgeLight.color(opacity: 0.3),
                             lineWidth: 1
                         )
@@ -90,7 +90,10 @@ extension AssistantPage {
         let hasText = !draft
             .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let ready = mode == .template || settings.isReady
-        return hasText && ready
+        let hasOnlyCutTarget = mode != .agent
+            || agentMode != .onlyCut
+            || onlyCutClipID != nil
+        return hasText && ready && hasOnlyCutTarget
             && model.assistantStage == nil && model.agentStage == nil
     }
 
@@ -132,7 +135,9 @@ extension AssistantPage {
                 )
             }
         }
+        .frame(maxWidth: 852)
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
     }
 }

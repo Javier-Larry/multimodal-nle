@@ -117,7 +117,7 @@ struct KeyframeCurveEditor: View {
             }
             context.stroke(
                 path,
-                with: .color(InstrumentColor.mercury.color),
+                with: .color(InstrumentColor.focus.color),
                 lineWidth: 1.5
             )
         }
@@ -130,7 +130,7 @@ struct KeyframeCurveEditor: View {
             path.move(to: CGPoint(x: x, y: inset.minY))
             path.addLine(to: CGPoint(x: x, y: inset.maxY))
         }
-        .stroke(InstrumentColor.cadmium.color.opacity(0.85), lineWidth: 1)
+        .stroke(InstrumentColor.action.color.opacity(0.85), lineWidth: 1)
     }
 
     private func pointView(index: Int, inset: CGRect) -> some View {
@@ -145,14 +145,14 @@ struct KeyframeCurveEditor: View {
         return Circle()
             .fill(
                 selectedIndex == index
-                    ? InstrumentColor.cadmium.color
+                    ? InstrumentColor.action.color
                     : InstrumentColor.bone.color
             )
             .overlay(
                 Circle().stroke(
                     selectedIndex == index
                         ? InstrumentColor.bone.color
-                        : InstrumentColor.mercury.color,
+                        : InstrumentColor.focus.color,
                     lineWidth: 1.5
                 )
             )

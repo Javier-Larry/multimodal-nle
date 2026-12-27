@@ -29,7 +29,7 @@ struct HelpPanelView: View {
         HStack(spacing: 9) {
             Image(systemName: "questionmark.circle")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
                 .frame(width: 24, height: 24)
                 .background(
                     InstrumentSurfaceBackground(
@@ -136,7 +136,7 @@ struct HelpPanelView: View {
         HStack(alignment: .top, spacing: 10) {
             Text(left)
                 .font(InstrumentTypography.readoutSmall)
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
                 .frame(width: 130, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             Text(right)

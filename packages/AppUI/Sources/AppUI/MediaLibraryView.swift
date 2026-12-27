@@ -5,7 +5,7 @@ import TimelineCore
 import UniformTypeIdentifiers
 
 /// Media pool: flat hide cards on a chassis panel. Thumbnails are always real
-/// frames from the user's media; the current sequence is marked in mercury.
+/// frames from the user's media; the current sequence is marked in frost.
 struct MediaLibraryView: View { // swiftlint:disable:this type_body_length
     @ObservedObject var model: TimelineDemoModel
     let onImport: () -> Void
@@ -169,7 +169,7 @@ struct MediaLibraryView: View { // swiftlint:disable:this type_body_length
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(
                     info.isCurrent
-                        ? InstrumentColor.mercury.color
+                        ? InstrumentColor.focus.color
                         : InstrumentColor.smoke.color
                 )
             VStack(alignment: .leading, spacing: 2) {
@@ -192,7 +192,7 @@ struct MediaLibraryView: View { // swiftlint:disable:this type_body_length
             }
             Spacer(minLength: 2)
             if info.isCurrent {
-                InstrumentTag(title: "编辑中", tint: InstrumentColor.mercury)
+                InstrumentTag(title: "编辑中", tint: InstrumentColor.focus)
             } else {
                 Button("插入") {
                     model.insertNestedSequenceAtPlayhead(info.id)
@@ -212,7 +212,7 @@ struct MediaLibraryView: View { // swiftlint:disable:this type_body_length
             if info.isCurrent {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .strokeBorder(
-                        InstrumentColor.mercury.color(opacity: 0.42),
+                        InstrumentColor.focus.color(opacity: 0.42),
                         lineWidth: 1
                     )
             }

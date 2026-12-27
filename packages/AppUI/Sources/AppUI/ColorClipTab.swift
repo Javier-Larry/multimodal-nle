@@ -150,7 +150,7 @@ struct ColorClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.small)
-            .tint(InstrumentColor.mercury.color)
+            .tint(InstrumentColor.focus.color)
             if let secondary {
                 InspectorSlider(
                     "色相中心",
@@ -212,7 +212,7 @@ struct ColorClipTab: View {
                 )
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .tint(InstrumentColor.mercury.color)
+                .tint(InstrumentColor.focus.color)
                 InspectorSlider(
                     "二级曝光",
                     range: -2...2,

@@ -181,25 +181,25 @@ struct HideGrainOverlay: View {
 }
 
 enum InstrumentMetal {
-    static var brassPlate: LinearGradient {
+    static var metalPlate: LinearGradient {
         LinearGradient(
             stops: [
-                .init(color: InstrumentColor.brassHi.color(opacity: 0.96), location: 0),
-                .init(color: InstrumentColor.brass.color, location: 0.18),
-                .init(color: InstrumentColor.brassLo.color, location: 0.55),
-                .init(color: InstrumentColor.brass.color, location: 0.78),
-                .init(color: InstrumentColor.brassHi.color(opacity: 0.82), location: 1)
+                .init(color: InstrumentColor.steelHi.color(opacity: 0.9), location: 0),
+                .init(color: InstrumentColor.steel.color, location: 0.2),
+                .init(color: InstrumentColor.steelLo.color, location: 0.52),
+                .init(color: InstrumentColor.steel.color, location: 0.78),
+                .init(color: InstrumentColor.steelHi.color(opacity: 0.72), location: 1)
             ],
             startPoint: .top,
             endPoint: .bottom
         )
     }
 
-    static var brassEdge: LinearGradient {
+    static var metalEdge: LinearGradient {
         LinearGradient(
             colors: [
-                InstrumentColor.brass.color(opacity: 0.9),
-                InstrumentColor.brassLo.color,
+                InstrumentColor.steel.color(opacity: 0.9),
+                InstrumentColor.steelLo.color,
                 InstrumentColor.bezel.color
             ],
             startPoint: .top,
@@ -207,24 +207,24 @@ enum InstrumentMetal {
         )
     }
 
-    static var silverCap: LinearGradient {
+    static var chromeCap: LinearGradient {
         LinearGradient(
             colors: [
-                InstrumentColor.silverHi.color,
-                InstrumentColor.silver.color,
-                InstrumentColor.silverLo.color,
-                InstrumentColor.silver.color(opacity: 0.9)
+                InstrumentColor.chromeHi.color,
+                InstrumentColor.chrome.color,
+                InstrumentColor.chromeLo.color,
+                InstrumentColor.chrome.color(opacity: 0.9)
             ],
             startPoint: .top,
             endPoint: .bottom
         )
     }
 
-    static var steelEdge: LinearGradient {
+    static var chromeEdge: LinearGradient {
         LinearGradient(
             colors: [
-                InstrumentColor.silver.color.opacity(0.8),
-                InstrumentColor.silverLo.color.opacity(0.65),
+                InstrumentColor.chrome.color.opacity(0.8),
+                InstrumentColor.chromeLo.color.opacity(0.65),
                 InstrumentColor.bezel.color
             ],
             startPoint: .top,
@@ -247,7 +247,7 @@ struct InstrumentStitchedLine: View {
                 )
             }
             .stroke(
-                InstrumentColor.stitch.color(opacity: opacity),
+                InstrumentColor.seam.color(opacity: opacity),
                 style: StrokeStyle(
                     lineWidth: InstrumentMetric.sealWidth,
                     lineCap: .round,
@@ -261,9 +261,9 @@ struct InstrumentStitchedLine: View {
     }
 }
 
-/// Machined brass label. Text on it uses the dark engraving ink with a light
-/// lower edge so it reads as struck metal rather than a glowing button.
-struct InstrumentBrassPlate<Content: View>: View {
+/// Machined cold-steel label. Text on it uses the dark engraving ink with a
+/// light lower edge so it reads as struck metal rather than a glowing button.
+struct InstrumentMetalPlate<Content: View>: View {
     @ViewBuilder let content: () -> Content
     var cornerRadius = InstrumentMetric.radiusControl
 
@@ -281,7 +281,7 @@ struct InstrumentBrassPlate<Content: View>: View {
             .foregroundStyle(InstrumentColor.engraveInk.color)
             .background {
                 ZStack {
-                    shape.fill(InstrumentMetal.brassPlate)
+                    shape.fill(InstrumentMetal.metalPlate)
                     shape.fill(
                         LinearGradient(
                             colors: [
@@ -299,8 +299,8 @@ struct InstrumentBrassPlate<Content: View>: View {
                 shape.strokeBorder(
                     LinearGradient(
                         colors: [
-                            InstrumentColor.brassHi.color(opacity: 0.75),
-                            InstrumentColor.brassDeep.color,
+                            InstrumentColor.steelHi.color(opacity: 0.75),
+                            InstrumentColor.steelDeep.color,
                             InstrumentColor.bezel.color
                         ],
                         startPoint: .top,
@@ -312,7 +312,7 @@ struct InstrumentBrassPlate<Content: View>: View {
             .clipShape(shape)
             .shadow(color: Color.black.opacity(0.38), radius: 2, x: 0, y: 1.5)
             .shadow(
-                color: InstrumentColor.brassHi.color(opacity: 0.18),
+                color: InstrumentColor.steelHi.color(opacity: 0.18),
                 radius: 6,
                 x: 0,
                 y: -1
@@ -351,7 +351,7 @@ extension View {
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
-                        InstrumentColor.mercury.color(opacity: 0.035),
+                        InstrumentColor.focus.color(opacity: 0.035),
                         lineWidth: 1
                     )
             }

@@ -10,6 +10,7 @@ extension EditAgentSession {
         case failure(ToolError)
     }
 
+    // swiftlint:disable:next function_body_length
     func apply(_ result: AgentTurnResult) -> ApplyResult {
         let calls = result.message.toolCalls
         if let rejection = rejectPlanModeMutation(result, calls: calls) {
@@ -28,6 +29,14 @@ extension EditAgentSession {
             )
             return .rejected(error)
         case let .success(invocations, arguments):
+            if let rejection = rejectOnlyCutViolation(
+                result,
+                calls: calls,
+                invocations: invocations,
+                arguments: arguments
+            ) {
+                return rejection
+            }
             let plan = ToolPlan(
                 planID: UUID(),
                 expectedTimelineVersion: engine.timelineVersion,
@@ -77,6 +86,43 @@ extension EditAgentSession {
         recordStep(
             result,
             calls: calls.map { stepCall($0, resolvedArguments: nil) },
+            toolResult: nil
+        )
+        return .rejected(error)
+    }
+
+    private func rejectOnlyCutViolation(
+        _ result: AgentTurnResult,
+        calls: [AgentToolCall],
+        invocations: [ToolInvocation],
+        arguments: [JSONValue]
+    ) -> ApplyResult? {
+        guard configuration.mode == .onlyCut else { return nil }
+        let targetID = configuration.targetClipID
+        var violation: String?
+        for (call, invocation) in zip(calls, invocations) {
+            guard EditAgentMode.onlyCutToolNames.contains(call.name) else {
+                violation = "Only Cut mode is limited to the selected clip: "
+                    + "\(call.name) is not available."
+                break
+            }
+            if call.name == "get_timeline" { continue }
+            guard let targetID,
+                  OnlyCutScope.clipID(of: invocation) == targetID else {
+                violation = "Only Cut mode can edit only clip "
+                    + "\(targetID?.description ?? "(none)"); "
+                    + "\(call.name) targeted another clip or no clip."
+                break
+            }
+        }
+        guard let violation else { return nil }
+        let error = ToolError(.invalidArgument, violation)
+        appendToolErrors(calls, error: error, version: engine.timelineVersion)
+        recordStep(
+            result,
+            calls: zip(calls, arguments).map { call, resolved in
+                stepCall(call, resolvedArguments: resolved)
+            },
             toolResult: nil
         )
         return .rejected(error)

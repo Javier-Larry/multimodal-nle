@@ -10,7 +10,7 @@ and undo with one step.
 > signed `.app` download yet. See [Known limitations](#known-limitations) and
 > [How to run](#how-to-run).
 
-![Nucleus AI welcome page: a cool-lit faceted agent in a dark instrument well, set in an oiled-hide workspace with restrained brass details](docs/assets/nucleus-ai.webp)
+![Nucleus AI page: a monochrome glowing faceted agent in a cold graphite workspace, with the mode bar and parameter tray docked under the composer](docs/assets/nucleus-ai.webp)
 
 ## What makes it different
 
@@ -31,25 +31,42 @@ and undo with one step.
 
 ## The interface
 
-The UI follows a restrained Atomic-Age instrument direction: oiled-hide
-surfaces, small brass and brushed-aluminium hardware, bone typography, and one
-cool-lit faceted agent. The five workspaces keep their existing pane layout and
-controls. On the AI page, **Nucleus** is a canvas-drawn icosahedron framed by a
-fixed brass calibration ring. It slowly rotates and breathes, speeds up while
-the agent is working or streaming, dims to amber on an error, pauses when the
-window is inactive or scrolled out of view, and freezes to a composed still
-when Reduce Motion is enabled. Only one orb is live at a time: the welcome hero
-before the first request, then the header orb; secondary slots use the static
-facet mark.
+The UI is a cold, dark instrument: near-black graphite surfaces, steel and
+chrome hardware, ice-white accents and a strictly greyscale faceted agent.
+Warm colour is reserved for real status warnings. The five workspaces keep
+their pane layout and controls. On the AI page the conversation gets the full
+width: the composer sits at the bottom, with the mode bar (模板 / 自由主题 /
+剪辑指令) directly beneath it and a collapsible parameter tray below that — the
+same pattern as an agent harness. Template settings no longer ask for a fixed
+duration; the planner sizes the cut from the imported material.
+
+**Nucleus** is a canvas-drawn icosahedron with a steel calibration ring. It is
+strictly black and white in every state: no tint, no colour chrome. It slowly
+rotates and breathes, speeds up while the agent is working or streaming, dims
+on an error without changing hue, pauses when the window is inactive or
+scrolled out of view, and freezes to a composed still when Reduce Motion is
+enabled. Only one orb is live at a time: the welcome hero before the first
+request, then the header orb; secondary slots use the static facet mark.
+
+**Only Cut (只剪这一段)** keeps the agent on one clip. Choosing the mode opens a
+clip picker listing every clip on the current sequence with its track and real
+times. Once a target is armed, only clip-scoped tools are exposed to the model,
+and every tool call is checked against the target clip id before it reaches the
+engine — splits, inserts, overwrites, deletes, ripple edits, track and marker
+changes are rejected. The model cannot quietly walk outside the selection.
 
 The images below are real captures at the app's minimum 1360×860 window using
 demo data; DeepSeek is not connected in these captures.
 
 | Project browser | Edit workspace |
 |---|---|
-| ![Leather startup browser with Nucleus nameplate and contact-sheet recent projects](docs/assets/nucleus-browser.webp) | ![Edit workspace with hide-and-metal viewer, inspector and timeline](docs/assets/nucleus-edit.webp) |
+| ![Graphite startup browser with Nucleus nameplate and contact-sheet recent projects](docs/assets/nucleus-browser.webp) | ![Edit workspace with graphite viewer, steel inspector and timeline](docs/assets/nucleus-edit.webp) |
 | Colour | Delivery |
-| ![Colour workspace with monitor glass, signal chain and real scopes](docs/assets/nucleus-color.webp) | ![Delivery page with cadmium export action and flight-log history](docs/assets/nucleus-deliver.webp) |
+| ![Colour workspace with monitor glass, signal chain and real scopes](docs/assets/nucleus-color.webp) | ![Delivery page with ice-white export action and flight-log history](docs/assets/nucleus-deliver.webp) |
+
+| Only Cut picker | Only Cut armed |
+|---|---|
+| ![Modal clip picker listing every clip on the current sequence with track and time](docs/assets/nucleus-onlycut.webp) | ![Agent page with Only Cut selected and the single target clip shown under the composer](docs/assets/nucleus-onlycut-armed.webp) |
 
 ## Requirements
 
@@ -132,12 +149,16 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   compiler, media perception, streamed tool-call text, candidates, deterministic
   self-review and ranking, vision review, and a one-step undoable apply. The
   instruction agent has a read-only **先计划** mode (plan card, then
-  **按计划开剪**) and **开剪** mode; long tool traces compact old results
-  locally, reporting compaction count and characters saved.
+  **按计划开剪**), **开剪**, and **只剪这一段** (Only Cut) modes. Only Cut
+  opens a clip picker and then enforces the target at the tool layer: only
+  clip-scoped tools are exposed and every call must address the selected clip.
+  Long tool traces compact old results locally, reporting compaction count and
+  characters saved.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
   ducking, intro/outro, auto-cut by music beats, and local semantic
-  transcript / B-roll retrieval.
+  transcript / B-roll retrieval. Preset duration is derived from the imported
+  material instead of a fixed target.
 - **Delivery**: H.264 / HEVC / ProRes export, platform presets, EBU R128
   loudness, video scopes, delivery checks, OTIO interchange and SRT/VTT
   subtitle export.

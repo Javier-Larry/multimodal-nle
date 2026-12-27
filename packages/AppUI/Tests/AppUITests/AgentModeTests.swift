@@ -165,4 +165,52 @@ struct AgentModeTests {
         #expect(model.agentPlan == nil)
         #expect(model.videoClips == originalClips)
     }
+
+    @Test("only cut without a selected clip is rejected before starting the sidecar")
+    func onlyCutMissingTargetRejected() async {
+        let model = TimelineDemoModel()
+        await model.runAgentInstruction(
+            "把饱和度调低",
+            candidateCount: 2,
+            provider: LLMProviderSettings(kind: .deepseek),
+            apiKey: "sk-test",
+            mode: .onlyCut,
+            onlyCutClipID: nil
+        )
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentError?.contains("Only Cut") == true)
+    }
+
+    @Test("only cut rejects a clip that is not on the current sequence")
+    func onlyCutStaleTargetRejected() async {
+        let model = TimelineDemoModel()
+        await model.runAgentInstruction(
+            "把饱和度调低",
+            candidateCount: 1,
+            provider: LLMProviderSettings(kind: .deepseek),
+            apiKey: "sk-test",
+            mode: .onlyCut,
+            onlyCutClipID: ClipID()
+        )
+
+        #expect(model.agentCandidates.isEmpty)
+        #expect(model.agentError?.contains("Only Cut") == true)
+    }
+
+    @Test("only cut chooser lists every clip on the current sequence with real times")
+    func onlyCutChoices() throws {
+        let model = TimelineDemoModel()
+        let sequence = try #require(model.currentSequence)
+        let clips = sequence.tracks.flatMap(\.clips)
+        let choices = model.onlyCutClipChoices
+
+        #expect(!clips.isEmpty)
+        #expect(choices.count == clips.count)
+        #expect(Set(choices.map(\.id)) == Set(clips.map(\.id)))
+        #expect(choices.allSatisfy { $0.endSeconds > $0.startSeconds })
+        #expect(choices.contains { $0.id == model.videoClips.first?.id })
+        #expect(model.onlyCutChoice(for: clips.first?.id)?.id == clips.first?.id)
+        #expect(model.onlyCutChoice(for: ClipID()) == nil)
+    }
 }

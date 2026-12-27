@@ -23,9 +23,19 @@ public final class EditAgentSession {
         self.conversation = conversation
         let runner = AgentHostToolRunner(context: request.hostTools ?? AgentHostToolContext())
         self.hostToolRunner = runner
-        let catalogEntries = request.mode == .plan
-            ? ToolCatalog.all.filter { EditAgentMode.planToolNames.contains($0.name) }
-            : ToolCatalog.all
+        let catalogEntries: [ToolCatalog.Entry]
+        switch request.mode {
+        case .plan:
+            catalogEntries = ToolCatalog.all.filter {
+                EditAgentMode.planToolNames.contains($0.name)
+            }
+        case .onlyCut:
+            catalogEntries = ToolCatalog.all.filter {
+                EditAgentMode.onlyCutToolNames.contains($0.name)
+            }
+        case .cut:
+            catalogEntries = ToolCatalog.all
+        }
         let hostTools = request.mode == .plan
             ? runner.tools.filter { $0.name == "web_search" }
             : runner.tools
@@ -45,7 +55,8 @@ public final class EditAgentSession {
                     frameRate: request.frameRate,
                     maximumSteps: request.maxSteps,
                     hostToolLines: hostToolLines,
-                    mode: request.mode
+                    mode: request.mode,
+                    onlyCutTargetID: request.targetClipID
                 )
             )
         ]
@@ -74,7 +85,7 @@ public final class EditAgentSession {
         appendUserTurn(instruction)
         var finish = try runTurns()
         var reviewRounds = 0
-        if configuration.mode != .plan {
+        if configuration.mode == .cut {
             while !finish.didReachLimit,
                   reviewRounds < configuration.maxReviewRounds {
                 let findings = currentFindings()

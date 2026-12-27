@@ -95,7 +95,7 @@ extension ColorPage {
             )
             .strokeBorder(
                 isSelected
-                    ? InstrumentColor.mercury.color(opacity: 0.45)
+                    ? InstrumentColor.focus.color(opacity: 0.45)
                     : InstrumentColor.bone.color(opacity: 0.08),
                 lineWidth: 1
             )
@@ -128,7 +128,7 @@ extension ColorPage {
         )
         .fill(
             isSelected
-                ? InstrumentColor.mercury.color(opacity: 0.14)
+                ? InstrumentColor.focus.color(opacity: 0.14)
                 : InstrumentColor.hideBase.color
         )
     }
@@ -140,7 +140,7 @@ extension ColorPage {
         )
         .strokeBorder(
             isSelected
-                ? InstrumentColor.mercury.color(opacity: 0.65)
+                ? InstrumentColor.focus.color(opacity: 0.65)
                 : InstrumentColor.edgeLight.color(opacity: 0.28),
             lineWidth: 1
         )
@@ -150,7 +150,7 @@ extension ColorPage {
     private func clipSelectionRail(isSelected: Bool) -> some View {
         if isSelected {
             RoundedRectangle(cornerRadius: 1, style: .continuous)
-                .fill(InstrumentColor.mercury.color)
+                .fill(InstrumentColor.focus.color)
                 .frame(width: 2)
                 .padding(.vertical, 6)
         }
@@ -307,7 +307,7 @@ extension ColorPage {
                     InstrumentLamp(
                         color: report == nil
                             ? InstrumentColor.warning
-                            : InstrumentColor.phosphor,
+                            : InstrumentColor.signal,
                         isOn: report != nil,
                         size: 5
                     )
@@ -317,7 +317,7 @@ extension ColorPage {
                         .foregroundStyle(
                             report == nil
                                 ? InstrumentColor.warning.color
-                                : InstrumentColor.phosphor.color(opacity: 0.86)
+                                : InstrumentColor.signal.color(opacity: 0.86)
                         )
                         .lineLimit(1)
                 }
@@ -420,7 +420,7 @@ extension ColorPage {
             Text("PROGRAM")
                 .font(InstrumentTypography.mono(9, weight: .semibold))
                 .tracking(1.4)
-                .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.78))
+                .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
             Text("节目监视器")
                 .font(InstrumentTypography.section)
                 .foregroundStyle(InstrumentColor.bone.color)
@@ -436,7 +436,7 @@ extension ColorPage {
                 .lineLimit(1)
             HStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 1, style: .continuous)
-                    .fill(InstrumentColor.cadmium.color)
+                    .fill(InstrumentColor.action.color)
                     .frame(width: 2, height: 9)
                 Text(viewerTimecode(model.editTime))
                     .font(InstrumentTypography.readout)
@@ -486,7 +486,7 @@ extension ColorPage {
         .overlay {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(
-                    InstrumentColor.silverLo.color(opacity: 0.34),
+                    InstrumentColor.chromeLo.color(opacity: 0.34),
                     lineWidth: 1
                 )
         }

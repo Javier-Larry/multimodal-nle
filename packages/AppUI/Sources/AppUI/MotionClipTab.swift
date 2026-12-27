@@ -116,7 +116,7 @@ struct MotionClipTab: View {
                     .font(InstrumentTypography.readoutSmall)
                     .foregroundStyle(
                         selectedIndex == index
-                            ? InstrumentColor.mercury.color
+                            ? InstrumentColor.focus.color
                             : InstrumentColor.linen.color
                     )
                     .padding(.horizontal, 7)
@@ -125,7 +125,7 @@ struct MotionClipTab: View {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(
                                 selectedIndex == index
-                                    ? InstrumentColor.mercury.color(opacity: 0.16)
+                                    ? InstrumentColor.focus.color(opacity: 0.16)
                                     : InstrumentColor.recess.color
                             )
                     )
@@ -133,7 +133,7 @@ struct MotionClipTab: View {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .strokeBorder(
                                 selectedIndex == index
-                                    ? InstrumentColor.mercury.color(opacity: 0.45)
+                                    ? InstrumentColor.focus.color(opacity: 0.45)
                                     : InstrumentColor.edgeLight.color(opacity: 0.22),
                                 lineWidth: 1
                             )

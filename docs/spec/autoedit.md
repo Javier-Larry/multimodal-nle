@@ -216,12 +216,12 @@ sequence. It is not a planner: the timeline engine remains the only writer.
 | `CueSheet` | Stable names for this run: assets `a1…`, tracks `v1…`/`au1…`, clips `c1…`, shots `s1…` in sort order, plus `seq`. |
 | `CueResolver` | Expands `{"cue":"s2"}` and asset aliases into canonical tool arguments **before** `ToolPlan` decoding. Unknown cue → `invalid_argument`; never guessed. |
 | `MediaUnderstanding` | Per-asset speech lines, pauses, scene boundaries, WPM, CJK/Latin reading units, technical flags, and a token-budgeted prompt digest. All media facts are untrusted data. |
-| `docs/spec/agent-tools.yaml` v7 | `EditAgentPrompt` | System prompt lists the 29 pure tools, 13 media tools, and enabled host tools (`terminal`, `web_search`), invariants, and "plan first, one atomic plan per turn". `TimelineDigest` describes the sequence; optional blueprint findings are included in self-review; host tools run in their own turn and never bump `timeline_version`. |
+| `docs/spec/agent-tools.yaml` v7 | `EditAgentPrompt` | System prompt lists the 29 pure tools, 13 media tools, and enabled host tools (`terminal`, `web_search`), invariants, and "plan first, one atomic plan per turn"; it adds `PLAN MODE` or `ONLY CUT MODE` sections when those modes are selected. `TimelineDigest` describes the sequence; optional blueprint findings are included in self-review; host tools run in their own turn and never bump `timeline_version`. |
 | `EditAgentSession` | One atomic `ToolPlan` per turn with `expected_timeline_version`; rollback on failure; at most two repair turns; bounded multi-turn transcript. |
-| Self-review | Deterministic review of the result (technical pass, findings, hook, jump cuts, text layout) can append at most one corrective turn (`maxReviewRounds`, default 1). |
+| Self-review | Deterministic review of the result (technical pass, findings, hook, jump cuts, text layout) can append at most one corrective turn in `.cut` (`maxReviewRounds`, default 1); skipped in `.plan` and `.onlyCut`. |
 | Candidates | `--candidates 1...3` re-runs the same request from the base project; results sort by `rank`. |
 
-### Plan mode and cut mode
+### Plan, cut and Only Cut modes
 
 `EditAgentRequest.mode` selects the pass:
 
@@ -234,10 +234,41 @@ sequence. It is not a planner: the timeline engine remains the only writer.
   other name are rejected with `invalid_argument` without applying a plan, and
   the review loop is skipped. The project and `timeline_version` stay
   unchanged; the plan is the model's final prose (`EditAgentOutcome.summary`).
+- `.onlyCut` is a scoped cut that may touch exactly one clip. `EditAgentRequest`
+  carries `targetClipID`; `EditAgent.run` rejects a missing target or one that
+  is not on the requested sequence with `invalid_argument`/`notFound` before a
+  session (and therefore the model) starts. Only
+  `EditAgentMode.onlyCutToolNames` are exposed: `get_timeline`, `trim_clip`,
+  `slide_clip`, `slip_clip`, and every `set_clip_*` that takes a `clip_id`
+  (transform, blend, transition, speed, animation, audio, color, LUT, chroma
+  key, masks, text, curves, mask keyframes, secondary grade). Split, insert,
+  overwrite, insert still/text, ripple delete, marker and track tools are not
+  exposed. Host tools (`web_search`, restricted `terminal`) remain read-only
+  extras and never mutate the timeline. After cue resolution and before
+  `ToolEngine.apply`, `EditAgentSession+Tools` checks every invocation: any
+  non-`get_timeline` call whose extracted clip id differs from `targetClipID`
+  (or is missing) is rejected with `invalid_argument`, recorded as a failed
+  step, and leaves the timeline version unchanged. The system prompt carries an
+  `ONLY CUT MODE` section with the target UUID; the automatic self-review loop
+  is skipped and candidates/apply/undo follow the normal `.cut` path. No tool
+  schema changes are involved — the mode is an allow-list plus an execution
+  guard over existing tools.
 
 The app can therefore show a plan and, after approval, run the same instruction
 through `.cut`. A plan is not an executable `EditPlan`; it is a proposal that
 must still pass the normal typed-tool validation on the second pass.
+
+### Asset-driven template duration
+
+`TemplateRequest.targetDuration` stays optional for CLI callers and tests. When
+it is `nil`, vlog and promo planning derives the cut length from the usable
+visual material: `introSeconds + outroSeconds + Σ max(asset.duration, 0.05)`
+(photos carry their import duration, 3s in the app). Narration templates
+(review/tutorial/interview) size the body from the chosen narration when no
+target is given. The app never sends a target duration in template mode;
+free-theme mode keeps its explicit target-duration slider.
+`TemplatePreset.durationSeconds` is retained for stored presets but is no
+longer applied to template generation.
 
 ### Context compaction
 

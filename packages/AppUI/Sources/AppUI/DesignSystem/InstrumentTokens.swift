@@ -38,62 +38,64 @@ struct InstrumentRGB: Hashable, Sendable {
     }
 }
 
-/// The only place raw colour literals live in AppUI.
+/// The only place raw colour literals live in AppUI. The direction is cold and
+/// dark: near-black graphite, brushed steel/chrome, ice-white accents and a
+/// strictly greyscale agent. Warm colour is reserved for real status warnings.
 enum InstrumentColor {
-    // Oiled hide chassis and recessed glass. Darkened from the reference so the
-    // material sits behind the work instead of reading as a luxury prop.
-    static let desk = InstrumentRGB(hex: 0x100D09)
-    static let hideDeep = InstrumentRGB(hex: 0x1C150E)
-    static let hideBase = InstrumentRGB(hex: 0x2B2016)
-    static let hideRaised = InstrumentRGB(hex: 0x3A2A1B)
-    static let recess = InstrumentRGB(hex: 0x0C0906)
-    static let glass = InstrumentRGB(hex: 0x090907)
-    static let glassDeep = InstrumentRGB(hex: 0x050605)
-    static let bezel = InstrumentRGB(hex: 0x14100B)
+    // Cold graphite chassis and recessed glass.
+    static let desk = InstrumentRGB(hex: 0x050709)
+    static let hideDeep = InstrumentRGB(hex: 0x090D11)
+    static let hideBase = InstrumentRGB(hex: 0x0F1419)
+    static let hideRaised = InstrumentRGB(hex: 0x151C22)
+    static let recess = InstrumentRGB(hex: 0x030507)
+    static let glass = InstrumentRGB(hex: 0x030506)
+    static let glassDeep = InstrumentRGB(hex: 0x010203)
+    static let bezel = InstrumentRGB(hex: 0x0E1216)
 
-    // Flat text on leather.
-    static let bone = InstrumentRGB(hex: 0xF2E9D8)
-    static let linen = InstrumentRGB(hex: 0xC9B797)
-    static let smoke = InstrumentRGB(hex: 0xA6947A)
-    static let engraveInk = InstrumentRGB(hex: 0x1B1408)
-    static let cadmiumInk = InstrumentRGB(hex: 0x1B1206)
+    // Cool ink on graphite.
+    static let bone = InstrumentRGB(hex: 0xE7ECF0)
+    static let linen = InstrumentRGB(hex: 0xA7B2BB)
+    static let smoke = InstrumentRGB(hex: 0x7C8892)
+    static let engraveInk = InstrumentRGB(hex: 0x05080B)
+    static let actionInk = InstrumentRGB(hex: 0x05090C)
 
-    // Small functional hardware only.
-    static let brassHi = InstrumentRGB(hex: 0xE3C98F)
-    static let brass = InstrumentRGB(hex: 0x9C7A45)
-    static let brassLo = InstrumentRGB(hex: 0x5E4425)
-    static let brassDeep = InstrumentRGB(hex: 0x392A18)
-    static let silverHi = InstrumentRGB(hex: 0xEDEFF1)
-    static let silver = InstrumentRGB(hex: 0xAEB3B6)
-    static let silverLo = InstrumentRGB(hex: 0x6E747A)
+    // Cold functional hardware only.
+    static let steelHi = InstrumentRGB(hex: 0xE6EDF2)
+    static let steel = InstrumentRGB(hex: 0x9FABB5)
+    static let steelLo = InstrumentRGB(hex: 0x56626C)
+    static let steelDeep = InstrumentRGB(hex: 0x2A333A)
+    static let chromeHi = InstrumentRGB(hex: 0xF7FAFC)
+    static let chrome = InstrumentRGB(hex: 0xBCC7CF)
+    static let chromeLo = InstrumentRGB(hex: 0x6B7781)
 
     // Functional edge and seam accents.
-    static let stitch = InstrumentRGB(hex: 0xC8A46B)
-    static let edgeLight = InstrumentRGB(hex: 0x6E5233)
+    static let seam = InstrumentRGB(hex: 0x7F8D98)
+    static let edgeLight = InstrumentRGB(hex: 0x3A4650)
 
-    // Operator, AI, selection and real status lights.
-    static let cadmium = InstrumentRGB(hex: 0xF3A64D)
-    static let phosphor = InstrumentRGB(hex: 0x7CE8C5)
-    static let mercury = InstrumentRGB(hex: 0x82B8FF)
-    static let success = InstrumentRGB(hex: 0x7BD8A4)
-    static let warning = InstrumentRGB(hex: 0xF5B65E)
-    static let danger = InstrumentRGB(hex: 0xFF7666)
+    // Action, focus, data and real status lights. No warm analogue accent.
+    static let actionHi = InstrumentRGB(hex: 0xF3F9FC)
+    static let action = InstrumentRGB(hex: 0xCBD9E2)
+    static let actionLo = InstrumentRGB(hex: 0x93A5B1)
+    static let focus = InstrumentRGB(hex: 0x8CB6D8)
+    static let signal = InstrumentRGB(hex: 0xDDF1F7)
+    static let success = InstrumentRGB(hex: 0x7BC8A6)
+    static let warning = InstrumentRGB(hex: 0xD8A45E)
+    static let danger = InstrumentRGB(hex: 0xE57474)
 
-    // The agent is the only large cool light in the interface.
-    static let orbDeep = InstrumentRGB(hex: 0x10224A)
-    static let orbMid = InstrumentRGB(hex: 0x2455A4)
-    static let orbCyan = InstrumentRGB(hex: 0x7CE8C5)
-    static let orbIce = InstrumentRGB(hex: 0xEFFFFB)
-    static let orbEdge = InstrumentRGB(hex: 0xEDEFF1)
-    static let orbOrbit = InstrumentRGB(hex: 0x82B8FF)
+    // The agent is strictly greyscale: every channel in this family is equal.
+    static let orbShadow = InstrumentRGB(hex: 0x101010)
+    static let orbFacet = InstrumentRGB(hex: 0x4C4C4C)
+    static let orbGlow = InstrumentRGB(hex: 0xD0D0D0)
+    static let orbCore = InstrumentRGB(hex: 0xFFFFFF)
+    static let orbRim = InstrumentRGB(hex: 0xF0F0F0)
+    static let orbOrbit = InstrumentRGB(hex: 0xB0B0B0)
 
-    // Timeline data colours. They stay low-saturation so they read as content
-    // on the warm chassis without turning the timeline into a candy strip.
-    static let videoClipTop = InstrumentRGB(hex: 0x456C7A)
-    static let videoClipBottom = InstrumentRGB(hex: 0x263F4B)
-    static let audioClipTop = InstrumentRGB(hex: 0x5C765E)
-    static let audioClipBottom = InstrumentRGB(hex: 0x344632)
-    static let markerPurple = InstrumentRGB(hex: 0xB7A0E8)
+    // Timeline data colours. Low-saturation cool content on the dark chassis.
+    static let videoClipTop = InstrumentRGB(hex: 0x324B5A)
+    static let videoClipBottom = InstrumentRGB(hex: 0x1B2C37)
+    static let audioClipTop = InstrumentRGB(hex: 0x3F5B52)
+    static let audioClipBottom = InstrumentRGB(hex: 0x23352F)
+    static let markerPurple = InstrumentRGB(hex: 0x9F9BC7)
 }
 
 enum InstrumentTypography {

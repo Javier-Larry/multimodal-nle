@@ -15,14 +15,14 @@ struct InstrumentStyleBoardTests {
         Swatch(name: "hide deep", rgb: InstrumentColor.hideDeep),
         Swatch(name: "hide base", rgb: InstrumentColor.hideBase),
         Swatch(name: "hide raised", rgb: InstrumentColor.hideRaised),
-        Swatch(name: "brass", rgb: InstrumentColor.brass),
-        Swatch(name: "silver", rgb: InstrumentColor.silver),
+        Swatch(name: "steel", rgb: InstrumentColor.steel),
+        Swatch(name: "chrome", rgb: InstrumentColor.chrome),
         Swatch(name: "bone", rgb: InstrumentColor.bone),
         Swatch(name: "linen", rgb: InstrumentColor.linen),
         Swatch(name: "smoke", rgb: InstrumentColor.smoke),
-        Swatch(name: "cadmium", rgb: InstrumentColor.cadmium),
-        Swatch(name: "phosphor", rgb: InstrumentColor.phosphor),
-        Swatch(name: "mercury", rgb: InstrumentColor.mercury),
+        Swatch(name: "action", rgb: InstrumentColor.action),
+        Swatch(name: "ice", rgb: InstrumentColor.signal),
+        Swatch(name: "frost", rgb: InstrumentColor.focus),
         Swatch(name: "glass", rgb: InstrumentColor.glassDeep)
     ]
 
@@ -39,14 +39,14 @@ struct InstrumentStyleBoardTests {
                 HStack(alignment: .center, spacing: 30) {
                     AgentOrbAperture(activity: .idle, orbSize: 140)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("皮革是机壳，黄铜是功能件，\n冷光只属于智能体。")
+                        Text("黑色机壳退到暗处，钢与冰白只给功能件，\n发光的多面体只保留黑与白。")
                             .font(.system(size: 24, weight: .semibold))
                             .foregroundStyle(InstrumentColor.bone.color)
                             .lineSpacing(3)
-                        Text("HIDE / BRASS / COLD CORE")
+                        Text("GRAPHITE / STEEL / WHITE LIGHT")
                             .font(InstrumentTypography.mono(10, weight: .semibold))
                             .tracking(1.8)
-                            .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.8))
+                            .foregroundStyle(InstrumentColor.signal.color(opacity: 0.8))
                         swatchGrid
                         actionRow
                     }
@@ -79,7 +79,7 @@ struct InstrumentStyleBoardTests {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            AgentOrbMark(size: 28, tint: InstrumentColor.phosphor.color)
+            AgentOrbMark(size: 28, tint: InstrumentColor.signal.color)
             VStack(alignment: .leading, spacing: 2) {
                 Text("NUCLEUS / INSTRUMENT")
                     .font(InstrumentTypography.mono(11, weight: .semibold))
@@ -90,7 +90,7 @@ struct InstrumentStyleBoardTests {
                     .foregroundStyle(InstrumentColor.smoke.color)
             }
             Spacer()
-            InstrumentLamp(color: InstrumentColor.phosphor, isOn: true)
+            InstrumentLamp(color: InstrumentColor.signal, isOn: true)
             Text("DEEPSEEK AGENT READY")
                 .font(InstrumentTypography.mono(9, weight: .medium))
                 .tracking(1.2)
@@ -153,8 +153,8 @@ struct InstrumentStyleBoardTests {
                 .foregroundStyle(InstrumentColor.smoke.color)
             Spacer()
             InstrumentTag(
-                title: "主动作 = 深墨 / 镉橙",
-                tint: InstrumentColor.cadmium,
+                title: "主动作 = 深墨 / 冰白",
+                tint: InstrumentColor.action,
                 icon: "sun.max"
             )
         }

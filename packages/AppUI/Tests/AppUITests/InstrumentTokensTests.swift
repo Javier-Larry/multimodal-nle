@@ -39,11 +39,11 @@ struct InstrumentTokensTests {
 
     @Test("interactive and engraving ink meet their contrast floors")
     func interactiveContrast() {
-        #expect(contrast(InstrumentColor.cadmiumInk, InstrumentColor.cadmium) >= 4.5)
-        #expect(contrast(InstrumentColor.engraveInk, InstrumentColor.brassHi) >= 4.5)
-        #expect(contrast(InstrumentColor.engraveInk, InstrumentColor.brass) >= 4.5)
-        #expect(contrast(InstrumentColor.mercury, InstrumentColor.hideRaised) >= 3)
-        #expect(contrast(InstrumentColor.phosphor, InstrumentColor.hideBase) >= 4.5)
+        #expect(contrast(InstrumentColor.actionInk, InstrumentColor.action) >= 4.5)
+        #expect(contrast(InstrumentColor.engraveInk, InstrumentColor.steelHi) >= 4.5)
+        #expect(contrast(InstrumentColor.engraveInk, InstrumentColor.steel) >= 4.5)
+        #expect(contrast(InstrumentColor.focus, InstrumentColor.hideRaised) >= 3)
+        #expect(contrast(InstrumentColor.signal, InstrumentColor.hideBase) >= 4.5)
         #expect(contrast(InstrumentColor.danger, InstrumentColor.hideRaised) >= 4.5)
         #expect(contrast(InstrumentColor.warning, InstrumentColor.hideRaised) >= 4.5)
     }
@@ -54,12 +54,12 @@ struct InstrumentTokensTests {
             ("desk", InstrumentColor.desk),
             ("hideRaised", InstrumentColor.hideRaised),
             ("bone", InstrumentColor.bone),
-            ("brass", InstrumentColor.brass),
+            ("steel", InstrumentColor.steel),
             ("charcoalInk", InstrumentColor.engraveInk),
-            ("cadmium", InstrumentColor.cadmium),
-            ("phosphor", InstrumentColor.phosphor),
-            ("mercury", InstrumentColor.mercury),
-            ("orbIce", InstrumentColor.orbIce)
+            ("action", InstrumentColor.action),
+            ("ice", InstrumentColor.signal),
+            ("frost", InstrumentColor.focus),
+            ("orbCore", InstrumentColor.orbCore)
         ]
         for (name, token) in samples {
             let converted = try #require(
@@ -72,9 +72,25 @@ struct InstrumentTokensTests {
             #expect(abs(converted.alphaComponent - 1) < 0.0001, "alpha for \(name)")
         }
         let fromSwiftUI = try #require(
-            NSColor(InstrumentColor.cadmium.color).usingColorSpace(.sRGB)
+            NSColor(InstrumentColor.action.color).usingColorSpace(.sRGB)
         )
-        #expect(abs(fromSwiftUI.redComponent - InstrumentColor.cadmium.red) < 0.0001)
+        #expect(abs(fromSwiftUI.redComponent - InstrumentColor.action.red) < 0.0001)
+    }
+
+    @Test("every orb token is strictly greyscale")
+    func orbGreyscale() {
+        let tokens = [
+            ("orbShadow", InstrumentColor.orbShadow),
+            ("orbFacet", InstrumentColor.orbFacet),
+            ("orbGlow", InstrumentColor.orbGlow),
+            ("orbCore", InstrumentColor.orbCore),
+            ("orbRim", InstrumentColor.orbRim),
+            ("orbOrbit", InstrumentColor.orbOrbit)
+        ]
+        for (name, token) in tokens {
+            #expect(token.red == token.green, "red/green for \(name)")
+            #expect(token.green == token.blue, "green/blue for \(name)")
+        }
     }
 
     @Test("the generated hide grain resource loads and tiles at 128 points")

@@ -43,7 +43,7 @@ struct TimelinePane: View {
                 )
                 .foregroundStyle(
                     index == model.navigationPath.count - 1
-                        ? InstrumentColor.mercury.color
+                        ? InstrumentColor.focus.color
                         : InstrumentColor.linen.color
                 )
             }

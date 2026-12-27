@@ -111,7 +111,7 @@ private extension EffectChainView {
             )
             .strokeBorder(
                 stage.isActive
-                    ? InstrumentColor.phosphor.color(opacity: 0.30)
+                    ? InstrumentColor.signal.color(opacity: 0.30)
                     : InstrumentColor.edgeLight.color(opacity: 0.28),
                 lineWidth: 1
             )
@@ -123,7 +123,7 @@ private extension EffectChainView {
             .font(InstrumentTypography.mono(10, weight: .semibold))
             .foregroundStyle(
                 stage.isActive
-                    ? InstrumentColor.phosphor.color
+                    ? InstrumentColor.signal.color
                     : InstrumentColor.smoke.color
             )
             .frame(width: 24, height: 24)
@@ -141,7 +141,7 @@ private extension EffectChainView {
                 )
                 .strokeBorder(
                     stage.isActive
-                        ? InstrumentColor.phosphor.color(opacity: 0.45)
+                        ? InstrumentColor.signal.color(opacity: 0.45)
                         : InstrumentColor.edgeLight.color(opacity: 0.35),
                     lineWidth: 1
                 )
@@ -175,7 +175,7 @@ private extension EffectChainView {
                 .lineLimit(1)
             Spacer(minLength: 0)
             InstrumentLamp(
-                color: InstrumentColor.phosphor,
+                color: InstrumentColor.signal,
                 isOn: stage.isActive,
                 size: 5
             )
@@ -184,7 +184,7 @@ private extension EffectChainView {
                 .tracking(0.6)
                 .foregroundStyle(
                     stage.isActive
-                        ? InstrumentColor.phosphor.color(opacity: 0.9)
+                        ? InstrumentColor.signal.color(opacity: 0.9)
                         : InstrumentColor.smoke.color
                 )
         }

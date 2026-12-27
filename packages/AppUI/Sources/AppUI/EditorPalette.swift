@@ -11,20 +11,16 @@ enum EditorPalette {
     static let stroke = InstrumentColor.edgeLight.color(opacity: 0.34)
     static let strongStroke = InstrumentColor.bone.color(opacity: 0.14)
 
-    static let accent = InstrumentColor.mercury.color
-    static let accentSoft = InstrumentColor.mercury.color(opacity: 0.16)
-    static let export = InstrumentColor.cadmium.color
-    static let assistantSignal = InstrumentColor.phosphor.color
+    static let accent = InstrumentColor.focus.color
+    static let accentSoft = InstrumentColor.focus.color(opacity: 0.16)
+    static let export = InstrumentColor.action.color
+    static let assistantSignal = InstrumentColor.signal.color
     static let success = InstrumentColor.success.color
     static let warning = InstrumentColor.warning.color
     static let danger = InstrumentColor.danger.color
-    static let onCadmium = InstrumentColor.cadmiumInk.color
 
     static let primaryText = InstrumentColor.bone.color
     static let secondaryText = InstrumentColor.linen.color
     static let tertiaryText = InstrumentColor.smoke.color
 
-    static let brass = InstrumentColor.brass.color
-    static let brassMuted = InstrumentColor.brassLo.color
-    static let silver = InstrumentColor.silver.color
 }

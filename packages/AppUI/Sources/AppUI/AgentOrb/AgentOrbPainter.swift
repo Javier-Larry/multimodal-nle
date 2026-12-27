@@ -27,7 +27,7 @@ enum AgentOrbPainter {
         reduceTransparency: Bool
     ) {
         guard frame.coreRadius > 0 else { return }
-        let palette = Palette(activity: frame.activity)
+        let palette = Palette()
         drawHalo(frame: frame, palette: palette, in: context)
         drawBackEdges(frame: frame, palette: palette, in: context)
         drawOrbits(
@@ -64,16 +64,12 @@ enum AgentOrbPainter {
         let orbit: InstrumentRGB
         let halo: InstrumentRGB
 
-        init(activity: AgentOrbActivity) {
-            if activity == .attention {
-                edge = InstrumentColor.warning
-                orbit = InstrumentColor.cadmium
-                halo = InstrumentColor.warning
-            } else {
-                edge = InstrumentColor.orbCyan
-                orbit = InstrumentColor.orbOrbit
-                halo = InstrumentColor.orbOrbit
-            }
+        init() {
+            // The agent is strictly black and white in every state; activity
+            // changes speed and intensity, never hue.
+            edge = InstrumentColor.orbGlow
+            orbit = InstrumentColor.orbOrbit
+            halo = InstrumentColor.orbOrbit
         }
     }
 
@@ -163,8 +159,8 @@ enum AgentOrbPainter {
             let rim = Double(face.rim)
             let lit = max(0, shade - 0.5)
             var highlight = mix(
-                InstrumentColor.orbDeep,
-                InstrumentColor.orbMid,
+                InstrumentColor.orbShadow,
+                InstrumentColor.orbFacet,
                 amount: 0.3 + 0.56 * shade
             )
             highlight = mix(
@@ -172,10 +168,10 @@ enum AgentOrbPainter {
                 palette.edge,
                 amount: 0.1 + 0.35 * rim + 0.6 * lit
             )
-            highlight = mix(highlight, InstrumentColor.orbIce, amount: 1.15 * lit)
+            highlight = mix(highlight, InstrumentColor.orbCore, amount: 1.15 * lit)
             let shadow = mix(
-                InstrumentColor.orbDeep,
-                InstrumentColor.orbMid,
+                InstrumentColor.orbShadow,
+                InstrumentColor.orbFacet,
                 amount: 0.04 + 0.25 * shade
             )
             context.fill(
@@ -213,7 +209,7 @@ enum AgentOrbPainter {
             height: radius * 2
         )
         let gradient = Gradient(stops: [
-            .init(color: InstrumentColor.orbIce.color(opacity: 0.36 * glow), location: 0),
+            .init(color: InstrumentColor.orbCore.color(opacity: 0.36 * glow), location: 0),
             .init(color: palette.edge.color(opacity: 0.17 * glow), location: 0.45),
             .init(color: Color.clear, location: 1)
         ])
@@ -250,7 +246,7 @@ enum AgentOrbPainter {
             )
             context.stroke(
                 path,
-                with: .color(InstrumentColor.orbIce.color(opacity: alpha * 0.5)),
+                with: .color(InstrumentColor.orbCore.color(opacity: alpha * 0.5)),
                 style: StrokeStyle(
                     lineWidth: width * 0.45,
                     lineCap: .round,
@@ -272,13 +268,13 @@ enum AgentOrbPainter {
             let outer = gradientCircle(
                 center: point,
                 radius: radius * 5,
-                inner: InstrumentColor.orbIce.color(opacity: 0.36),
+                inner: InstrumentColor.orbCore.color(opacity: 0.36),
                 outer: Color.clear
             )
             context.fill(outer.path, with: outer.shading)
             context.fill(
                 Path(ellipseIn: circleRect(center: point, radius: radius)),
-                with: .color(InstrumentColor.orbIce.color(opacity: 0.9))
+                with: .color(InstrumentColor.orbCore.color(opacity: 0.9))
             )
         }
     }
@@ -326,7 +322,7 @@ enum AgentOrbPainter {
                 line.addLine(to: point)
             }
             let color = path.isTrail
-                ? mix(palette.edge, InstrumentColor.orbIce, amount: 0.34)
+                ? mix(palette.edge, InstrumentColor.orbCore, amount: 0.34)
                 : palette.orbit
             let base = Double(path.alpha) * (isFront ? 1.0 : 0.78)
             context.stroke(
@@ -350,7 +346,7 @@ enum AgentOrbPainter {
             context.fill(halo.path, with: halo.shading)
             context.fill(
                 Path(ellipseIn: circleRect(center: node.point, radius: node.radius)),
-                with: .color(InstrumentColor.orbIce.color(opacity: 0.92 * alpha))
+                with: .color(InstrumentColor.orbCore.color(opacity: 0.92 * alpha))
             )
             context.fill(
                 Path(ellipseIn: circleRect(center: node.point, radius: node.radius * 0.55)),

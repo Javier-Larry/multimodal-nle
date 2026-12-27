@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import EditTools
 import Foundation
 import Testing
@@ -394,5 +395,67 @@ struct TemplatePlannerTests { // swiftlint:disable:this type_body_length
         )
         #expect(compiled.sequence.tracks.contains { $0.name == "V1 · 画面" })
         #expect(!compiled.sequence.tracks.contains { $0.name.contains("口播") })
+    }
+
+    @Test("vlog template derives duration from the visual material when no target is set")
+    func vlogAutoDuration() throws {
+        guard let photoDuration = EditTime.time(seconds: 3) else { return }
+        let first = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/a.jpg"),
+            duration: photoDuration,
+            kind: .image,
+            pixelSize: CGSize(width: 1920, height: 1080)
+        )
+        let second = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/b.jpg"),
+            duration: photoDuration,
+            kind: .image,
+            pixelSize: CGSize(width: 1920, height: 1080)
+        )
+        let catalog = try MediaCatalog(assets: [first, second])
+        let plan = try TemplatePlanner().plan(
+            request: TemplateRequest(title: "照片 Vlog", template: .vlog),
+            analysis: nil,
+            catalog: catalog,
+            beats: nil,
+            search: { _ in [] }
+        )
+
+        // 1.6s intro + 2.0s outro + the two 3s stills, with no 15s default.
+        #expect(abs(EditTime.seconds(plan.totalDuration) - 9.6) < 0.1)
+        #expect(plan.speech.last?.destRange.end == plan.totalDuration)
+    }
+
+    @Test("promo template derives duration from the visual material when no target is set")
+    func promoAutoDuration() throws {
+        guard let photoDuration = EditTime.time(seconds: 3) else { return }
+        let first = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/a.jpg"),
+            duration: photoDuration,
+            kind: .image,
+            pixelSize: CGSize(width: 1920, height: 1080)
+        )
+        let second = MediaAsset(
+            url: URL(fileURLWithPath: "/tmp/b.jpg"),
+            duration: photoDuration,
+            kind: .image,
+            pixelSize: CGSize(width: 1920, height: 1080)
+        )
+        let catalog = try MediaCatalog(assets: [first, second])
+        let plan = try TemplatePlanner().plan(
+            request: TemplateRequest(
+                title: "新品上架",
+                template: .promo,
+                tagline: "轻一点，更快一点"
+            ),
+            analysis: nil,
+            catalog: catalog,
+            beats: nil,
+            search: { _ in [] }
+        )
+
+        // 1.4s intro + 1.8s outro + the two 3s stills.
+        #expect(abs(EditTime.seconds(plan.totalDuration) - 9.2) < 0.1)
+        #expect(plan.speech.last?.destRange.end == plan.totalDuration)
     }
 }

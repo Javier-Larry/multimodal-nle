@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Section header used by every inspector tab. Raised hide card with a machined
-/// brass tick and hairline so long inspector stacks stay scannable.
+/// steel tick and hairline so long inspector stacks stay scannable.
 struct InspectorSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -95,7 +95,7 @@ struct InspectorSlider: View {
                         }
                     }
             }
-            // Native control stays native; the silver tint lets its cap and
+            // Native control stays native; the chrome tint lets its cap and
             // filled channel read as functional fader hardware.
             Slider(value: $draft, in: range) { editing in
                 isEditing = editing
@@ -104,7 +104,7 @@ struct InspectorSlider: View {
                 }
             }
             .controlSize(.small)
-            .tint(InstrumentColor.silver.color)
+            .tint(InstrumentColor.chrome.color)
             .accessibilityLabel(title)
         }
         .onChange(of: value) { _, newValue in
@@ -175,10 +175,10 @@ private struct InspectorChipStyle: ButtonStyle {
                         shape.fill(
                             LinearGradient(
                                 colors: [
-                                    InstrumentColor.mercury.color(
+                                    InstrumentColor.focus.color(
                                         opacity: isHovered ? 0.28 : 0.22
                                     ),
-                                    InstrumentColor.mercury.color(opacity: 0.10)
+                                    InstrumentColor.focus.color(opacity: 0.10)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -201,8 +201,8 @@ private struct InspectorChipStyle: ButtonStyle {
                     shape.strokeBorder(
                         LinearGradient(
                             colors: [
-                                InstrumentColor.mercury.color(opacity: 0.9),
-                                InstrumentColor.mercury.color(opacity: 0.42)
+                                InstrumentColor.focus.color(opacity: 0.9),
+                                InstrumentColor.focus.color(opacity: 0.42)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -250,7 +250,7 @@ struct InspectorEmptyState: View {
                 .strokeBorder(InstrumentColor.edgeLight.color(opacity: 0.34), lineWidth: 1)
                 Image(systemName: "rectangle.dashed")
                     .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(InstrumentColor.silver.color)
+                    .foregroundStyle(InstrumentColor.chrome.color)
                     .accessibilityHidden(true)
             }
             .frame(width: 58, height: 58)

@@ -70,19 +70,10 @@ extension TimelineDemoModel {
             assistantError = "先导入口播、照片或相机视频，再生成。"
             return
         }
-        guard let target = EditTime.time(
-            seconds: request.targetSeconds,
-            denominator: 1000
-        ) else {
-            assistantStage = nil
-            assistantError = "目标时长无效。"
-            return
-        }
         do {
             let catalog = try MediaCatalog(assets: assets)
             let candidate = try await Self.buildTemplateCandidate(
                 request,
-                target: target,
                 catalog: catalog,
                 frameRate: project.frameRate,
                 stage: { [weak self] text in
@@ -132,7 +123,6 @@ extension TimelineDemoModel {
 
     private struct TemplateBuildContext {
         let request: TemplateAssistantRequest
-        let target: RationalTime
         let catalog: MediaCatalog
         let frameRate: RationalTime
         let stage: @Sendable (String) -> Void
@@ -140,14 +130,12 @@ extension TimelineDemoModel {
 
     private nonisolated static func buildTemplateCandidate(
         _ request: TemplateAssistantRequest,
-        target: RationalTime,
         catalog: MediaCatalog,
         frameRate: RationalTime,
         stage: @escaping @Sendable (String) -> Void
     ) async throws -> TemplateAssistantCandidate {
         let context = TemplateBuildContext(
             request: request,
-            target: target,
             catalog: catalog,
             frameRate: frameRate,
             stage: stage
@@ -238,7 +226,7 @@ extension TimelineDemoModel {
                 hostName: context.request.hostName,
                 style: context.request.style,
                 pacing: context.request.pacing,
-                targetDuration: context.target,
+                targetDuration: nil,
                 musicAssetID: context.request.musicAssetID,
                 typewriterTitle: context.request.typewriterTitle,
                 tagline: context.request.tagline,

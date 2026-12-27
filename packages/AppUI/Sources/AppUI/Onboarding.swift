@@ -97,7 +97,7 @@ struct OnboardingOverlay: View {
             Text("NUCLEUS / QUICK START")
                 .font(InstrumentTypography.mono(10, weight: .semibold))
                 .tracking(1.5)
-                .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.82))
+                .foregroundStyle(InstrumentColor.signal.color(opacity: 0.82))
             Spacer(minLength: 0)
         }
     }
@@ -106,7 +106,7 @@ struct OnboardingOverlay: View {
         VStack(spacing: 8) {
             Image(systemName: steps[step].icon)
                 .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
                 .frame(width: 78, height: 66)
                 .background(
                     InstrumentSurfaceBackground(
@@ -117,7 +117,7 @@ struct OnboardingOverlay: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(
-                            InstrumentColor.mercury.color(opacity: 0.24),
+                            InstrumentColor.focus.color(opacity: 0.24),
                             lineWidth: 1
                         )
                 }
@@ -131,8 +131,8 @@ struct OnboardingOverlay: View {
                 Capsule()
                     .fill(
                         index == tickHeights.count / 2
-                            ? InstrumentColor.mercury.color
-                            : InstrumentColor.brassLo.color
+                            ? InstrumentColor.focus.color
+                            : InstrumentColor.steelLo.color
                     )
                     .frame(width: 1.5, height: tickHeights[index])
             }
@@ -153,7 +153,7 @@ struct OnboardingOverlay: View {
                         Circle()
                             .fill(
                                 index == step
-                                    ? InstrumentColor.mercury.color
+                                    ? InstrumentColor.focus.color
                                     : InstrumentColor.bone.color(opacity: 0.22)
                             )
                             .frame(width: 6, height: 6)

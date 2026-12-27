@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The hero mounting for the agent: a dark reactor well, one fixed and muted
-/// brass calibration ring, and the cool-lit crystal itself. The ring is the only
+/// steel calibration ring, and the cool-lit crystal itself. The ring is the only
 /// stitched/machined moment around the agent and never animates.
 struct AgentOrbAperture: View {
     let activity: AgentOrbActivity
@@ -43,8 +43,8 @@ struct AgentOrbAperture: View {
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                InstrumentColor.brass.color(opacity: 0.34),
-                                InstrumentColor.brassLo.color(opacity: 0.22),
+                                InstrumentColor.steel.color(opacity: 0.34),
+                                InstrumentColor.steelLo.color(opacity: 0.22),
                                 InstrumentColor.bezel.color
                             ],
                             startPoint: .topLeading,
@@ -102,7 +102,7 @@ struct AgentOrbCalibrationRing: View {
             )
             context.stroke(
                 Path(ellipseIn: ringRect),
-                with: .color(InstrumentColor.brassLo.color(opacity: alpha)),
+                with: .color(InstrumentColor.steelLo.color(opacity: alpha)),
                 lineWidth: offset == 0 ? 1.2 : 0.8
             )
         }
@@ -135,7 +135,7 @@ struct AgentOrbCalibrationRing: View {
             context.stroke(
                 tick,
                 with: .color(
-                    (isMajor ? InstrumentColor.brassHi : InstrumentColor.brass)
+                    (isMajor ? InstrumentColor.steelHi : InstrumentColor.steel)
                         .color(opacity: isMajor ? 0.58 : 0.32)
                 ),
                 lineWidth: isMajor ? 1.25 : 0.75

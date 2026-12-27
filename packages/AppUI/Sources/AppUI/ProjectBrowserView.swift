@@ -52,7 +52,7 @@ struct ProjectBrowserView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                InstrumentBrassPlate(cornerRadius: 4) {
+                InstrumentMetalPlate(cornerRadius: 4) {
                     HStack(spacing: 5) {
                         AgentOrbMark(
                             size: 11,
@@ -94,9 +94,9 @@ struct ProjectBrowserView: View {
             .fill(
                 LinearGradient(
                     colors: [
-                        InstrumentColor.brass.color(opacity: 0.05),
-                        InstrumentColor.brassHi.color(opacity: 0.42),
-                        InstrumentColor.brass.color(opacity: 0.05)
+                        InstrumentColor.steel.color(opacity: 0.05),
+                        InstrumentColor.steelHi.color(opacity: 0.42),
+                        InstrumentColor.steel.color(opacity: 0.05)
                     ],
                     startPoint: .leading,
                     endPoint: .trailing
@@ -143,7 +143,7 @@ struct ProjectBrowserView: View {
                     )
                     Image(systemName: "film.stack")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(InstrumentColor.silver.color)
+                        .foregroundStyle(InstrumentColor.chrome.color)
                 }
                 .frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 3) {
@@ -317,7 +317,7 @@ private struct RecentProjectPlate: View {
                     )
                     .strokeBorder(
                         isHovered
-                            ? InstrumentColor.mercury.color(opacity: 0.55)
+                            ? InstrumentColor.focus.color(opacity: 0.55)
                             : InstrumentColor.edgeLight.color(opacity: 0.24),
                         lineWidth: 1
                     )
@@ -348,7 +348,7 @@ private struct RecentProjectPlate: View {
                     Text(fileKind)
                         .font(InstrumentTypography.mono(9, weight: .semibold))
                         .tracking(1.1)
-                        .foregroundStyle(InstrumentColor.brassHi.color(opacity: 0.92))
+                        .foregroundStyle(InstrumentColor.steelHi.color(opacity: 0.92))
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 3) {

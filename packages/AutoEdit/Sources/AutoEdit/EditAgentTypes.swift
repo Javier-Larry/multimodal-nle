@@ -2,15 +2,42 @@ import EditTools
 import Foundation
 import TimelineCore
 
-/// `plan` is a read-only proposal pass; `cut` executes the normal typed tools.
+/// `plan` is a read-only proposal pass; `cut` executes the normal typed tools;
+/// `onlyCut` is a scoped cut that may touch exactly one target clip.
 public enum EditAgentMode: String, Codable, Hashable, Sendable {
     case cut
     case plan
+    case onlyCut
 
     /// The only names the model may call while planning. `get_timeline` is the
     /// pure read tool; `web_search` is a read-only host tool and is only added
     /// when the host context exposes it. Terminal downloads are excluded.
     public static let planToolNames: Set<String> = ["get_timeline", "web_search"]
+
+    /// Mutating tools exposed in Only Cut mode. Every one of these addresses a
+    /// single clip by id, so bounding the id bounds every possible edit. Tools
+    /// that create/remove clips or tracks, call markers, or split/ripple are
+    /// intentionally absent.
+    public static let onlyCutToolNames: Set<String> = [
+        "get_timeline",
+        "trim_clip",
+        "slide_clip",
+        "slip_clip",
+        "set_clip_transform",
+        "set_clip_blend_mode",
+        "set_clip_transition",
+        "set_clip_speed",
+        "set_clip_animation",
+        "set_clip_audio",
+        "set_clip_color",
+        "set_clip_lut",
+        "set_clip_chroma_key",
+        "set_clip_masks",
+        "set_clip_text",
+        "set_clip_color_curves",
+        "set_clip_mask_keyframes",
+        "set_clip_secondary_grade"
+    ]
 }
 
 /// One instruction plus the world it applies to. The harness never mutates the
@@ -34,6 +61,8 @@ public struct EditAgentRequest: Sendable {
     public var maxOutputTokens: Int
     /// Plan mode exposes only read-only tools and never applies a change.
     public var mode: EditAgentMode
+    /// Required for `.onlyCut`; every clip-addressing tool call must target it.
+    public var targetClipID: ClipID?
     /// Best-effort transcript character budget. Older tool outputs and
     /// assistant prose are compacted locally before the next model turn.
     public var contextCharacterBudget: Int
@@ -61,6 +90,7 @@ public struct EditAgentRequest: Sendable {
         temperature: Double = 0.3,
         maxOutputTokens: Int = 1500,
         mode: EditAgentMode = .cut,
+        targetClipID: ClipID? = nil,
         contextCharacterBudget: Int = 48_000,
         blueprint: EditBlueprint? = nil,
         hostTools: AgentHostToolContext? = nil,
@@ -83,6 +113,7 @@ public struct EditAgentRequest: Sendable {
         self.temperature = temperature
         self.maxOutputTokens = maxOutputTokens
         self.mode = mode
+        self.targetClipID = targetClipID
         self.contextCharacterBudget = max(0, contextCharacterBudget)
         self.blueprint = blueprint
         self.hostTools = hostTools

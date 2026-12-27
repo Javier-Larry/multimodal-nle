@@ -197,7 +197,7 @@ struct DeliverPage: View {
             .clipShape(screenShape)
             .overlay {
                 screenShape.strokeBorder(
-                    InstrumentColor.silverLo.color(opacity: 0.34),
+                    InstrumentColor.chromeLo.color(opacity: 0.34),
                     lineWidth: 1
                 )
             }
@@ -217,7 +217,7 @@ struct DeliverPage: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 InstrumentLamp(
-                    color: InstrumentColor.cadmium,
+                    color: InstrumentColor.action,
                     isOn: true,
                     size: 5
                 )
@@ -230,7 +230,7 @@ struct DeliverPage: View {
                     .foregroundStyle(InstrumentColor.bone.color)
             }
             ProgressView(value: model.exportProgress)
-                .tint(InstrumentColor.cadmium.color)
+                .tint(InstrumentColor.action.color)
         }
     }
 
@@ -304,7 +304,7 @@ struct DeliverPage: View {
             if job.status == .exporting {
                 HStack(spacing: 8) {
                     ProgressView(value: job.progress)
-                        .tint(InstrumentColor.cadmium.color)
+                        .tint(InstrumentColor.action.color)
                     Text("\(Int(job.progress * 100))%")
                         .font(InstrumentTypography.readoutSmall)
                         .foregroundStyle(InstrumentColor.linen.color)
@@ -323,7 +323,7 @@ struct DeliverPage: View {
         .overlay {
             shape.strokeBorder(
                 job.status == .exporting
-                    ? InstrumentColor.cadmium.color(opacity: 0.38)
+                    ? InstrumentColor.action.color(opacity: 0.38)
                     : InstrumentColor.edgeLight.color(opacity: 0.26),
                 lineWidth: 1
             )
@@ -379,9 +379,9 @@ struct DeliverPage: View {
     ) -> (color: InstrumentRGB, isOn: Bool) {
         switch status {
         case .queued:
-            (InstrumentColor.silver, false)
+            (InstrumentColor.chrome, false)
         case .exporting:
-            (InstrumentColor.cadmium, true)
+            (InstrumentColor.action, true)
         case .done:
             (InstrumentColor.success, true)
         case .failed:
@@ -411,7 +411,7 @@ struct DeliverPage: View {
         case .queued:
             InstrumentColor.smoke.color
         case .exporting:
-            InstrumentColor.cadmium.color
+            InstrumentColor.action.color
         case .done:
             InstrumentColor.success.color
         case .failed:
@@ -426,7 +426,7 @@ struct DeliverPage: View {
         case .queued, .exporting:
             InstrumentColor.linen.color
         case .done:
-            InstrumentColor.phosphor.color(opacity: 0.88)
+            InstrumentColor.signal.color(opacity: 0.88)
         case .failed:
             InstrumentColor.danger.color
         case .cancelled:

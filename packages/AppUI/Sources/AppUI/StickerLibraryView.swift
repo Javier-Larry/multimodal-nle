@@ -78,7 +78,7 @@ struct StickerLibraryView: View {
         HStack(spacing: 9) {
             Image(systemName: "face.smiling")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
                 .frame(width: 24, height: 24)
                 .background(
                     InstrumentSurfaceBackground(

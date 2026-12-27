@@ -178,6 +178,7 @@ extension TemplatePlanner {
         ]
     }
 
+    // swiftlint:disable:next function_body_length
     private func vlogLayout(
         request: TemplateRequest,
         visuals: [MediaAsset],
@@ -185,8 +186,18 @@ extension TemplatePlanner {
         introSeconds: Double,
         outroSeconds: Double
     ) -> VlogLayout {
-        let target = EditTime.seconds(request.targetDuration ?? fifteenSeconds)
-        let bodySeconds = max(2, target - introSeconds - outroSeconds)
+        let targetSeconds: Double
+        if let targetDuration = request.targetDuration {
+            targetSeconds = EditTime.seconds(targetDuration)
+        } else {
+            // Presets no longer impose a fixed duration: the body is sized from
+            // the usable visual material (photos carry their 3s default).
+            let materialSeconds = visuals.reduce(0.0) {
+                $0 + max(EditTime.seconds($1.duration), 0.05)
+            }
+            targetSeconds = introSeconds + outroSeconds + materialSeconds
+        }
+        let bodySeconds = max(0.5, targetSeconds - introSeconds - outroSeconds)
         let boundaries = shotBoundaries(
             seconds: bodySeconds,
             beats: beats,
@@ -232,10 +243,6 @@ extension TemplatePlanner {
             outroStart: cursor,
             warnings: warnings
         )
-    }
-
-    private var fifteenSeconds: RationalTime {
-        (try? RationalTime(num: 15, den: 1)) ?? .zero
     }
 
     private func shotBoundaries(

@@ -10,7 +10,7 @@ extension AssistantPage {
                         RadialGradient(
                             colors: [
                                 InstrumentColor.orbOrbit.color(opacity: 0.22),
-                                InstrumentColor.orbCyan.color(opacity: 0.075),
+                                InstrumentColor.orbGlow.color(opacity: 0.075),
                                 Color.clear
                             ],
                             center: .center,
@@ -27,7 +27,7 @@ extension AssistantPage {
             Text("NUCLEUS / EDIT AGENT")
                 .font(InstrumentTypography.mono(10, weight: .semibold))
                 .tracking(1.8)
-                .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.82))
+                .foregroundStyle(InstrumentColor.signal.color(opacity: 0.82))
                 .padding(.bottom, 8)
             Text("今天，想剪出什么？")
                 .font(InstrumentTypography.display)
@@ -51,8 +51,8 @@ extension AssistantPage {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity, minHeight: 560)
+        .frame(maxWidth: 880)
+        .frame(maxWidth: .infinity, minHeight: 520)
     }
 
     private var welcomeSuggestions: some View {

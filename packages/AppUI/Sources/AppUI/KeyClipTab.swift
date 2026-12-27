@@ -38,7 +38,7 @@ struct KeyClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.small)
-            .tint(InstrumentColor.mercury.color)
+            .tint(InstrumentColor.focus.color)
 
             if clip.chromaKey != nil {
                 Picker("幕布颜色", selection: $useBlue) {
@@ -46,7 +46,7 @@ struct KeyClipTab: View {
                     Text("蓝幕").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .tint(InstrumentColor.mercury.color)
+                .tint(InstrumentColor.focus.color)
                 .onChange(of: useBlue) { _, _ in applyKey() }
                 InspectorSlider("容差", range: 0...1, value: tolerance) { value in
                     tolerance = value

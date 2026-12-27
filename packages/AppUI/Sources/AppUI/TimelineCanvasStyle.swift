@@ -157,20 +157,20 @@ enum Palette {
     static let dimText = InstrumentColor.smoke.nsColor
     static let clipText = InstrumentColor.bone.nsColor.withAlphaComponent(0.94)
     static let clipBorder = InstrumentColor.recess.nsColor.withAlphaComponent(0.55)
-    static let selection = InstrumentColor.mercury.nsColor
-    static let editLine = InstrumentColor.cadmium.nsColor
+    static let selection = InstrumentColor.focus.nsColor
+    static let editLine = InstrumentColor.action.nsColor
     static let bubbleFill = InstrumentColor.hideRaised.nsColor.withAlphaComponent(0.96)
-    static let waveform = InstrumentColor.phosphor.nsColor.withAlphaComponent(0.78)
+    static let waveform = InstrumentColor.signal.nsColor.withAlphaComponent(0.78)
     static let ghostFill = InstrumentColor.bone.nsColor.withAlphaComponent(0.12)
     static let ghostStroke = InstrumentColor.bone.nsColor.withAlphaComponent(0.55)
     static let headerBackground = InstrumentColor.hideDeep.nsColor
-    static let sharedDrop = InstrumentColor.mercury.nsColor
+    static let sharedDrop = InstrumentColor.focus.nsColor
 
     static func marker(_ color: MarkerColor) -> NSColor {
         switch color {
-        case .blue: InstrumentColor.mercury.nsColor
+        case .blue: InstrumentColor.focus.nsColor
         case .green: InstrumentColor.success.nsColor
-        case .orange: InstrumentColor.cadmium.nsColor
+        case .orange: InstrumentColor.action.nsColor
         case .red: InstrumentColor.danger.nsColor
         case .purple: InstrumentColor.markerPurple.nsColor
         }

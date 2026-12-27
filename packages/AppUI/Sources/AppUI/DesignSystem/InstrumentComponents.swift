@@ -7,7 +7,7 @@ struct InstrumentLamp: View {
 
     var body: some View {
         Circle()
-            .fill(isOn ? color.color : InstrumentColor.brassDeep.color)
+            .fill(isOn ? color.color : InstrumentColor.steelDeep.color)
             .frame(width: size, height: size)
             .overlay {
                 Circle()
@@ -74,7 +74,7 @@ struct InstrumentSectionTitle: View {
                     Text(eyebrow)
                         .font(InstrumentTypography.mono(9, weight: .semibold))
                         .tracking(1.4)
-                        .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.78))
+                        .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
                 }
                 Text(title)
                     .font(InstrumentTypography.section)
@@ -91,7 +91,7 @@ struct InstrumentSectionTitle: View {
     }
 }
 
-/// Mercury focus ring shared by the custom instrument button styles. It is
+/// Frost focus ring shared by the custom instrument button styles. It is
 /// drawn outside the control footprint so keyboard focus never shifts layout.
 struct InstrumentFocusRing: View {
     var isFocused: Bool
@@ -100,7 +100,7 @@ struct InstrumentFocusRing: View {
     var body: some View {
         if isFocused {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(InstrumentColor.mercury.color, lineWidth: 2)
+                .strokeBorder(InstrumentColor.focus.color, lineWidth: 2)
                 .padding(-2.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -120,12 +120,12 @@ struct InstrumentPrimaryButtonStyle: ButtonStyle {
         )
         configuration.label
             .font(InstrumentTypography.button)
-            .foregroundStyle(InstrumentColor.cadmiumInk.color)
+            .foregroundStyle(InstrumentColor.actionInk.color)
             .padding(.horizontal, compact ? 9 : 13)
             .padding(.vertical, compact ? 6 : 7)
             .background {
                 ZStack {
-                    shape.fill(InstrumentColor.cadmium.color)
+                    shape.fill(InstrumentColor.action.color)
                     shape.fill(
                         LinearGradient(
                             colors: [
@@ -138,7 +138,7 @@ struct InstrumentPrimaryButtonStyle: ButtonStyle {
                         )
                     )
                     shape.strokeBorder(
-                        InstrumentMetal.brassEdge,
+                        InstrumentMetal.metalEdge,
                         lineWidth: 1
                     )
                 }

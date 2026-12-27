@@ -12,7 +12,8 @@ public enum EditAgentPrompt {
         frameRate: RationalTime,
         maximumSteps: Int,
         hostToolLines: [String] = [],
-        mode: EditAgentMode = .cut
+        mode: EditAgentMode = .cut,
+        onlyCutTargetID: ClipID? = nil
     ) -> String {
         let fps = frameRate.den == 1
             ? "\(frameRate.num)"
@@ -38,10 +39,26 @@ public enum EditAgentPrompt {
               - Do not claim that any edit has happened.
               """
             : ""
+        let onlyCutSection = mode == .onlyCut
+            ? """
+
+              ONLY CUT MODE:
+              - You may modify ONLY the clip with clip_id \(onlyCutTargetID?.description ?? "(missing)").
+                Every other clip, track, marker and sequence must remain unchanged.
+              - Only the tools listed below are available. Every clip-targeting call
+                must address that clip_id; calls to any other tool or clip are rejected.
+              - Do not split, insert, overwrite, delete or reorder clips, create tracks
+                or markers, or shift other clips. Trim/slip/slide and property changes
+                on the target clip are the allowed operations.
+              - If the request would require splitting or changing another clip, explain
+                that limitation in your final reply instead of trying it.
+              - Finish with a short summary of what changed on the target clip.
+              """
+            : ""
         return """
         You are an edit agent driving a deterministic timeline engine. You never
         touch pixels and never invent tools or arguments.
-        \(planSection)
+        \(planSection)\(onlyCutSection)
 
         How you work:
         - Use tool calls to change the cut. Prose is shown to the user as

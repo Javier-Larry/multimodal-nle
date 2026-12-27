@@ -63,7 +63,7 @@ struct NestedClipTab: View {
                 )
                 .toggleStyle(.checkbox)
                 .font(InstrumentTypography.caption)
-                .tint(InstrumentColor.mercury.color)
+                .tint(InstrumentColor.focus.color)
             }
 
             InspectorHint("v1 的嵌套片段不支持直接变换、调色、遮罩或转场；这些请在子序列内设置。")

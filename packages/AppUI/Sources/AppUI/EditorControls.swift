@@ -54,7 +54,7 @@ struct EditorIconButton: View {
     }
 }
 
-/// Machined keycap: quiet raised hide at rest, mercury anodised ring when
+/// Machined keycap: quiet raised hide at rest, frost anodised ring when
 /// active. Kept private so the shared control API stays a plain Button.
 private struct EditorKeyButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
@@ -197,10 +197,10 @@ private struct EditorToolTileStyle: ButtonStyle {
                         shape.fill(
                             LinearGradient(
                                 colors: [
-                                    InstrumentColor.mercury.color(
+                                    InstrumentColor.focus.color(
                                         opacity: isHovered ? 0.24 : 0.18
                                     ),
-                                    InstrumentColor.mercury.color(opacity: 0.05)
+                                    InstrumentColor.focus.color(opacity: 0.05)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -233,8 +233,8 @@ private struct EditorToolTileStyle: ButtonStyle {
                     shape.strokeBorder(
                         LinearGradient(
                             colors: [
-                                InstrumentColor.mercury.color(opacity: 0.82),
-                                InstrumentColor.mercury.color(opacity: 0.34)
+                                InstrumentColor.focus.color(opacity: 0.82),
+                                InstrumentColor.focus.color(opacity: 0.34)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -262,12 +262,12 @@ private struct EditorToolTileStyle: ButtonStyle {
 
     private var foreground: Color {
         guard isEnabled else { return InstrumentColor.smoke.color.opacity(0.55) }
-        if isActive { return InstrumentColor.mercury.color }
+        if isActive { return InstrumentColor.focus.color }
         return isHovered ? InstrumentColor.bone.color : InstrumentColor.linen.color
     }
 }
 
-/// Cadmium is reserved for the one emphasised action in a strip. The shared
+/// Action is reserved for the one emphasised action in a strip. The shared
 /// instrument primary style supplies the ink, edge and pressed feedback.
 struct EditorProminentButton: View {
     let title: String

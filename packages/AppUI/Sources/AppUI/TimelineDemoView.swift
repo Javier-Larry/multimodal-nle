@@ -21,7 +21,7 @@ public struct TimelineDemoView: View {
             }
         }
         .background { EditorDeskBackdrop() }
-        .tint(InstrumentColor.mercury.color)
+        .tint(InstrumentColor.focus.color)
         .preferredColorScheme(.dark)
         .onAppear {
             model.startAutosave()

@@ -83,7 +83,7 @@ struct MaskClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .tint(InstrumentColor.mercury.color)
+            .tint(InstrumentColor.focus.color)
             if mask.isAnimated {
                 HStack {
                     Text("路径关键帧 \(mask.keyframes.count)")

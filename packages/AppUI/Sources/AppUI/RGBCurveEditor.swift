@@ -41,19 +41,19 @@ struct RGBCurveEditor: View {
             }
             .pickerStyle(.segmented)
             .controlSize(.mini)
-            .tint(InstrumentColor.mercury.color)
+            .tint(InstrumentColor.focus.color)
 
             GeometryReader { geometry in
                 ZStack {
                     InstrumentSurfaceBackground(kind: .monitor, cornerRadius: 6)
                     grid
                     curvePath(size: geometry.size)
-                        .stroke(InstrumentColor.mercury.color, lineWidth: 1.5)
+                        .stroke(InstrumentColor.focus.color, lineWidth: 1.5)
                     ForEach(Array(points.enumerated()), id: \.offset) { index, point in
                         Circle()
                             .fill(
                                 index == draggingIndex
-                                    ? InstrumentColor.cadmium.color
+                                    ? InstrumentColor.action.color
                                     : InstrumentColor.bone.color
                             )
                             .overlay(

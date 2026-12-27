@@ -10,7 +10,25 @@ public struct EditAgent {
     }
 
     public func run(_ request: EditAgentRequest) throws -> EditAgentOutcome {
-        try EditAgentSession(request: request, conversation: conversation)
+        if request.mode == .onlyCut {
+            guard request.targetClipID != nil else {
+                throw ToolError(
+                    .invalidArgument,
+                    "Only Cut mode requires a target clip."
+                )
+            }
+            guard OnlyCutScope.target(
+                clipID: request.targetClipID,
+                sequenceID: request.sequenceID,
+                in: request.project
+            ) != nil else {
+                throw ToolError(
+                    .notFound,
+                    "The Only Cut target clip is not on the current sequence."
+                )
+            }
+        }
+        return try EditAgentSession(request: request, conversation: conversation)
             .send(request.instruction)
     }
 

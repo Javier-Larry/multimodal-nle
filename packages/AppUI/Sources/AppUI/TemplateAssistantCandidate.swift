@@ -11,7 +11,6 @@ public struct TemplateAssistantRequest: Sendable {
     public let musicAssetID: AssetID?
     public let style: EditStyle
     public let pacing: EditPacing
-    public let targetSeconds: Double
     public let typewriterTitle: Bool
     public let tagline: String
     public let subtitles: Bool
@@ -25,7 +24,6 @@ public struct TemplateAssistantRequest: Sendable {
         musicAssetID: AssetID? = nil,
         style: EditStyle,
         pacing: EditPacing,
-        targetSeconds: Double,
         typewriterTitle: Bool = false,
         tagline: String = "",
         subtitles: Bool = true,
@@ -38,7 +36,6 @@ public struct TemplateAssistantRequest: Sendable {
         self.musicAssetID = musicAssetID
         self.style = style
         self.pacing = pacing
-        self.targetSeconds = targetSeconds
         self.typewriterTitle = typewriterTitle
         self.tagline = tagline
         self.subtitles = subtitles
@@ -46,7 +43,8 @@ public struct TemplateAssistantRequest: Sendable {
     }
 }
 
-/// A generated first cut from the template engine, waiting for approval.
+/// A generated first cut from the template engine. Duration is derived from
+/// the imported material, never from a fixed preset target., waiting for approval.
 public struct TemplateAssistantCandidate: Sendable {
     public let plan: TemplatePlan
     public let sequence: Sequence

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Playback transport on a recessed hide rail. The play toggle carries the
-/// cadmium action finish; every key keeps its original command and the space
+/// action action finish; every key keeps its original command and the space
 /// shortcut stays on the play toggle.
 struct TransportBar: View {
     @ObservedObject var model: TimelineDemoModel
@@ -45,7 +45,7 @@ struct TransportBar: View {
                 in: 0...max(model.maxEditTime, 0.01)
             )
             .controlSize(.mini)
-            .tint(InstrumentColor.mercury.color)
+            .tint(InstrumentColor.focus.color)
 
             Text(timecode(model.timelineDuration))
                 .font(InstrumentTypography.readoutSmall)
@@ -132,7 +132,7 @@ private struct AudioLevelMeterView: View {
                     .fill(
                         level > 0.85
                             ? InstrumentColor.danger.color
-                            : InstrumentColor.phosphor.color.opacity(0.86)
+                            : InstrumentColor.signal.color.opacity(0.86)
                     )
                     .frame(height: max(geometry.size.height * CGFloat(level), 1))
             }

@@ -35,7 +35,7 @@ struct PreviewPane: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(
-                        InstrumentColor.silverLo.color(opacity: 0.34),
+                        InstrumentColor.chromeLo.color(opacity: 0.34),
                         lineWidth: 1
                     )
             }

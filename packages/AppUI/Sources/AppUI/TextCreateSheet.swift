@@ -38,7 +38,7 @@ struct TextCreateSheet: View {
         HStack(spacing: 9) {
             Image(systemName: "textformat")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(InstrumentColor.mercury.color)
+                .foregroundStyle(InstrumentColor.focus.color)
                 .frame(width: 26, height: 26)
                 .background(
                     InstrumentSurfaceBackground(

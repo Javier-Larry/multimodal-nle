@@ -140,7 +140,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         )
         context.stroke(
             Path(frame),
-            with: .color(InstrumentColor.silverLo.color(opacity: 0.72)),
+            with: .color(InstrumentColor.chromeLo.color(opacity: 0.72)),
             lineWidth: 1
         )
     }
@@ -173,7 +173,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         }
         context.stroke(
             path,
-            with: .color(InstrumentColor.mercury.color),
+            with: .color(InstrumentColor.focus.color),
             lineWidth: 1.5
         )
         for index in points.indices {
@@ -188,7 +188,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                 )),
                 with: .color(
                     isSelected
-                        ? InstrumentColor.cadmium.color
+                        ? InstrumentColor.action.color
                         : InstrumentColor.bone.color
                 )
             )
@@ -210,7 +210,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                         width: 16,
                         height: 16
                     )),
-                    with: .color(InstrumentColor.cadmium.color(opacity: 0.55)),
+                    with: .color(InstrumentColor.action.color(opacity: 0.55)),
                     lineWidth: 1
                 )
             }
@@ -224,8 +224,8 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         guard let selected, points.indices.contains(selected) else { return }
         let base = point(points[selected], frame: frame)
         let handles = [
-            (points[selected].inHandle, InstrumentColor.silverHi),
-            (points[selected].outHandle, InstrumentColor.cadmium)
+            (points[selected].inHandle, InstrumentColor.chromeHi),
+            (points[selected].outHandle, InstrumentColor.action)
         ]
         for (handle, color) in handles {
             guard let handle else { continue }
@@ -238,7 +238,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
             line.addLine(to: end)
             context.stroke(
                 line,
-                with: .color(InstrumentColor.silver.color(opacity: 0.62)),
+                with: .color(InstrumentColor.chrome.color(opacity: 0.62)),
                 lineWidth: 1
             )
             context.fill(

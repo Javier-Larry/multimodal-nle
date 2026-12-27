@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Bottom page strip. A recessed anodised rail sits in the hide chassis under
-/// the shell's single stitched seam; the active page carries a mercury ring
+/// the shell's single stitched seam; the active page carries a frost ring
 /// and underline, and the AI page keeps the static Nucleus mark.
 struct EditorPageSwitcher: View {
     @ObservedObject var model: TimelineDemoModel
@@ -77,8 +77,8 @@ struct EditorPageSwitcher: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                InstrumentColor.mercury.color(opacity: 0.26),
-                                InstrumentColor.mercury.color(opacity: 0.08)
+                                InstrumentColor.focus.color(opacity: 0.26),
+                                InstrumentColor.focus.color(opacity: 0.08)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -101,8 +101,8 @@ struct EditorPageSwitcher: View {
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                InstrumentColor.mercury.color(opacity: 0.92),
-                                InstrumentColor.mercury.color(opacity: 0.38)
+                                InstrumentColor.focus.color(opacity: 0.92),
+                                InstrumentColor.focus.color(opacity: 0.38)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -114,7 +114,7 @@ struct EditorPageSwitcher: View {
             .overlay(alignment: .bottom) {
                 if isActive {
                     RoundedRectangle(cornerRadius: 1, style: .continuous)
-                        .fill(InstrumentColor.mercury.color)
+                        .fill(InstrumentColor.focus.color)
                         .frame(width: 18, height: 2)
                         .padding(.bottom, 2)
                 }
@@ -160,7 +160,7 @@ struct EditorPageSwitcher: View {
                 .font(.system(size: 12, weight: isActive ? .semibold : .regular))
                 .foregroundStyle(
                     isActive
-                        ? InstrumentColor.mercury.color
+                        ? InstrumentColor.focus.color
                         : (isHovered ? InstrumentColor.bone.color : InstrumentColor.linen.color)
                 )
         }

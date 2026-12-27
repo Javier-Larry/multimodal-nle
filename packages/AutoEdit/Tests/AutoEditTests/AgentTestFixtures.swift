@@ -62,6 +62,7 @@ func agentRequest(
     fixture: AgentProjectFixture,
     hostTools: AgentHostToolContext? = nil,
     mode: EditAgentMode = .cut,
+    targetClipID: ClipID? = nil,
     contextCharacterBudget: Int = 48_000
 ) -> EditAgentRequest {
     EditAgentRequest(
@@ -80,6 +81,7 @@ func agentRequest(
         apiKey: "test",
         frameRate: (try? agentTime(30)) ?? .zero,
         mode: mode,
+        targetClipID: targetClipID,
         contextCharacterBudget: contextCharacterBudget,
         hostTools: hostTools
     )

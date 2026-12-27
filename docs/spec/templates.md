@@ -180,13 +180,15 @@ it). It offers two modes:
 
 - **模板**: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
   narration templates, optionally pick imported music, set title/host/style/
-  pacing, duration, “标题逐字出现”, “生成口播字幕”, and “口播时压低音乐”
-  (promo also takes a tagline), then generate. The page calls
+  pacing, “标题逐字出现”, “生成口播字幕”, and “口播时压低音乐”
+  (promo also takes a tagline), then generate. Template generation has no
+  duration control or fixed target: the planner derives length from the
+  imported material. The page calls
   `TemplatePlanner`/`TemplateCompiler` through `TimelineDemoModel`, shows the
   `TemplateScore` (coverage, intro/outro, B-roll count, warnings), and applies
   the result as one undo step.
 - **只重剪这一段**: select a B-roll/visual clip and press the button in the AI
-  sidebar. The model swaps in the next same-kind asset, keeps the destination
+  parameter tray. The model swaps in the next same-kind asset, keeps the destination
   window and effects, and records one undo step. Narration and text tracks are
   protected.
 - **追加到当前时间线**: template and free-theme candidates can be appended

@@ -14,27 +14,41 @@ Notable changes are documented here. This is a preview; the version is
   at the first structurally passing candidate. The default keeps the existing
   quality search because the minimum pacing gate is lower than the observed
   slow-burn target.
-- AI 剪辑指令 now has **先计划 / 开剪** modes. Plan mode is read-only, exposes
-  only `get_timeline` plus optional `web_search`, rejects mutating calls, and
-  shows a plan card with **按计划开剪**; cut mode is the existing tool loop and
-  candidate flow.
+- AI 剪辑指令 now has **先计划 / 开剪 / 只剪这一段** modes. Plan mode is
+  read-only, exposes only `get_timeline` plus optional `web_search`, rejects
+  mutating calls, and shows a plan card with **按计划开剪**; cut mode is the
+  existing tool loop and candidate flow. **只剪这一段 (Only Cut)** opens a clip
+  picker and enforces the selected target at the tool layer: only clip-scoped
+  tools are exposed, every call must address the target clip id, and split,
+  insert, overwrite, delete, track and marker tools are rejected before the
+  engine runs. A missing or stale target is refused before the model is called.
+- Template mode no longer imposes a fixed duration. `TemplatePlanner` derives
+  the cut from the imported material (intro + outro + usable visual durations;
+  photos keep their 3s import duration) when no target is supplied, and the app
+  no longer passes a target. Free-theme mode keeps its explicit duration slider.
+- The AI page is now a harness-style single column: the conversation is
+  full-width, the composer sits at the bottom, and the mode bar plus a
+  collapsible parameter tray live directly under the composer instead of in a
+  right sidebar.
 - The edit-agent transcript now compacts old tool results and assistant prose
   locally when `contextCharacterBudget` is exceeded. The outcome, candidate
   cards, and plan cards report compaction count and characters saved.
-- The app now has the **Nucleus** visual system: oiled-hide chassis, restrained
-  brass/aluminium hardware, shared design tokens, a real 3D-projected glowing
-  icosahedron agent, and a redesigned AI welcome state with mode-aware starter
-  prompts that only prefill the composer. The orb rotates and breathes with
-  real idle/working/streaming/attention states and pauses off-screen or inactive.
+- The app now has the **Nucleus** visual system: cold, near-black graphite
+  surfaces, steel/chrome hardware, ice-white accents, shared design tokens, and
+  a real 3D-projected glowing icosahedron agent that is strictly black and white
+  in every state. The AI welcome state keeps its mode-aware starter prompts,
+  which only prefill the composer and expand the parameter tray. The orb rotates
+  and breathes with real idle/working/streaming/attention states (speed and glow
+  only, never hue) and pauses off-screen or inactive.
 - Project browser, all five workspaces, the AI side panel, settings, onboarding,
   help, text/sticker sheets and the custom AppKit timeline now share the same
-  material and typography language. Real app captures live under
-  `docs/assets/nucleus-*.webp`.
+  cold material and typography language. Real app captures live under
+  `docs/assets/nucleus-*.webp`, including the Only Cut picker and armed state.
 
 ### Changed
 
-- The timeline keeps its geometry and hit regions, but adopts the warm shell
-  palette, outlined track badges, mercury selection and cadmium playhead.
+- The timeline keeps its geometry and hit regions, but adopts the cold graphite
+  palette, outlined track badges, cold focus selection and ice-white playhead.
 - The project browser footer now describes the cloud-first product accurately
   (DeepSeek intent generation, deterministic local timeline execution). The
   preview hero calls out the Nucleus agent instead of showing a blank chat.

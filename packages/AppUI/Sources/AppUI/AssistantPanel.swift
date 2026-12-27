@@ -84,7 +84,7 @@ struct AssistantPanel: View {
                 Text("NUCLEUS")
                     .font(InstrumentTypography.mono(9, weight: .semibold))
                     .tracking(1.3)
-                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.76))
+                    .foregroundStyle(InstrumentColor.signal.color(opacity: 0.76))
             }
             Spacer()
             Button {

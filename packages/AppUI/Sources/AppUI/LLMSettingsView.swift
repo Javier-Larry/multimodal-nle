@@ -26,7 +26,7 @@ struct LLMSettingsView: View {
                             .font(.system(size: 9, weight: .semibold))
                     }
                     .font(InstrumentTypography.caption)
-                    .foregroundStyle(InstrumentColor.mercury.color)
+                    .foregroundStyle(InstrumentColor.focus.color)
                 }
                 .buttonStyle(.plain)
             }
@@ -88,7 +88,7 @@ struct LLMSettingsView: View {
                 .controlSize(.small)
                 .font(InstrumentTypography.caption)
                 .foregroundStyle(InstrumentColor.linen.color)
-                .tint(InstrumentColor.phosphor.color)
+                .tint(InstrumentColor.signal.color)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)

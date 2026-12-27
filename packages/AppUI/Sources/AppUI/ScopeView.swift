@@ -58,7 +58,7 @@ struct ScopeView: View {
             Text(mode == .waveform ? "LUMA WAVEFORM" : "CB / CR VECTORSCOPE")
                 .font(InstrumentTypography.mono(9, weight: .semibold))
                 .tracking(1.2)
-                .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.66))
+                .foregroundStyle(InstrumentColor.signal.color(opacity: 0.66))
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 14)
@@ -245,7 +245,7 @@ private extension ScopeView {
                 layer.fill(
                     Path(rect),
                     with: .color(
-                        InstrumentColor.phosphor.color(
+                        InstrumentColor.signal.color(
                             opacity: 0.18 + intensity * 0.82
                         )
                     )
@@ -478,7 +478,7 @@ private extension ScopeView {
                 context.fill(
                     Path(rect),
                     with: .color(
-                        InstrumentColor.phosphor.color(
+                        InstrumentColor.signal.color(
                             opacity: 0.18 + intensity * 0.82
                         )
                     )

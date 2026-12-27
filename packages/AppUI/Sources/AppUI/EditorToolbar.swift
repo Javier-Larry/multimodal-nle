@@ -56,7 +56,7 @@ struct EditorToolbar: View {
                         .frame(width: 90)
                     Text("\(Int(model.exportProgress * 100))%")
                         .font(InstrumentTypography.readoutSmall)
-                        .foregroundStyle(InstrumentColor.cadmium.color)
+                        .foregroundStyle(InstrumentColor.action.color)
                         .monospacedDigit()
                         .frame(minWidth: 30, alignment: .trailing)
                 }
@@ -106,11 +106,11 @@ struct EditorToolbar: View {
         }
     }
 
-    /// Small brass nameplate anchors the strip; the project filename and
+    /// Small steel nameplate anchors the strip; the project filename and
     /// summary stay real and take the stronger title step.
     private var projectIdentity: some View {
         HStack(spacing: 8) {
-            InstrumentBrassPlate(cornerRadius: 4) {
+            InstrumentMetalPlate(cornerRadius: 4) {
                 Image(systemName: "film")
                     .font(.system(size: 11, weight: .bold))
                     .frame(width: 14, height: 14)
@@ -137,9 +137,9 @@ struct EditorToolbar: View {
             .fill(
                 LinearGradient(
                     colors: [
-                        InstrumentColor.brassLo.color(opacity: 0.25),
-                        InstrumentColor.brassHi.color(opacity: 0.72),
-                        InstrumentColor.brassLo.color(opacity: 0.25)
+                        InstrumentColor.steelLo.color(opacity: 0.25),
+                        InstrumentColor.steelHi.color(opacity: 0.72),
+                        InstrumentColor.steelLo.color(opacity: 0.25)
                     ],
                     startPoint: .top,
                     endPoint: .bottom

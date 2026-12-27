@@ -175,9 +175,9 @@ private extension TemperatureTintWheel {
             area,
             with: .linearGradient(
                 Gradient(colors: [
-                    InstrumentColor.mercury.color(opacity: 0.46),
+                    InstrumentColor.focus.color(opacity: 0.46),
                     InstrumentColor.glassDeep.color(opacity: 0),
-                    InstrumentColor.cadmium.color(opacity: 0.50)
+                    InstrumentColor.action.color(opacity: 0.50)
                 ]),
                 startPoint: CGPoint(x: rect.minX, y: center.y),
                 endPoint: CGPoint(x: rect.maxX, y: center.y)
@@ -302,7 +302,7 @@ private extension TemperatureTintWheel {
         )
         context.fill(
             Path(ellipseIn: dot),
-            with: .color(InstrumentColor.cadmium.color)
+            with: .color(InstrumentColor.action.color)
         )
     }
 
