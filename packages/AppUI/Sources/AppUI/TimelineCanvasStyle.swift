@@ -147,41 +147,41 @@ enum CanvasText {
 }
 
 enum Palette {
-    static let background = NSColor(srgbRed: 0.075, green: 0.082, blue: 0.102, alpha: 1)
-    static let panel = NSColor(srgbRed: 0.102, green: 0.11, blue: 0.129, alpha: 1)
-    static let rowBackground = NSColor(srgbRed: 0.129, green: 0.141, blue: 0.165, alpha: 1)
-    static let rowSelected = NSColor(srgbRed: 0.153, green: 0.169, blue: 0.2, alpha: 1)
-    static let grid = NSColor.white.withAlphaComponent(0.045)
-    static let tick = NSColor.white.withAlphaComponent(0.24)
-    static let primaryText = NSColor.white.withAlphaComponent(0.92)
-    static let dimText = NSColor.white.withAlphaComponent(0.45)
-    static let clipText = NSColor.white.withAlphaComponent(0.9)
-    static let clipBorder = NSColor.black.withAlphaComponent(0.4)
-    static let selection = NSColor(srgbRed: 0.32, green: 0.62, blue: 1.0, alpha: 1)
-    static let editLine = NSColor(srgbRed: 1.0, green: 0.36, blue: 0.2, alpha: 1)
-    static let bubbleFill = NSColor(srgbRed: 0.157, green: 0.11, blue: 0.055, alpha: 0.96)
-    static let waveform = NSColor(srgbRed: 0.72, green: 1.0, blue: 0.86, alpha: 0.75)
-    static let ghostFill = NSColor.white.withAlphaComponent(0.12)
-    static let ghostStroke = NSColor.white.withAlphaComponent(0.55)
-    static let headerBackground = NSColor(srgbRed: 0.11, green: 0.118, blue: 0.141, alpha: 1)
-    static let sharedDrop = NSColor(srgbRed: 0.32, green: 0.62, blue: 1.0, alpha: 1)
+    static let background = InstrumentColor.hideDeep.nsColor
+    static let panel = InstrumentColor.hideBase.nsColor
+    static let rowBackground = InstrumentColor.hideBase.nsColor
+    static let rowSelected = InstrumentColor.hideRaised.nsColor
+    static let grid = InstrumentColor.bone.nsColor.withAlphaComponent(0.055)
+    static let tick = InstrumentColor.linen.nsColor.withAlphaComponent(0.28)
+    static let primaryText = InstrumentColor.bone.nsColor.withAlphaComponent(0.94)
+    static let dimText = InstrumentColor.smoke.nsColor
+    static let clipText = InstrumentColor.bone.nsColor.withAlphaComponent(0.94)
+    static let clipBorder = InstrumentColor.recess.nsColor.withAlphaComponent(0.55)
+    static let selection = InstrumentColor.mercury.nsColor
+    static let editLine = InstrumentColor.cadmium.nsColor
+    static let bubbleFill = InstrumentColor.hideRaised.nsColor.withAlphaComponent(0.96)
+    static let waveform = InstrumentColor.phosphor.nsColor.withAlphaComponent(0.78)
+    static let ghostFill = InstrumentColor.bone.nsColor.withAlphaComponent(0.12)
+    static let ghostStroke = InstrumentColor.bone.nsColor.withAlphaComponent(0.55)
+    static let headerBackground = InstrumentColor.hideDeep.nsColor
+    static let sharedDrop = InstrumentColor.mercury.nsColor
 
     static func marker(_ color: MarkerColor) -> NSColor {
         switch color {
-        case .blue: NSColor(srgbRed: 0.30, green: 0.60, blue: 1.00, alpha: 1)
-        case .green: NSColor(srgbRed: 0.20, green: 0.83, blue: 0.60, alpha: 1)
-        case .orange: NSColor(srgbRed: 1.00, green: 0.62, blue: 0.26, alpha: 1)
-        case .red: NSColor(srgbRed: 1.00, green: 0.42, blue: 0.42, alpha: 1)
-        case .purple: NSColor(srgbRed: 0.70, green: 0.53, blue: 1.00, alpha: 1)
+        case .blue: InstrumentColor.mercury.nsColor
+        case .green: InstrumentColor.success.nsColor
+        case .orange: InstrumentColor.cadmium.nsColor
+        case .red: InstrumentColor.danger.nsColor
+        case .purple: InstrumentColor.markerPurple.nsColor
         }
     }
 
     static let videoFill: (NSColor, NSColor) = (
-        NSColor(srgbRed: 0.27, green: 0.48, blue: 0.86, alpha: 1),
-        NSColor(srgbRed: 0.16, green: 0.3, blue: 0.62, alpha: 1)
+        InstrumentColor.videoClipTop.nsColor,
+        InstrumentColor.videoClipBottom.nsColor
     )
     static let audioFill: (NSColor, NSColor) = (
-        NSColor(srgbRed: 0.16, green: 0.55, blue: 0.42, alpha: 1),
-        NSColor(srgbRed: 0.09, green: 0.39, blue: 0.31, alpha: 1)
+        InstrumentColor.audioClipTop.nsColor,
+        InstrumentColor.audioClipBottom.nsColor
     )
 }

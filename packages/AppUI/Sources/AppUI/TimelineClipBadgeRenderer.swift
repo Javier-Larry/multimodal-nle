@@ -15,7 +15,7 @@ struct TimelineClipBadgeRenderer {
                 badge,
                 size: 8,
                 weight: .bold,
-                color: .white
+                color: InstrumentColor.recess.nsColor
             )
             let size = label.size()
             let badgeRect = CGRect(

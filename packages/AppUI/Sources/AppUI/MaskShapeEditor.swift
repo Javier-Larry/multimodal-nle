@@ -47,16 +47,14 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("拖动白点改形状；选中顶点后可拖动两个手柄。")
-                .font(.system(size: 10))
-                .foregroundStyle(EditorPalette.secondaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.linen.color)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             GeometryReader { geometry in
                 Canvas { context, size in
                     let frame = aspectRect(size)
-                    context.stroke(
-                        Path(frame),
-                        with: .color(EditorPalette.stroke),
-                        lineWidth: 1
-                    )
+                    drawGuides(context: &context, frame: frame)
                     drawCurve(context: &context, frame: frame)
                     drawHandles(context: &context, frame: frame)
                 }
@@ -72,8 +70,8 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                         .onEnded { _ in drag = nil }
                 )
             }
-            .background(Color.black.opacity(0.35))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .instrumentSurface(.monitor, cornerRadius: InstrumentMetric.radiusCard)
+            .clipShape(RoundedRectangle(cornerRadius: InstrumentMetric.radiusCard, style: .continuous))
             HStack {
                 Button("生成手柄") {
                     generateHandles()
@@ -91,14 +89,13 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                 Button("应用") {
                     apply()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(EditorPalette.accent)
+                .buttonStyle(InstrumentPrimaryButtonStyle(compact: true))
             }
             .controlSize(.small)
         }
         .padding(14)
         .frame(minWidth: 560, minHeight: 430)
-        .background(EditorPalette.panel)
+        .instrumentSurface(.chassis)
     }
 
     private func aspectRect(_ size: CGSize) -> CGRect {
@@ -108,6 +105,43 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
             y: (size.height - fit) / 2,
             width: fit * 16 / 9,
             height: fit
+        )
+    }
+
+    /// Static calibration guides: rule-of-thirds dashes, center cross and the
+    /// 16:9 frame. They are drawing only, so hit testing keeps the same math.
+    private func drawGuides(
+        context: inout GraphicsContext,
+        frame: CGRect
+    ) {
+        var thirds = Path()
+        for fraction in [CGFloat(1) / 3, CGFloat(2) / 3] {
+            let guideX = frame.minX + fraction * frame.width
+            thirds.move(to: CGPoint(x: guideX, y: frame.minY))
+            thirds.addLine(to: CGPoint(x: guideX, y: frame.maxY))
+            let guideY = frame.minY + fraction * frame.height
+            thirds.move(to: CGPoint(x: frame.minX, y: guideY))
+            thirds.addLine(to: CGPoint(x: frame.maxX, y: guideY))
+        }
+        context.stroke(
+            thirds,
+            with: .color(InstrumentColor.bone.color(opacity: 0.07)),
+            style: StrokeStyle(lineWidth: 0.5, dash: [3, 4])
+        )
+        var center = Path()
+        center.move(to: CGPoint(x: frame.midX, y: frame.minY))
+        center.addLine(to: CGPoint(x: frame.midX, y: frame.maxY))
+        center.move(to: CGPoint(x: frame.minX, y: frame.midY))
+        center.addLine(to: CGPoint(x: frame.maxX, y: frame.midY))
+        context.stroke(
+            center,
+            with: .color(InstrumentColor.bone.color(opacity: 0.14)),
+            style: StrokeStyle(lineWidth: 0.5, dash: [4, 4])
+        )
+        context.stroke(
+            Path(frame),
+            with: .color(InstrumentColor.silverLo.color(opacity: 0.72)),
+            lineWidth: 1
         )
     }
 
@@ -121,6 +155,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         )
     }
 
+    // swiftlint:disable:next function_body_length
     private func drawCurve(
         context: inout GraphicsContext,
         frame: CGRect
@@ -138,14 +173,12 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         }
         context.stroke(
             path,
-            with: .color(EditorPalette.accent),
+            with: .color(InstrumentColor.mercury.color),
             lineWidth: 1.5
         )
         for index in points.indices {
             let center = point(points[index], frame: frame)
-            let selectedColor = selected == index
-                ? Color.yellow
-                : Color.white
+            let isSelected = selected == index
             context.fill(
                 Path(ellipseIn: CGRect(
                     x: center.x - 5,
@@ -153,8 +186,34 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                     width: 10,
                     height: 10
                 )),
-                with: .color(selectedColor)
+                with: .color(
+                    isSelected
+                        ? InstrumentColor.cadmium.color
+                        : InstrumentColor.bone.color
+                )
             )
+            context.stroke(
+                Path(ellipseIn: CGRect(
+                    x: center.x - 5,
+                    y: center.y - 5,
+                    width: 10,
+                    height: 10
+                )),
+                with: .color(InstrumentColor.recess.color.opacity(0.85)),
+                lineWidth: 1
+            )
+            if isSelected {
+                context.stroke(
+                    Path(ellipseIn: CGRect(
+                        x: center.x - 8,
+                        y: center.y - 8,
+                        width: 16,
+                        height: 16
+                    )),
+                    with: .color(InstrumentColor.cadmium.color(opacity: 0.55)),
+                    lineWidth: 1
+                )
+            }
         }
     }
 
@@ -165,8 +224,8 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
         guard let selected, points.indices.contains(selected) else { return }
         let base = point(points[selected], frame: frame)
         let handles = [
-            (points[selected].inHandle, Color.cyan),
-            (points[selected].outHandle, Color.orange)
+            (points[selected].inHandle, InstrumentColor.silverHi),
+            (points[selected].outHandle, InstrumentColor.cadmium)
         ]
         for (handle, color) in handles {
             guard let handle else { continue }
@@ -177,7 +236,11 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
             var line = Path()
             line.move(to: base)
             line.addLine(to: end)
-            context.stroke(line, with: .color(color.opacity(0.7)), lineWidth: 1)
+            context.stroke(
+                line,
+                with: .color(InstrumentColor.silver.color(opacity: 0.62)),
+                lineWidth: 1
+            )
             context.fill(
                 Path(ellipseIn: CGRect(
                     x: end.x - 4,
@@ -185,7 +248,7 @@ struct MaskShapeEditor: View { // swiftlint:disable:this type_body_length
                     width: 8,
                     height: 8
                 )),
-                with: .color(color)
+                with: .color(color.color)
             )
         }
     }

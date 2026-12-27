@@ -36,14 +36,7 @@ struct KeyframeCurveEditor: View {
             .coordinateSpace(name: "keyframe-curve")
         }
         .frame(height: 150)
-        .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(Color.black.opacity(0.25))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7)
-                .stroke(EditorPalette.stroke)
-        )
+        .instrumentSurface(.monitor, cornerRadius: 7)
         .onChange(of: track.keyframes.count) { _, _ in
             if let selectedIndex,
                !track.keyframes.indices.contains(selectedIndex) {
@@ -52,6 +45,7 @@ struct KeyframeCurveEditor: View {
         }
     }
 
+    // swiftlint:disable:next function_body_length
     private func grid(inset: CGRect, size: CGSize) -> some View {
         Canvas { context, _ in
             var path = Path()
@@ -66,26 +60,45 @@ struct KeyframeCurveEditor: View {
             }
             context.stroke(
                 path,
-                with: .color(.white.opacity(0.07)),
+                with: .color(InstrumentColor.bone.color(opacity: 0.075)),
                 lineWidth: 0.5
             )
+            var ticks = Path()
+            for step in 0...20 {
+                let fraction = CGFloat(step) / 20
+                let x = inset.minX + fraction * inset.width
+                let length: CGFloat = step % 5 == 0 ? 4 : 2
+                ticks.move(to: CGPoint(x: x, y: inset.maxY))
+                ticks.addLine(to: CGPoint(x: x, y: inset.maxY - length))
+            }
+            context.stroke(
+                ticks,
+                with: .color(InstrumentColor.linen.color(opacity: 0.3)),
+                lineWidth: 0.5
+            )
+            context.stroke(
+                Path(inset),
+                with: .color(InstrumentColor.edgeLight.color(opacity: 0.42)),
+                lineWidth: 0.75
+            )
+            let tickFont = Font.system(size: 9, weight: .medium, design: .monospaced)
             context.draw(
                 Text(String(format: "%.2f", valueRange.upperBound))
-                    .font(.system(size: 8))
-                    .foregroundColor(EditorPalette.tertiaryText),
+                    .font(tickFont)
+                    .foregroundColor(InstrumentColor.smoke.color),
                 at: CGPoint(x: inset.minX + 16, y: inset.minY + 7)
             )
             context.draw(
                 Text(String(format: "%.2f", valueRange.lowerBound))
-                    .font(.system(size: 8))
-                    .foregroundColor(EditorPalette.tertiaryText),
+                    .font(tickFont)
+                    .foregroundColor(InstrumentColor.smoke.color),
                 at: CGPoint(x: inset.minX + 16, y: inset.maxY - 7)
             )
             context.draw(
                 Text(String(format: "%.2fs", duration))
-                    .font(.system(size: 8))
-                    .foregroundColor(EditorPalette.tertiaryText),
-                at: CGPoint(x: inset.maxX - 18, y: inset.maxY - 7)
+                    .font(tickFont)
+                    .foregroundColor(InstrumentColor.smoke.color),
+                at: CGPoint(x: inset.maxX - 20, y: inset.maxY - 7)
             )
         }
     }
@@ -104,7 +117,7 @@ struct KeyframeCurveEditor: View {
             }
             context.stroke(
                 path,
-                with: .color(EditorPalette.accent),
+                with: .color(InstrumentColor.mercury.color),
                 lineWidth: 1.5
             )
         }
@@ -117,7 +130,7 @@ struct KeyframeCurveEditor: View {
             path.move(to: CGPoint(x: x, y: inset.minY))
             path.addLine(to: CGPoint(x: x, y: inset.maxY))
         }
-        .stroke(Color.orange.opacity(0.7), lineWidth: 0.8)
+        .stroke(InstrumentColor.cadmium.color.opacity(0.85), lineWidth: 1)
     }
 
     private func pointView(index: Int, inset: CGRect) -> some View {
@@ -132,11 +145,16 @@ struct KeyframeCurveEditor: View {
         return Circle()
             .fill(
                 selectedIndex == index
-                    ? EditorPalette.accent
-                    : Color.white
+                    ? InstrumentColor.cadmium.color
+                    : InstrumentColor.bone.color
             )
             .overlay(
-                Circle().stroke(EditorPalette.accent, lineWidth: 1.5)
+                Circle().stroke(
+                    selectedIndex == index
+                        ? InstrumentColor.bone.color
+                        : InstrumentColor.mercury.color,
+                    lineWidth: 1.5
+                )
             )
             .frame(width: 9, height: 9)
             .position(point)

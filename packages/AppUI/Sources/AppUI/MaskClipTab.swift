@@ -39,7 +39,9 @@ struct MaskClipTab: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("\(mask.editorTitle) \(index + 1)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(InstrumentTypography.section)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                    .lineLimit(1)
                 Spacer()
                 Button("编辑形状") {
                     editingMask = mask
@@ -81,11 +83,13 @@ struct MaskClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.mini)
+            .tint(InstrumentColor.mercury.color)
             if mask.isAnimated {
                 HStack {
                     Text("路径关键帧 \(mask.keyframes.count)")
-                        .font(.system(size: 9))
-                        .foregroundStyle(EditorPalette.secondaryText)
+                        .font(InstrumentTypography.readoutSmall)
+                        .foregroundStyle(InstrumentColor.linen.color)
+                        .lineLimit(1)
                     Spacer()
                     Button("清除动画") {
                         model.clearSelectedMaskAnimation(mask)
@@ -95,10 +99,7 @@ struct MaskClipTab: View {
             }
         }
         .padding(8)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.black.opacity(0.18))
-        )
+        .instrumentSurface(.recessed, cornerRadius: InstrumentMetric.radiusControl)
     }
 
     private func addMask(_ preset: MaskPreset) {

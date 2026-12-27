@@ -20,7 +20,8 @@ public struct TimelineDemoView: View {
                 editor
             }
         }
-        .background(EditorPalette.background)
+        .background { EditorDeskBackdrop() }
+        .tint(InstrumentColor.mercury.color)
         .preferredColorScheme(.dark)
         .onAppear {
             model.startAutosave()
@@ -104,7 +105,16 @@ public struct TimelineDemoView: View {
 
     private var divider: some View {
         Rectangle()
-            .fill(EditorPalette.stroke)
+            .fill(
+                LinearGradient(
+                    colors: [
+                        InstrumentColor.recess.color(opacity: 0.85),
+                        InstrumentColor.edgeLight.color(opacity: 0.35)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
             .frame(height: 1)
     }
 
@@ -141,5 +151,34 @@ public struct TimelineDemoView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: "mnle") ?? .json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         model.saveProject(to: url)
+    }
+}
+
+/// Warm desk behind the stacked chrome. The shell panels are opaque, so this
+/// mostly shows through split gaps, sheets and window edges.
+private struct EditorDeskBackdrop: View {
+    var body: some View {
+        ZStack {
+            InstrumentColor.desk.color
+            RadialGradient(
+                colors: [
+                    InstrumentColor.hideBase.color(opacity: 0.65),
+                    InstrumentColor.desk.color.opacity(0)
+                ],
+                center: UnitPoint(x: 0.5, y: 0.08),
+                startRadius: 10,
+                endRadius: 720
+            )
+            LinearGradient(
+                colors: [
+                    InstrumentColor.bone.color(opacity: 0.02),
+                    Color.clear,
+                    InstrumentColor.recess.color(opacity: 0.32)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .ignoresSafeArea()
     }
 }

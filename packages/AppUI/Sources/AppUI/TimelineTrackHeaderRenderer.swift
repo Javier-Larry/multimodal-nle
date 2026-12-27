@@ -35,43 +35,44 @@ struct TimelineTrackHeaderRenderer {
             track.isMuted ? "speaker.slash.fill" : "speaker.wave.1",
             rect: buttons.mute,
             active: track.isMuted,
-            tint: .systemRed
+            tint: InstrumentColor.danger.nsColor
         )
         drawButton(
             track.isLocked ? "lock.fill" : "lock.open",
             rect: buttons.lock,
             active: track.isLocked,
-            tint: .systemOrange
+            tint: InstrumentColor.warning.nsColor
         )
         drawButton(
             track.isHidden ? "eye.slash.fill" : "eye",
             rect: buttons.hide,
             active: track.isHidden,
-            tint: .systemGray
+            tint: InstrumentColor.smoke.nsColor
         )
     }
 
     private func drawBadge(_ track: Track, rowRect: CGRect) {
         let accent = track.kind == .video
-            ? NSColor(srgbRed: 0.35, green: 0.56, blue: 0.96, alpha: 1)
-            : NSColor(srgbRed: 0.2, green: 0.78, blue: 0.58, alpha: 1)
-        accent.setFill()
-        NSBezierPath(
-            roundedRect: CGRect(
-                x: 8,
-                y: rowRect.minY + 10,
-                width: 30,
-                height: 18
-            ),
-            xRadius: 4,
-            yRadius: 4
-        ).fill()
+            ? InstrumentColor.mercury.nsColor
+            : InstrumentColor.phosphor.nsColor
+        let badgeRect = CGRect(
+            x: 8,
+            y: rowRect.minY + 10,
+            width: 30,
+            height: 18
+        )
+        let badge = NSBezierPath(roundedRect: badgeRect, xRadius: 4, yRadius: 4)
+        accent.withAlphaComponent(0.18).setFill()
+        badge.fill()
+        accent.withAlphaComponent(0.58).setStroke()
+        badge.lineWidth = 1
+        badge.stroke()
         (TrackLabeling.label(for: track, in: tracks) as NSString).draw(
             at: CGPoint(x: 15, y: rowRect.minY + 13),
             withAttributes: CanvasText.attributes(
                 size: 10,
                 weight: .bold,
-                color: .white
+                color: accent
             )
         )
     }
@@ -105,9 +106,14 @@ struct TimelineTrackHeaderRenderer {
         active: Bool,
         tint: NSColor
     ) {
-        (active ? tint.withAlphaComponent(0.85) : NSColor.white.withAlphaComponent(0.08))
+        (active ? tint.withAlphaComponent(0.24) : InstrumentColor.bone.nsColor.withAlphaComponent(0.06))
             .setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+        let button = NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+        button.fill()
+        (active ? tint.withAlphaComponent(0.6) : InstrumentColor.edgeLight.nsColor.withAlphaComponent(0.3))
+            .setStroke()
+        button.lineWidth = 1
+        button.stroke()
         let configuration = NSImage.SymbolConfiguration(
             pointSize: 9,
             weight: .semibold
@@ -121,7 +127,7 @@ struct TimelineTrackHeaderRenderer {
             return
         }
         image.isTemplate = true
-        (active ? NSColor.white : Palette.dimText).set()
+        (active ? tint : Palette.dimText).set()
         let side = min(rect.width, rect.height) - 4
         image.draw(
             in: CGRect(

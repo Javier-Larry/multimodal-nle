@@ -4,80 +4,87 @@ extension AssistantPage {
     func templateCandidateCard(
         _ candidate: TemplateAssistantCandidate
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(candidate.plan.title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(InstrumentTypography.section)
+                .foregroundStyle(InstrumentColor.bone.color)
             Text(candidate.plan.template.displayName + " 模板")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
             Text(candidate.summary)
-                .font(.system(size: 10))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
             Text(
                 "片头 \(candidate.score.hasIntro ? "有" : "无") · "
                     + "片尾 \(candidate.score.hasOutro ? "有" : "无") · "
                     + "B-roll \(candidate.score.overlayCount)"
             )
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
+            .font(InstrumentTypography.caption)
+            .foregroundStyle(InstrumentColor.smoke.color)
             if !candidate.plan.warnings.isEmpty {
                 Text(candidate.plan.warnings.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.warning.color)
             }
             if !candidate.gateFailures.isEmpty {
                 Text(candidate.gateFailures.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.danger.color)
             }
-            HStack {
+            HStack(spacing: 8) {
                 Button("应用为新序列") {
                     model.applyTemplateCandidate()
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle())
                 Button("追加到当前时间线") {
                     model.appendTemplateCandidateToCurrentTimeline()
                 }
-                .controlSize(.small)
+                .buttonStyle(InstrumentSecondaryButtonStyle())
             }
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(0.06))
-        )
+        .background(cardBackground)
     }
 
     func candidateCard(_ candidate: AssistantCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(candidate.plan.name)
-                .font(.system(size: 12, weight: .semibold))
+                .font(InstrumentTypography.section)
+                .foregroundStyle(InstrumentColor.bone.color)
             Text("\(candidate.provider) · \(candidate.model)")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
             Text(candidate.summary)
-                .font(.system(size: 10))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
             if !candidate.gateFailures.isEmpty {
                 Text(candidate.gateFailures.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.danger.color)
             }
-            HStack {
+            HStack(spacing: 8) {
                 Button("应用为新序列") {
                     model.applyAssistantCandidate()
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle())
                 Button("追加到当前时间线") {
                     model.appendAssistantCandidateToCurrentTimeline()
                 }
-                .controlSize(.small)
+                .buttonStyle(InstrumentSecondaryButtonStyle())
             }
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(0.06))
+        .background(cardBackground)
+    }
+
+    private var cardBackground: some View {
+        let shape = RoundedRectangle(
+            cornerRadius: InstrumentMetric.radiusCard,
+            style: .continuous
         )
+        return shape.fill(InstrumentColor.hideBase.color)
+            .overlay {
+                shape.strokeBorder(EditorPalette.stroke, lineWidth: 1)
+            }
     }
 }

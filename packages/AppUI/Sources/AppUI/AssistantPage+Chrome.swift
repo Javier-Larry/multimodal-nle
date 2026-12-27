@@ -3,28 +3,51 @@ import SwiftUI
 // Chat chrome lives here so the page body stays focused on routing modes.
 extension AssistantPage {
     var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "sparkles")
-                .foregroundStyle(EditorPalette.accent)
-            Text("AI 剪辑对话")
-                .font(.system(size: 13, weight: .semibold))
+        HStack(spacing: 10) {
+            if AssistantWelcomeState.isWelcome(model) {
+                AgentOrbMark(size: 24)
+            } else {
+                AgentOrbView(activity: model.agentOrbActivity, size: 24)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text("AI 剪辑对话")
+                    .font(InstrumentTypography.title)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                Text("NUCLEUS / DEEPSEEK EDIT AGENT")
+                    .font(InstrumentTypography.mono(9, weight: .semibold))
+                    .tracking(1.3)
+                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.78))
+            }
             Spacer()
-            Text("\(settings.kind.displayName) · \(settings.statusText)")
-                .font(.system(size: 9))
-                .foregroundStyle(
-                    settings.isReady
-                        ? EditorPalette.tertiaryText
-                        : Color.orange
+            HStack(spacing: 6) {
+                InstrumentLamp(
+                    color: settings.isReady
+                        ? InstrumentColor.success
+                        : InstrumentColor.warning,
+                    isOn: settings.isReady
                 )
+                Text("\(settings.kind.displayName) · \(settings.statusText)")
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(
+                        settings.isReady
+                            ? InstrumentColor.linen.color
+                            : InstrumentColor.warning.color
+                    )
+                    .lineLimit(1)
+            }
             Button {
                 showsSettings = true
             } label: {
                 Image(systemName: "gearshape")
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(width: 15, height: 15)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(InstrumentQuietButtonStyle())
+            .help("连接 DeepSeek 与 API key")
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
+        .background(InstrumentColor.hideDeep.color)
         .overlay(alignment: .bottom) {
             Rectangle().fill(EditorPalette.stroke).frame(height: 1)
         }
@@ -34,16 +57,29 @@ extension AssistantPage {
         HStack {
             if message.role == .user { Spacer(minLength: 60) }
             Text(message.text)
-                .font(.system(size: 12))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .lineSpacing(2)
                 .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 9)
-                        .fill(
+                .background {
+                    let shape = RoundedRectangle(
+                        cornerRadius: InstrumentMetric.radiusCard,
+                        style: .continuous
+                    )
+                    shape.fill(
+                        message.role == .user
+                            ? InstrumentColor.hideRaised.color
+                            : InstrumentColor.hideBase.color
+                    )
+                    .overlay {
+                        shape.strokeBorder(
                             message.role == .user
-                                ? EditorPalette.accentSoft
-                                : Color.white.opacity(0.06)
+                                ? InstrumentColor.mercury.color(opacity: 0.24)
+                                : InstrumentColor.edgeLight.color(opacity: 0.3),
+                            lineWidth: 1
                         )
-                )
+                    }
+                }
                 .fixedSize(horizontal: false, vertical: true)
             if message.role == .assistant { Spacer(minLength: 60) }
         }
@@ -60,26 +96,43 @@ extension AssistantPage {
 
     var connectBanner: some View {
         HStack(spacing: 10) {
-            Image(systemName: "key.fill")
-                .foregroundStyle(EditorPalette.accent)
+            InstrumentLamp(
+                color: InstrumentColor.warning,
+                isOn: true,
+                size: 7
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text("先连接 DeepSeek")
-                    .font(.system(size: 11, weight: .semibold))
-                Text("这个预览版的 AI 功能需要联网和 DeepSeek API key。")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.secondaryText)
+                    .font(InstrumentTypography.section)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                Text("云端主题与剪辑指令需要联网和 DeepSeek API key。")
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button("验证并连接…") { showsSettings = true }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle())
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 8).fill(EditorPalette.accentSoft)
-        )
+        .background {
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
+            .fill(InstrumentColor.hideBase.color)
+            .overlay {
+                RoundedRectangle(
+                    cornerRadius: InstrumentMetric.radiusCard,
+                    style: .continuous
+                )
+                .strokeBorder(
+                    InstrumentColor.warning.color(opacity: 0.22),
+                    lineWidth: 1
+                )
+            }
+        }
         .padding(.horizontal, 14)
         .padding(.bottom, 8)
     }
-
 }

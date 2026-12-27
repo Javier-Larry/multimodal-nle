@@ -13,6 +13,7 @@ struct TimelinePane: View {
             TimelineCanvasRepresentable(model: model)
                 .frame(minHeight: 220, maxHeight: .infinity)
         }
+        .background(InstrumentColor.hideDeep.color)
     }
 
     private var breadcrumb: some View {
@@ -21,41 +22,39 @@ struct TimelinePane: View {
                 _ = model.returnToParentSequence()
             } label: {
                 Label("返回", systemImage: "chevron.left")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(InstrumentTypography.caption)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(InstrumentQuietButtonStyle())
             .help("回到上一层序列")
             Divider().frame(height: 14)
             ForEach(Array(model.navigationPath.enumerated()), id: \.offset) { index, entry in
                 if index > 0 {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 8))
-                        .foregroundStyle(EditorPalette.tertiaryText)
+                Image(systemName: "chevron.right")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(InstrumentColor.smoke.color)
                 }
                 Button(entry.name) {
                     model.returnToSequence(entry.id)
                 }
                 .buttonStyle(.plain)
-                .font(.system(
-                    size: 10,
-                    weight: index == model.navigationPath.count - 1
-                        ? .semibold
-                        : .regular
-                ))
+                .font(InstrumentTypography.caption)
+                .fontWeight(
+                    index == model.navigationPath.count - 1 ? .semibold : .regular
+                )
                 .foregroundStyle(
                     index == model.navigationPath.count - 1
-                        ? EditorPalette.accent
-                        : EditorPalette.secondaryText
+                        ? InstrumentColor.mercury.color
+                        : InstrumentColor.linen.color
                 )
             }
             Spacer()
             Text("嵌套序列 · 画面按子序列内容实时合成")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(EditorPalette.panel)
+        .background(InstrumentColor.hideDeep.color)
     }
 
     private var controls: some View {
@@ -137,9 +136,10 @@ struct TimelinePane: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "info.circle")
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .foregroundStyle(InstrumentColor.smoke.color)
                 Text(hint)
-                    .foregroundStyle(EditorPalette.secondaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
                     .lineLimit(1)
                 Spacer()
                 Menu(model.operation.title) {
@@ -156,6 +156,7 @@ struct TimelinePane: View {
                 }
                 Toggle("吸附", isOn: $model.snappingEnabled)
                     .toggleStyle(.checkbox)
+                    .font(InstrumentTypography.caption)
                 Image(systemName: "minus.magnifyingglass")
                     .foregroundStyle(EditorPalette.tertiaryText)
                 Slider(value: $model.timelineZoom, in: 4...120)
@@ -168,9 +169,9 @@ struct TimelinePane: View {
                     model.extendTimeline()
                 } label: {
                     Label("延长", systemImage: "arrow.right.to.line")
-                        .font(.system(size: 10))
+                        .font(InstrumentTypography.caption)
                 }
-                .controlSize(.small)
+                .buttonStyle(InstrumentQuietButtonStyle())
                 .help("时间轴右侧增加 60 秒")
                 Menu("序列") {
                     Button("新建序列") {
@@ -205,11 +206,12 @@ struct TimelinePane: View {
                 }
                 .controlSize(.small)
             }
-            .font(.system(size: 10))
+            .font(InstrumentTypography.caption)
             .controlSize(.small)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
+        .background(InstrumentColor.hideDeep.color)
     }
 
     private var hint: String {

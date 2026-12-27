@@ -59,7 +59,9 @@ struct ClipInspectorView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(EditorPalette.stroke)
+            Rectangle()
+                .fill(InstrumentColor.edgeLight.color(opacity: 0.3))
+                .frame(height: 1)
             if let clip = model.selectedClip {
                 if clip.sourceKind != .sequence {
                     picker
@@ -74,21 +76,23 @@ struct ClipInspectorView: View {
                 InspectorEmptyState()
             }
         }
-        .background(EditorPalette.panel)
+        .instrumentSurface(.chassis)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("检查器")
-                .font(.system(size: 12, weight: .semibold))
+                .font(InstrumentTypography.title)
+                .foregroundStyle(InstrumentColor.bone.color)
             if let clip = model.selectedClip {
                 Text("\(trackLabel) · \(timeRange(clip))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(EditorPalette.secondaryText)
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.linen.color)
+                    .lineLimit(1)
             } else {
                 Text("未选中片段")
-                    .font(.system(size: 10))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

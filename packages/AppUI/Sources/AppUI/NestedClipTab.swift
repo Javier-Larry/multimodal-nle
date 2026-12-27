@@ -17,20 +17,24 @@ struct NestedClipTab: View {
             InspectorSection("嵌套序列") {
                 if let child {
                     Text(child.name)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(InstrumentTypography.section)
+                        .foregroundStyle(InstrumentColor.bone.color)
+                        .lineLimit(1)
                     Text("\(child.tracks.reduce(0) { $0 + $1.clips.count }) 片段 · \(model.secondsText(child.duration))")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(EditorPalette.secondaryText)
+                        .font(InstrumentTypography.readoutSmall)
+                        .foregroundStyle(InstrumentColor.linen.color)
+                        .lineLimit(1)
                     Button {
                         model.openNestedClip(clip.id)
                     } label: {
                         Label("进入序列编辑", systemImage: "arrow.forward.square")
                     }
-                    .controlSize(.small)
+                    .buttonStyle(InstrumentSecondaryButtonStyle())
                 } else {
                     Text("子序列已不存在。")
-                        .font(.system(size: 11))
-                        .foregroundStyle(EditorPalette.export)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.danger.color)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -39,10 +43,13 @@ struct NestedClipTab: View {
                     "\(model.secondsText(clip.sourceRange.start)) – "
                         + model.secondsText(clip.sourceRange.end)
                 )
-                .font(.system(size: 10, design: .monospaced))
+                .font(InstrumentTypography.readoutSmall)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .lineLimit(1)
                 Text("在时间轴上 \(model.secondsText(clip.destRange.start)) – \(model.secondsText(clip.destRange.end))")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(EditorPalette.secondaryText)
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.linen.color)
+                    .lineLimit(1)
                 InspectorHint("拖片段左右边缘可以改窗口；窗口不会改动子序列本身。")
             }
 
@@ -55,7 +62,8 @@ struct NestedClipTab: View {
                     )
                 )
                 .toggleStyle(.checkbox)
-                .font(.system(size: 11))
+                .font(InstrumentTypography.caption)
+                .tint(InstrumentColor.mercury.color)
             }
 
             InspectorHint("v1 的嵌套片段不支持直接变换、调色、遮罩或转场；这些请在子序列内设置。")

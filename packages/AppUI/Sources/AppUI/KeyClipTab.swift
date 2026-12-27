@@ -38,6 +38,7 @@ struct KeyClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.small)
+            .tint(InstrumentColor.mercury.color)
 
             if clip.chromaKey != nil {
                 Picker("幕布颜色", selection: $useBlue) {
@@ -45,6 +46,7 @@ struct KeyClipTab: View {
                     Text("蓝幕").tag(true)
                 }
                 .pickerStyle(.segmented)
+                .tint(InstrumentColor.mercury.color)
                 .onChange(of: useBlue) { _, _ in applyKey() }
                 InspectorSlider("容差", range: 0...1, value: tolerance) { value in
                     tolerance = value
@@ -62,7 +64,7 @@ struct KeyClipTab: View {
                     pickScreenColor()
                 } label: {
                     Label("屏幕取色", systemImage: "eyedropper")
-                        .font(.system(size: 10))
+                        .font(InstrumentTypography.caption)
                 }
                 .controlSize(.small)
                 InspectorHint("在 Cb/Cr 平面计算色度距离，亮度变化不影响键控。")

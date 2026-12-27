@@ -108,7 +108,7 @@ struct BasicClipTab: View {
                 }
             }
             .pickerStyle(.menu)
-            .font(.system(size: 11))
+            .font(InstrumentTypography.caption)
         }
     }
 
@@ -156,7 +156,9 @@ struct BasicClipTab: View {
                 .controlSize(.small)
                 HStack(spacing: 4) {
                     Text("冻结时长")
-                        .font(.system(size: 9))
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.linen.color)
+                        .lineLimit(1)
                     Picker("", selection: $freezeSeconds) {
                         ForEach([1.0, 2.0, 3.0, 5.0], id: \.self) { value in
                             Text("\(Int(value))s").tag(value)
@@ -165,6 +167,7 @@ struct BasicClipTab: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .controlSize(.mini)
+                    .tint(InstrumentColor.mercury.color)
                 }
                 DisclosureGroup("自定义速度曲线") {
                     SpeedCurveEditor(values: $speedCurve)
@@ -181,7 +184,7 @@ struct BasicClipTab: View {
                     }
                     InspectorHint("拖动 5 个点改变速度；应用后仍是普通片段。")
                 }
-                .font(.system(size: 10))
+                .font(InstrumentTypography.caption)
                 InspectorHint("速度渐变会拆成 8 段普通片段，总时长不变。")
             } else {
                 InspectorHint("变速会重算片段时长，并把关键帧按媒体时间重映射。")
@@ -198,7 +201,7 @@ struct BasicClipTab: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .font(.system(size: 11))
+                .font(InstrumentTypography.caption)
                 InspectorSlider(
                     "时长",
                     range: 0.1...max(0.15, transitionLimit),
@@ -210,9 +213,7 @@ struct BasicClipTab: View {
                     Button("应用") {
                         applyTransition()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(EditorPalette.accent)
-                    .controlSize(.small)
+                    .buttonStyle(InstrumentPrimaryButtonStyle(compact: true))
                     Button("清除") {
                         model.setSelectedClipTransition(nil)
                     }

@@ -24,22 +24,21 @@ struct StickerLibraryView: View {
     @State private var imported: [URL] = []
 
     private let columns = [
-        GridItem(.adaptive(minimum: 54, maximum: 70), spacing: 8)
+        GridItem(.adaptive(minimum: 62, maximum: 70), spacing: 8)
     ]
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(EditorPalette.stroke)
+            Rectangle()
+                .fill(EditorPalette.stroke)
+                .frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("内置贴纸")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(EditorPalette.secondaryText)
-                        Spacer()
+                    HStack(spacing: 8) {
+                        InstrumentSectionTitle(title: "内置贴纸")
                         Button("导入 PNG…", action: importPNG)
-                            .controlSize(.small)
+                            .buttonStyle(InstrumentSecondaryButtonStyle())
                     }
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(StickerCatalog.urls, id: \.self) { url in
@@ -49,28 +48,54 @@ struct StickerLibraryView: View {
                             stickerButton(url: url)
                         }
                     }
-                    Text("内置贴纸来自 Twemoji（CC-BY 4.0）。点击后作为 3 秒图片片段插入，可拖动/缩放/K 帧。")
-                        .font(.system(size: 9))
-                        .foregroundStyle(EditorPalette.tertiaryText)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .instrumentSurface(
+                        .panel,
+                        cornerRadius: InstrumentMetric.radiusCard
+                    )
+                    Text(
+                        "内置贴纸来自 Twemoji（CC-BY 4.0）。"
+                            + "点击后作为 3 秒图片片段插入，可拖动/缩放/K 帧。"
+                    )
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(
+                            InstrumentColor.linen.color.opacity(0.86)
+                        )
+                        .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(14)
             }
         }
         .frame(width: 520, height: 520)
-        .background(EditorPalette.background)
+        .background(
+            InstrumentSurfaceBackground(kind: .chassis, grain: true)
+        )
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 9) {
             Image(systemName: "face.smiling")
-                .foregroundStyle(EditorPalette.accent)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(InstrumentColor.mercury.color)
+                .frame(width: 24, height: 24)
+                .background(
+                    InstrumentSurfaceBackground(
+                        kind: .recessed,
+                        cornerRadius: InstrumentMetric.radiusControl
+                    )
+                )
             Text("贴纸")
-                .font(.system(size: 13, weight: .semibold))
+                .font(InstrumentTypography.title)
+                .foregroundStyle(InstrumentColor.bone.color)
             Spacer()
             Button("关闭", action: onClose)
+                .buttonStyle(InstrumentQuietButtonStyle())
         }
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(InstrumentColor.hideDeep.color)
     }
 
     private func stickerButton(url: URL) -> some View {
@@ -86,14 +111,25 @@ struct StickerLibraryView: View {
                         .scaledToFit()
                 } else {
                     Image(systemName: "photo")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(InstrumentColor.smoke.color)
                 }
             }
             .frame(width: 54, height: 54)
             .padding(4)
             .background(
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(Color.white.opacity(0.05))
+                InstrumentSurfaceBackground(
+                    kind: .recessed,
+                    cornerRadius: 7
+                )
             )
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(
+                        InstrumentColor.edgeLight.color(opacity: 0.28),
+                        lineWidth: 1
+                    )
+            }
         }
         .buttonStyle(.plain)
         .help(url.deletingPathExtension().lastPathComponent)

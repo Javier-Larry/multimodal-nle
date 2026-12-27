@@ -4,10 +4,10 @@ import TimelineCore
 
 struct ColorPage: View {
     @ObservedObject var model: TimelineDemoModel
-    @State private var report: ScopeReport?
-    @State private var scopeMode: ScopeMode = .waveform
-    @State private var scopeError: String?
-    @State private var matchMessage: String?
+    @State var report: ScopeReport?
+    @State var scopeMode: ScopeMode = .waveform
+    @State var scopeError: String?
+    @State var matchMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,8 +18,10 @@ struct ColorPage: View {
                     viewer
                     TransportBar(model: model)
                         .padding(.horizontal, 12)
+                        .padding(.bottom, 8)
                 }
-                .frame(minWidth: 560)
+                .frame(minWidth: 560, maxHeight: .infinity)
+                .background(InstrumentColor.glassDeep.color)
                 EffectChainView(clip: model.selectedClip)
                     .padding(10)
                     .frame(minWidth: 240, idealWidth: 270, maxWidth: 300)
@@ -42,71 +44,11 @@ struct ColorPage: View {
         }
     }
 
-    private var primaries: some View {
-        ScrollView {
-            HStack(alignment: .top, spacing: 14) {
-                TemperatureTintWheel(
-                    color: model.selectedClip?.color ?? .identity
-                ) { temperature, tint in
-                    apply(temperature: temperature, tint: tint)
-                }
-                .frame(width: 132, height: 132)
-                if let clip = model.selectedClip {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ColorClipTab(model: model, clip: clip)
-                        Button("匹配上一镜") {
-                            Task { await matchPreviousShot(clip) }
-                        }
-                        .controlSize(.small)
-                        if let matchMessage {
-                            Text(matchMessage)
-                                .font(.system(size: 9))
-                                .foregroundStyle(EditorPalette.tertiaryText)
-                        }
-                    }
-                } else {
-                    InspectorEmptyState()
-                }
-            }
-            .padding(12)
-        }
-        .background(EditorPalette.panel)
-    }
-
-    private var scopePanel: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Picker("示波器", selection: $scopeMode) {
-                    ForEach(ScopeMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                Button {
-                    Task { await refreshScopes() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-            }
-            ScopeView(report: report, mode: scopeMode)
-                .frame(maxHeight: .infinity)
-            if let scopeError {
-                Text(scopeError)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
-            }
-        }
-        .padding(10)
-        .background(EditorPalette.panel)
-    }
-
     private var scopeKey: String {
         "\(model.selectedClipID?.description ?? "none")-\(Int(model.editTime * 2))"
     }
 
-    private func apply(temperature: Double, tint: Double) {
+    func apply(temperature: Double, tint: Double) {
         guard let clip = model.selectedClip else { return }
         let base = clip.color
         guard
@@ -123,7 +65,7 @@ struct ColorPage: View {
         model.setSelectedClipColor(color)
     }
 
-    private func matchPreviousShot(_ clip: Clip) async {
+    func matchPreviousShot(_ clip: Clip) async {
         guard let targetClip = previousClip(for: clip) else { return }
         do {
             let plan = try model.compositionPlan()
@@ -211,9 +153,9 @@ struct ColorPage: View {
         case emptyFrame
     }
 
-    private func refreshScopes() async {
+    func refreshScopes() async {
         guard
-            let sequence = model.currentSequence,
+            model.currentSequence != nil,
             !model.assetURLs.isEmpty
         else {
             report = nil

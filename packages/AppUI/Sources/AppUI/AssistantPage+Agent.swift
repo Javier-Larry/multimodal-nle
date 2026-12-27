@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import AutoEdit
 import EditTools
 import SwiftUI
@@ -6,18 +7,20 @@ extension AssistantPage {
     var agentControls: some View {
         Group {
             Text("模型：\(settings.kind.displayName) · \(settings.model)")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.mono(10))
+                .foregroundStyle(InstrumentColor.smoke.color)
             Picker("模式", selection: $agentMode) {
                 Text("先计划").tag(EditAgentMode.plan)
                 Text("开剪").tag(EditAgentMode.cut)
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
+            .font(InstrumentTypography.caption)
             if agentMode == .plan {
                 Text("只读计划：只暴露 get_timeline 和可用时的 web_search，不改时间线。确认后点「按计划开剪」。")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Picker("候选数", selection: $agentCandidateCount) {
@@ -27,20 +30,22 @@ extension AssistantPage {
                 }
                 .pickerStyle(.segmented)
                 .controlSize(.small)
+                .font(InstrumentTypography.caption)
                 Text(
                     agentCandidateCount == 1
                         ? "一个候选，token 消耗最少。"
                         : "\(agentCandidateCount) 个候选会重复调用模型，按结构评分排序。"
                 )
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
                 Text("指令作用于当前序列；应用后可以一次撤销。")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
             Text("上下文超过约 4.8 万字会自动压缩旧工具结果，不额外调用模型。")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
+                .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -75,59 +80,100 @@ extension AssistantPage {
         }
     }
 
+    // swiftlint:disable:next function_body_length
     func agentPlanCard(_ plan: AgentEditPlan) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                InstrumentLamp(
+                    color: InstrumentColor.phosphor,
+                    isOn: true,
+                    size: 5
+                )
                 Text("AI 剪辑计划")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(InstrumentTypography.section)
+                    .foregroundStyle(InstrumentColor.bone.color)
                 Text("只读 · 未改时间线")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.82))
                 Spacer()
                 Button("放弃计划") { model.discardAgentPlan() }
-                    .controlSize(.small)
+                    .buttonStyle(InstrumentQuietButtonStyle())
             }
             Text(plan.text)
-                .font(.system(size: 11))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .lineSpacing(3)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("按计划开剪") {
                     sendAgent(text: plan.instruction, overrideMode: .cut)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle())
                 .disabled(model.agentStage != nil)
                 Spacer()
                 Text("\(plan.outcome.usage.totalTokens) tokens")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
             if plan.outcome.contextCompactions > 0 {
                 Text(
                     "上下文已压缩 \(plan.outcome.contextCompactions) 次"
                         + " · 省下约 \(plan.outcome.contextCharactersSaved) 字"
                 )
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
             }
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(EditorPalette.accentSoft)
+        .background {
+            let shape = RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
+            shape.fill(InstrumentColor.hideBase.color)
+                .overlay {
+                    shape.strokeBorder(
+                        InstrumentColor.phosphor.color(opacity: 0.22),
+                        lineWidth: 1
+                    )
+                }
+        }
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(InstrumentColor.phosphor.color(opacity: 0.72))
+                .frame(width: 2)
+                .padding(.vertical, 10)
+        }
+        .clipShape(
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
         )
     }
 
     var agentStreamingBubble: some View {
         HStack(alignment: .top, spacing: 8) {
-            ProgressView().controlSize(.small)
+            AgentOrbMark(size: 18)
             Text(model.agentStreamingText)
-                .font(.system(size: 12))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .lineSpacing(2)
                 .padding(10)
                 .background(
-                    RoundedRectangle(cornerRadius: 9)
-                        .fill(Color.white.opacity(0.06))
+                    RoundedRectangle(
+                        cornerRadius: InstrumentMetric.radiusCard,
+                        style: .continuous
+                    )
+                    .fill(InstrumentColor.hideBase.color)
+                    .overlay {
+                        RoundedRectangle(
+                            cornerRadius: InstrumentMetric.radiusCard,
+                            style: .continuous
+                        )
+                        .strokeBorder(EditorPalette.stroke, lineWidth: 1)
+                    }
                 )
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 60)
@@ -137,16 +183,22 @@ extension AssistantPage {
     var agentCandidateSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                InstrumentLamp(
+                    color: InstrumentColor.mercury,
+                    isOn: true,
+                    size: 5
+                )
                 Text("AI 剪辑候选")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(InstrumentTypography.section)
+                    .foregroundStyle(InstrumentColor.bone.color)
                 Text("按结构分排序")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
                 Spacer()
                 Button("全部放弃") {
                     model.discardAgentCandidates()
                 }
-                .controlSize(.small)
+                .buttonStyle(InstrumentQuietButtonStyle())
             }
             ForEach(model.agentCandidates) { candidate in
                 agentCandidateCard(candidate)
@@ -155,25 +207,27 @@ extension AssistantPage {
     }
 
     private func agentCandidateCard(_ candidate: AgentEditCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             agentCandidateHeader(candidate)
             if candidate.outcome.contextCompactions > 0 {
                 Text(
                     "上下文已压缩 \(candidate.outcome.contextCompactions) 次"
                         + " · 省下约 \(candidate.outcome.contextCharactersSaved) 字"
                 )
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
             }
             if !candidate.outcome.summary.isEmpty {
                 Text(candidate.outcome.summary)
-                    .font(.system(size: 10))
+                    .font(InstrumentTypography.body)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if candidate.didReachLimit {
                 Text("达到轮次上限，编辑可能不完整。")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.warning.color)
             }
             agentStepLog(candidate)
             agentFindings(candidate)
@@ -181,23 +235,42 @@ extension AssistantPage {
             agentActionRow(candidate)
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(0.06))
+        .background {
+            let shape = RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
+            shape.fill(InstrumentColor.hideBase.color)
+                .overlay {
+                    shape.strokeBorder(EditorPalette.stroke, lineWidth: 1)
+                }
+        }
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(InstrumentColor.mercury.color(opacity: 0.3))
+                .frame(height: 1)
+                .padding(.horizontal, 10)
+        }
+        .clipShape(
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
         )
     }
 
     private func agentCandidateHeader(_ candidate: AgentEditCandidate) -> some View {
         HStack {
             Text("rank \(candidate.rankText)")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(EditorPalette.accent)
+                .font(InstrumentTypography.readout)
+                .foregroundStyle(InstrumentColor.mercury.color)
             Text(candidate.summary)
-                .font(.system(size: 11, weight: .semibold))
+                .font(InstrumentTypography.section)
+                .foregroundStyle(InstrumentColor.bone.color)
             Spacer()
             Text("\(candidate.outcome.usage.totalTokens) tokens")
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.readoutSmall)
+                .foregroundStyle(InstrumentColor.smoke.color)
         }
     }
 
@@ -209,11 +282,17 @@ extension AssistantPage {
                     "[\(finding.severity.rawValue)] "
                         + "\(finding.code.rawValue): \(finding.message)"
                 )
-                .font(.system(size: 9))
-                .foregroundStyle(
-                    finding.severity == .error ? .orange : EditorPalette.tertiaryText
-                )
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(findingColor(finding.severity))
             }
+        }
+    }
+
+    private func findingColor(_ severity: EditFinding.Severity) -> Color {
+        switch severity {
+        case .error: InstrumentColor.danger.color
+        case .warning: InstrumentColor.warning.color
+        case .info: InstrumentColor.smoke.color
         }
     }
 
@@ -230,8 +309,7 @@ extension AssistantPage {
             Button("应用（可撤销）") {
                 model.applyAgentCandidate(candidate)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(InstrumentPrimaryButtonStyle())
             .disabled(model.agentStage != nil)
             Button("视觉复审") {
                 let provider = LLMProviderSettings(
@@ -249,12 +327,12 @@ extension AssistantPage {
                     )
                 }
             }
-            .controlSize(.small)
+            .buttonStyle(InstrumentSecondaryButtonStyle())
             .disabled(model.agentStage != nil)
             Spacer()
             Text("应用后当前序列被替换")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
         }
     }
 
@@ -265,17 +343,19 @@ extension AssistantPage {
                     let step = candidate.outcome.steps[index]
                     HStack(alignment: .top, spacing: 6) {
                         Text("\(step.index + 1).")
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(EditorPalette.tertiaryText)
+                            .font(InstrumentTypography.readoutSmall)
+                            .foregroundStyle(InstrumentColor.smoke.color)
                         Text(agentStepText(step))
-                            .font(.system(size: 9))
+                            .font(InstrumentTypography.caption)
+                            .foregroundStyle(InstrumentColor.linen.color)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .padding(.top, 3)
         }
-        .font(.system(size: 9))
+        .font(InstrumentTypography.caption)
+        .tint(InstrumentColor.linen.color)
     }
 
     private func agentStepText(_ step: AgentStep) -> String {
@@ -294,28 +374,40 @@ extension AssistantPage {
     private func agentReviewView(_ review: DraftReviewReport) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("视觉复审 · \(review.summary)")
-                .font(.system(size: 10, weight: .medium))
+                .font(InstrumentTypography.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(InstrumentColor.linen.color)
             if let critique = review.critique {
                 ForEach(critique.issues.indices, id: \.self) { index in
                     Text("· \(critique.issues[index])")
-                        .font(.system(size: 9))
-                        .foregroundStyle(EditorPalette.tertiaryText)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.smoke.color)
                 }
                 ForEach(critique.suggestions.indices, id: \.self) { index in
                     Text("建议：\(critique.suggestions[index])")
-                        .font(.system(size: 9))
-                        .foregroundStyle(EditorPalette.tertiaryText)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.smoke.color)
                 }
             } else {
                 Text("没有配置视觉模型，只做了结构检查。")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
         }
         .padding(8)
         .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(Color.white.opacity(0.04))
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusControl,
+                style: .continuous
+            )
+            .fill(InstrumentColor.hideDeep.color)
+            .overlay {
+                RoundedRectangle(
+                    cornerRadius: InstrumentMetric.radiusControl,
+                    style: .continuous
+                )
+                .strokeBorder(EditorPalette.stroke, lineWidth: 1)
+            }
         )
     }
 }

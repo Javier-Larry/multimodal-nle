@@ -41,18 +41,28 @@ struct RGBCurveEditor: View {
             }
             .pickerStyle(.segmented)
             .controlSize(.mini)
+            .tint(InstrumentColor.mercury.color)
 
             GeometryReader { geometry in
                 ZStack {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.black.opacity(0.25))
+                    InstrumentSurfaceBackground(kind: .monitor, cornerRadius: 6)
                     grid
                     curvePath(size: geometry.size)
-                        .stroke(EditorPalette.accent, lineWidth: 1.5)
+                        .stroke(InstrumentColor.mercury.color, lineWidth: 1.5)
                     ForEach(Array(points.enumerated()), id: \.offset) { index, point in
                         Circle()
-                            .fill(index == draggingIndex ? EditorPalette.accent : Color.white)
-                            .frame(width: 7, height: 7)
+                            .fill(
+                                index == draggingIndex
+                                    ? InstrumentColor.cadmium.color
+                                    : InstrumentColor.bone.color
+                            )
+                            .overlay(
+                                Circle().stroke(
+                                    InstrumentColor.recess.color.opacity(0.85),
+                                    lineWidth: 1
+                                )
+                            )
+                            .frame(width: 8, height: 8)
                             .position(
                                 x: point.x * geometry.size.width,
                                 y: (1 - point.y) * geometry.size.height
@@ -76,8 +86,10 @@ struct RGBCurveEditor: View {
 
             HStack {
                 Text("点空白处添加控制点，拖动调整")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("清除曲线") {
                     master = []
@@ -109,20 +121,31 @@ struct RGBCurveEditor: View {
 
     private var grid: some View {
         GeometryReader { geometry in
-            Path { path in
-                for index in 1...3 {
-                    let fraction = CGFloat(index) / 4
-                    path.move(to: CGPoint(x: fraction * geometry.size.width, y: 0))
-                    path.addLine(
-                        to: CGPoint(x: fraction * geometry.size.width, y: geometry.size.height)
-                    )
-                    path.move(to: CGPoint(x: 0, y: fraction * geometry.size.height))
-                    path.addLine(
-                        to: CGPoint(x: geometry.size.width, y: fraction * geometry.size.height)
-                    )
+            ZStack {
+                Path { path in
+                    for index in 1...3 {
+                        let fraction = CGFloat(index) / 4
+                        path.move(to: CGPoint(x: fraction * geometry.size.width, y: 0))
+                        path.addLine(
+                            to: CGPoint(x: fraction * geometry.size.width, y: geometry.size.height)
+                        )
+                        path.move(to: CGPoint(x: 0, y: fraction * geometry.size.height))
+                        path.addLine(
+                            to: CGPoint(x: geometry.size.width, y: fraction * geometry.size.height)
+                        )
+                    }
                 }
+                .stroke(InstrumentColor.bone.color(opacity: 0.08), lineWidth: 0.5)
+                // Identity reference: a tone curve with no correction runs corner to corner.
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geometry.size.height))
+                    path.addLine(to: CGPoint(x: geometry.size.width, y: 0))
+                }
+                .stroke(
+                    InstrumentColor.bone.color(opacity: 0.13),
+                    style: StrokeStyle(lineWidth: 0.5, dash: [3, 3])
+                )
             }
-            .stroke(Color.white.opacity(0.08), lineWidth: 0.5)
         }
     }
 

@@ -29,6 +29,10 @@ the system Python.
 - `tools/.toolchain/python/` — uv-managed CPython 3.12.16.
 - `tools/.cache/` — package caches and Xcode DerivedData.
 - `tools/.backup/` — Python 3.11 framework/app backup (about 563 MB), if present.
+- `tools/generate-hide-grain.py` — regenerates the original seamless leather
+  grain tile used by AppUI. The output is
+  `packages/AppUI/Sources/AppUI/Resources/Materials/hide-grain.png`. The script
+  uses only the Python standard library; do not hand-edit the PNG.
 
 ## Cleanup
 

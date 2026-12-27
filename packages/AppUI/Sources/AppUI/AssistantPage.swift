@@ -1,11 +1,13 @@
+// swiftlint:disable file_length
 import AutoEdit
 import EditTools
 import SwiftUI
 import TimelineCore
 
-/// Dedicated AI conversation page. It is the product's AI surface: the user
-/// states intent, the assistant generates a candidate, and nothing is applied
-/// without approval.
+// Dedicated AI conversation page. It is the product's AI surface: the user
+// states intent, the assistant generates a candidate, and nothing is applied
+// without approval.
+// swiftlint:disable:next type_body_length
 struct AssistantPage: View {
     @ObservedObject var model: TimelineDemoModel
     @ObservedObject var settings: LLMSettingsStore
@@ -56,48 +58,11 @@ struct AssistantPage: View {
             header
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(model.assistantMessages) { message in
-                            messageRow(message)
-                        }
-                        if !model.agentStreamingText.isEmpty {
-                            agentStreamingBubble
-                        }
-                        if let stage = model.agentStage ?? model.assistantStage {
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.small)
-                                Text(stage)
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(EditorPalette.secondaryText)
-                            }
-                            .padding(.leading, 6)
-                        }
-                        if let error = model.agentError {
-                            Text(error)
-                                .font(.system(size: 10))
-                                .foregroundStyle(.orange)
-                                .padding(8)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7)
-                                        .fill(Color.orange.opacity(0.08))
-                                )
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if let plan = model.agentPlan {
-                            agentPlanCard(plan)
-                        }
-                        if !model.agentCandidates.isEmpty {
-                            agentCandidateSection
-                        }
-                        if let candidate = model.templateCandidate {
-                            templateCandidateCard(candidate).id("candidate")
-                        } else if let candidate = model.assistantCandidate {
-                            candidateCard(candidate).id("candidate")
-                        }
+                    if AssistantWelcomeState.isWelcome(model) {
+                        welcomeState
+                    } else {
+                        conversationContent
                     }
-                    .padding(18)
-                    .frame(maxWidth: 760)
-                    .frame(maxWidth: .infinity)
                 }
                 .onChange(of: model.assistantMessages.count) { _, _ in
                     withAnimation {
@@ -110,6 +75,76 @@ struct AssistantPage: View {
             }
             composer
         }
+        .background(
+            InstrumentSurfaceBackground(kind: .chassis, grain: true)
+        )
+    }
+
+    private var conversationContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(model.assistantMessages) { message in
+                messageRow(message)
+            }
+            if !model.agentStreamingText.isEmpty {
+                agentStreamingBubble
+            }
+            if let stage = model.agentStage ?? model.assistantStage {
+                HStack(spacing: 7) {
+                    AgentOrbMark(size: 18)
+                    Text(stage)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.linen.color)
+                }
+                .padding(.leading, 2)
+            }
+            if let error = model.agentError {
+                HStack(alignment: .top, spacing: 8) {
+                    InstrumentLamp(
+                        color: InstrumentColor.danger,
+                        isOn: true,
+                        size: 6
+                    )
+                    .padding(.top, 5)
+                    Text(error)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.linen.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(
+                        cornerRadius: InstrumentMetric.radiusCard,
+                        style: .continuous
+                    )
+                    .fill(InstrumentColor.hideBase.color)
+                    .overlay {
+                        RoundedRectangle(
+                            cornerRadius: InstrumentMetric.radiusCard,
+                            style: .continuous
+                        )
+                        .strokeBorder(
+                            InstrumentColor.danger.color(opacity: 0.25),
+                            lineWidth: 1
+                        )
+                    }
+                )
+            }
+            if let plan = model.agentPlan {
+                agentPlanCard(plan)
+            }
+            if !model.agentCandidates.isEmpty {
+                agentCandidateSection
+            }
+            if let candidate = model.templateCandidate {
+                templateCandidateCard(candidate).id("candidate")
+            } else if let candidate = model.assistantCandidate {
+                candidateCard(candidate).id("candidate")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
     }
 
     private var composer: some View {
@@ -117,28 +152,50 @@ struct AssistantPage: View {
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("说说想剪什么…", text: $draft, axis: .vertical)
                     .textFieldStyle(.plain)
+                    .font(InstrumentTypography.body)
+                    .foregroundStyle(InstrumentColor.bone.color)
                     .lineLimit(1...4)
                     .focused($composerFocused)
-                    .padding(10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color.black.opacity(0.25))
-                    )
+                    .padding(.vertical, 7)
                 Button {
                     send()
                 } label: {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 26))
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11, weight: .bold))
+                        .frame(width: 16, height: 14)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(InstrumentPrimaryButtonStyle(compact: true))
                 .disabled(!canSend)
+                .help("发送")
             }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4)
+            .background(
+                InstrumentSurfaceBackground(
+                    kind: .recessed,
+                    cornerRadius: 10
+                )
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        composerFocused
+                            ? InstrumentColor.mercury.color(opacity: 0.55)
+                            : InstrumentColor.edgeLight.color(opacity: 0.3),
+                        lineWidth: composerFocused ? 1.4 : 1
+                    )
+            }
+            .animation(InstrumentMotion.selection, value: composerFocused)
             Text(composerNote)
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+        .background(InstrumentColor.hideDeep.color)
         .overlay(alignment: .top) {
             Rectangle().fill(EditorPalette.stroke).frame(height: 1)
         }
@@ -261,10 +318,32 @@ struct AssistantPage: View {
 }
 
 extension AssistantPage {
+    /// Starter prompts only prefill existing controls. They never send a
+    /// request or touch the timeline; the user still confirms through the
+    /// normal send action.
+    func applyWelcomeSuggestion(_ suggestion: AssistantWelcomeSuggestion) {
+        let prefill = suggestion.action.prefill
+        mode = prefill.mode
+        if let agentMode = prefill.agentMode { self.agentMode = agentMode }
+        if let template = prefill.template { self.template = template }
+        if let title = prefill.title { self.title = title }
+        if let theme = prefill.theme { self.theme = theme }
+        draft = prefill.draft
+        composerFocused = true
+    }
+
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("生成设置")
-                .font(.system(size: 11, weight: .semibold))
+            HStack(alignment: .firstTextBaseline) {
+                Text("生成设置")
+                    .font(InstrumentTypography.section)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                Spacer()
+                Text("CONSOLE / 01")
+                    .font(InstrumentTypography.mono(9, weight: .semibold))
+                    .tracking(1.2)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+            }
             Picker("方式", selection: $mode) {
                 ForEach(PageMode.allCases, id: \.self) { value in
                     Text(value.rawValue).tag(value)
@@ -272,6 +351,7 @@ extension AssistantPage {
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
+            .tint(EditorPalette.accent)
             if mode == .agent {
                 agentControls
             } else if mode == .template {
@@ -283,33 +363,48 @@ extension AssistantPage {
                 freeControls
             }
             HStack {
-                Text("时长").font(.system(size: 10))
+                Text("时长")
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
                 Slider(value: $duration, in: 5...90, step: 5)
+                    .controlSize(.small)
+                    .tint(EditorPalette.accent)
                 Text("\(Int(duration))s")
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.bone.color)
             }
             Divider().overlay(EditorPalette.stroke)
             VStack(alignment: .leading, spacing: 4) {
                 Text("选中片段")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(InstrumentTypography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(InstrumentColor.linen.color)
                 Text(model.selectedClipDescription)
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
                     .lineLimit(2)
                 Button("只重剪这一段") {
                     model.recutSelectedSegmentFromAssistant()
                 }
-                .controlSize(.small)
+                .buttonStyle(InstrumentSecondaryButtonStyle())
                 .disabled(!model.canRecutSelectedSegment)
             }
             Divider().overlay(EditorPalette.stroke)
-            Text("\(model.assetURLs.count) 个素材")
-                .font(.system(size: 10))
-                .foregroundStyle(EditorPalette.secondaryText)
+            HStack(spacing: 6) {
+                InstrumentLamp(
+                    color: InstrumentColor.phosphor,
+                    isOn: !model.assetURLs.isEmpty,
+                    size: 5
+                )
+                Text("\(model.assetURLs.count) 个素材")
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+            }
             Spacer()
         }
         .padding(16)
-        .background(EditorPalette.panel)
+        .tint(EditorPalette.accent)
+        .background(InstrumentColor.hideBase.color)
     }
 
     @ViewBuilder
@@ -320,9 +415,12 @@ extension AssistantPage {
             }
         }
         .controlSize(.small)
+        .font(InstrumentTypography.caption)
         TextField("片头标题", text: $title)
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.small)
+            .textFieldStyle(.plain)
+            .font(InstrumentTypography.caption)
+            .foregroundStyle(InstrumentColor.bone.color)
+            .instrumentInputChrome()
         if template.needsNarration {
             Picker("口播素材", selection: $talkID) {
                 Text("未选择").tag(AssetID?.none)
@@ -331,9 +429,12 @@ extension AssistantPage {
                 }
             }
             .controlSize(.small)
+            .font(InstrumentTypography.caption)
             TextField("主播名字条（可空）", text: $hostName)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
+                .textFieldStyle(.plain)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .instrumentInputChrome()
         }
         Picker("背景音乐（可空）", selection: $musicID) {
             Text("无").tag(AssetID?.none)
@@ -342,35 +443,50 @@ extension AssistantPage {
             }
         }
         .controlSize(.small)
+        .font(InstrumentTypography.caption)
         if template == .promo {
             TextField("宣传语（可空）", text: $tagline)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
+                .textFieldStyle(.plain)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .instrumentInputChrome()
         }
         Toggle("标题逐字出现", isOn: $typewriterTitle)
             .controlSize(.small)
+            .toggleStyle(.switch)
+            .font(InstrumentTypography.caption)
+            .tint(InstrumentColor.phosphor.color)
         if template.needsNarration {
             Toggle("生成口播字幕", isOn: $subtitles)
                 .controlSize(.small)
+                .toggleStyle(.switch)
+                .font(InstrumentTypography.caption)
+                .tint(InstrumentColor.phosphor.color)
             if musicID != nil {
                 Toggle("口播时压低音乐", isOn: $duckMusic)
                     .controlSize(.small)
+                    .toggleStyle(.switch)
+                    .font(InstrumentTypography.caption)
+                    .tint(InstrumentColor.phosphor.color)
             }
         }
         commonStyleControls
         Text("模板生成不需要 key。")
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
+            .font(InstrumentTypography.caption)
+            .foregroundStyle(InstrumentColor.smoke.color)
     }
 
     @ViewBuilder
     private var freeControls: some View {
         Text("模型：\(settings.kind.displayName) · \(settings.model)")
-            .font(.system(size: 9))
-            .foregroundStyle(EditorPalette.tertiaryText)
+            .font(InstrumentTypography.mono(10))
+            .foregroundStyle(InstrumentColor.smoke.color)
         TextField("主题 / 提示词", text: $theme, axis: .vertical)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.plain)
+            .font(InstrumentTypography.caption)
+            .foregroundStyle(InstrumentColor.bone.color)
             .lineLimit(2...4)
+            .instrumentInputChrome()
         commonStyleControls
     }
 
@@ -382,12 +498,14 @@ extension AssistantPage {
                 }
             }
             .controlSize(.small)
+            .font(InstrumentTypography.caption)
             Picker("节奏", selection: $pacing) {
                 ForEach(EditPacing.allCases, id: \.self) { value in
                     Text(value.rawValue).tag(value)
                 }
             }
             .controlSize(.small)
+            .font(InstrumentTypography.caption)
         }
     }
 }

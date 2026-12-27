@@ -48,65 +48,147 @@ struct OnboardingOverlay: View {
         )
     ]
 
+    private let tickHeights: [CGFloat] = [4, 7, 5, 9, 11, 9, 5, 7, 4]
+
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55)
+            Color.black.opacity(0.6)
                 .ignoresSafeArea()
-            VStack(spacing: 16) {
-                Image(systemName: steps[step].icon)
-                    .font(.system(size: 30))
-                    .foregroundStyle(EditorPalette.accent)
-                Text(steps[step].title)
-                    .font(.system(size: 17, weight: .semibold))
-                Text(steps[step].detail)
-                    .font(.system(size: 12))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(EditorPalette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
+            card
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            HStack(alignment: .center, spacing: 14) {
+                stepPlate
+                titleColumn
+            }
+            Text(steps[step].detail)
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.linen.color)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+            footer
+        }
+        .padding(22)
+        .frame(width: 420)
+        .background(
+            InstrumentSurfaceBackground(
+                kind: .chassis,
+                cornerRadius: InstrumentMetric.radiusDialog,
+                grain: true
+            )
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusDialog,
+                style: .continuous
+            )
+            .strokeBorder(EditorPalette.stroke, lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.5), radius: 24, y: 10)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            AgentOrbMark(size: 18)
+            Text("NUCLEUS / QUICK START")
+                .font(InstrumentTypography.mono(10, weight: .semibold))
+                .tracking(1.5)
+                .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.82))
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var stepPlate: some View {
+        VStack(spacing: 8) {
+            Image(systemName: steps[step].icon)
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(InstrumentColor.mercury.color)
+                .frame(width: 78, height: 66)
+                .background(
+                    InstrumentSurfaceBackground(
+                        kind: .recessed,
+                        cornerRadius: 10
+                    )
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            InstrumentColor.mercury.color(opacity: 0.24),
+                            lineWidth: 1
+                        )
+                }
+            calibrationTicks
+        }
+    }
+
+    private var calibrationTicks: some View {
+        HStack(spacing: 3) {
+            ForEach(tickHeights.indices, id: \.self) { index in
+                Capsule()
+                    .fill(
+                        index == tickHeights.count / 2
+                            ? InstrumentColor.mercury.color
+                            : InstrumentColor.brassLo.color
+                    )
+                    .frame(width: 1.5, height: tickHeights[index])
+            }
+        }
+        .frame(height: 11)
+        .accessibilityHidden(true)
+    }
+
+    private var titleColumn: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(steps[step].title)
+                .font(InstrumentTypography.title)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(steps.indices, id: \.self) { index in
                         Circle()
                             .fill(
                                 index == step
-                                    ? EditorPalette.accent
-                                    : Color.white.opacity(0.2)
+                                    ? InstrumentColor.mercury.color
+                                    : InstrumentColor.bone.color(opacity: 0.22)
                             )
                             .frame(width: 6, height: 6)
                     }
                 }
-                HStack {
-                    Button("跳过") {
-                        model.completeOnboarding()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(EditorPalette.tertiaryText)
-                    Spacer()
-                    if step > 0 {
-                        Button("上一步") {
-                            step -= 1
-                        }
-                    }
-                    Button(step == steps.count - 1 ? "开始使用" : "下一步") {
-                        if step == steps.count - 1 {
-                            model.completeOnboarding()
-                        } else {
-                            step += 1
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(EditorPalette.accent)
+                Text("步骤 \(step + 1) / \(steps.count)")
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Button("跳过") {
+                model.completeOnboarding()
+            }
+            .buttonStyle(InstrumentQuietButtonStyle())
+            Spacer(minLength: 0)
+            if step > 0 {
+                Button("上一步") {
+                    step -= 1
+                }
+                .buttonStyle(InstrumentSecondaryButtonStyle())
+            }
+            Button(step == steps.count - 1 ? "开始使用" : "下一步") {
+                if step == steps.count - 1 {
+                    model.completeOnboarding()
+                } else {
+                    step += 1
                 }
             }
-            .padding(22)
-            .frame(width: 420)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(EditorPalette.panelRaised)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(EditorPalette.stroke)
-            )
+            .buttonStyle(InstrumentPrimaryButtonStyle())
         }
     }
 }

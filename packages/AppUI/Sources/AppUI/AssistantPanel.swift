@@ -24,33 +24,47 @@ struct AssistantPanel: View {
                         Button("验证并连接 DeepSeek…") {
                             showsSettings = true
                         }
-                        .controlSize(.small)
+                        .buttonStyle(InstrumentSecondaryButtonStyle())
                     }
                     briefControls
                     generateButton
                     if let stage = model.assistantStage {
-                        Text(stage)
-                            .font(.system(size: 10))
-                            .foregroundStyle(EditorPalette.secondaryText)
+                        HStack(spacing: 7) {
+                            AgentOrbMark(size: 18)
+                            Text(stage)
+                                .font(InstrumentTypography.caption)
+                                .foregroundStyle(InstrumentColor.linen.color)
+                        }
                     }
                     if let error = model.assistantError {
                         Text(error)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.red.opacity(0.9))
+                            .font(InstrumentTypography.caption)
+                            .foregroundStyle(InstrumentColor.danger.color)
+                            .padding(9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(
+                                    cornerRadius: InstrumentMetric.radiusCard,
+                                    style: .continuous
+                                )
+                                .fill(InstrumentColor.hideBase.color)
+                            )
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let candidate = model.assistantCandidate {
                         candidateCard(candidate)
                     }
                     Text(footnote)
-                        .font(.system(size: 9))
-                        .foregroundStyle(EditorPalette.tertiaryText)
+                        .font(InstrumentTypography.caption)
+                        .foregroundStyle(InstrumentColor.smoke.color)
+                        .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(12)
             }
         }
-        .background(EditorPalette.panel)
+        .background(InstrumentColor.hideDeep.color)
+        .tint(EditorPalette.accent)
         .sheet(isPresented: $showsSettings) {
             LLMSettingsView(
                 store: settings,
@@ -61,50 +75,72 @@ struct AssistantPanel: View {
     }
 
     private var header: some View {
-        HStack {
-            Image(systemName: "sparkles")
-                .foregroundStyle(EditorPalette.accent)
-            Text("AI 助手")
-                .font(.system(size: 12, weight: .semibold))
+        HStack(spacing: 9) {
+            AgentOrbView(activity: model.agentOrbActivity, size: 20)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("AI 助手")
+                    .font(InstrumentTypography.title)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                Text("NUCLEUS")
+                    .font(InstrumentTypography.mono(9, weight: .semibold))
+                    .tracking(1.3)
+                    .foregroundStyle(InstrumentColor.phosphor.color(opacity: 0.76))
+            }
             Spacer()
             Button {
                 showsSettings = true
             } label: {
                 Image(systemName: "gearshape")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 15, height: 15)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(InstrumentQuietButtonStyle())
             .help("连接 DeepSeek 与 API key")
             Button {
                 model.showsAssistant = false
             } label: {
                 Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 15, height: 15)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(InstrumentQuietButtonStyle())
+            .help("关闭 AI 助手")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 7)
     }
 
     private var providerRow: some View {
-        HStack {
+        HStack(spacing: 6) {
+            InstrumentLamp(
+                color: settings.isReady
+                    ? InstrumentColor.success
+                    : InstrumentColor.warning,
+                isOn: settings.isReady,
+                size: 5
+            )
             Text("DeepSeek")
-                .font(.system(size: 10, weight: .medium))
+                .font(InstrumentTypography.mono(10, weight: .semibold))
+                .foregroundStyle(InstrumentColor.linen.color)
             Spacer()
             Text(keyStatus)
-                .font(.system(size: 9))
+                .font(InstrumentTypography.caption)
                 .foregroundStyle(
                     settings.isReady
-                        ? EditorPalette.tertiaryText
-                        : Color.orange
+                        ? InstrumentColor.smoke.color
+                        : InstrumentColor.warning.color
                 )
+                .lineLimit(1)
         }
     }
 
     private var briefControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("主题 / 提示词", text: $theme)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
+                .textFieldStyle(.plain)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.bone.color)
+                .instrumentInputChrome()
             HStack {
                 Picker("风格", selection: $style) {
                     ForEach(EditStyle.allCases, id: \.self) { value in
@@ -119,13 +155,17 @@ struct AssistantPanel: View {
                 }
                 .controlSize(.small)
             }
+            .font(InstrumentTypography.caption)
             HStack {
                 Text("时长")
-                    .font(.system(size: 10))
-                    .foregroundStyle(EditorPalette.secondaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
                 Slider(value: $duration, in: 5...90, step: 5)
+                    .controlSize(.small)
+                    .tint(EditorPalette.accent)
                 Text("\(Int(duration))s")
-                    .font(.system(size: 10, design: .monospaced))
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.bone.color)
             }
         }
     }
@@ -156,9 +196,9 @@ struct AssistantPanel: View {
                 Text(model.assistantStage == nil ? "生成剪辑" : "生成中…")
                 Spacer()
             }
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.small)
+        .buttonStyle(InstrumentPrimaryButtonStyle())
         .disabled(!canGenerate)
     }
 
@@ -180,34 +220,41 @@ struct AssistantPanel: View {
     }
 
     private func candidateCard(_ candidate: AssistantCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(candidate.plan.name)
-                .font(.system(size: 11, weight: .semibold))
+                .font(InstrumentTypography.section)
+                .foregroundStyle(InstrumentColor.bone.color)
             Text("\(candidate.provider) · \(candidate.model)")
-                .font(.system(size: 9))
-                .foregroundStyle(EditorPalette.tertiaryText)
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
             Text(candidate.summary)
-                .font(.system(size: 10))
+                .font(InstrumentTypography.body)
+                .foregroundStyle(InstrumentColor.bone.color)
             if candidate.storyboardFrames > 0 {
                 Text("模型看过 \(candidate.storyboardFrames) 帧 storyboard")
-                    .font(.system(size: 9))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
             if !candidate.gateFailures.isEmpty {
                 Text(candidate.gateFailures.joined(separator: "；"))
-                    .font(.system(size: 9))
-                    .foregroundStyle(.orange)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.danger.color)
             }
             Button("应用到时间轴") {
                 model.applyAssistantCandidate()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(InstrumentPrimaryButtonStyle())
         }
-        .padding(9)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white.opacity(0.05))
-        )
+        .padding(10)
+        .background {
+            let shape = RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusCard,
+                style: .continuous
+            )
+            shape.fill(InstrumentColor.hideBase.color)
+                .overlay {
+                    shape.strokeBorder(EditorPalette.stroke, lineWidth: 1)
+                }
+        }
     }
 }

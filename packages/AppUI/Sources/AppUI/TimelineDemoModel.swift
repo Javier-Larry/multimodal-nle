@@ -11,6 +11,9 @@ import TimelineCore
 /// project directly, so the on-screen result is the real edit semantics.
 @MainActor
 public final class TimelineDemoModel: ObservableObject {
+    static let seedAssistantGreeting =
+        "把素材导入媒体池，然后告诉我要做什么。首次使用请先在右上角设置里验证并连接 DeepSeek。"
+
     public internal(set) var sequenceID: SequenceID
     public internal(set) var videoTrackID: TrackID
     public internal(set) var audioTrackID: TrackID
@@ -72,7 +75,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,
-            text: "把素材导入媒体池，然后告诉我要做什么。首次使用请先在右上角设置里验证并连接 DeepSeek。"
+            text: TimelineDemoModel.seedAssistantGreeting
         )
     ]
 

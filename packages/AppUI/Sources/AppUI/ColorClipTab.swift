@@ -96,7 +96,9 @@ struct ColorClipTab: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 10, weight: .medium))
+                .font(InstrumentTypography.caption.weight(.medium))
+                .foregroundStyle(InstrumentColor.linen.color)
+                .lineLimit(1)
             InspectorSlider("R", range: range, value: color.red) {
                 onChange($0, color.green, color.blue)
             }
@@ -148,6 +150,7 @@ struct ColorClipTab: View {
             )
             .toggleStyle(.switch)
             .controlSize(.small)
+            .tint(InstrumentColor.mercury.color)
             if let secondary {
                 InspectorSlider(
                     "色相中心",
@@ -209,6 +212,7 @@ struct ColorClipTab: View {
                 )
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .tint(InstrumentColor.mercury.color)
                 InspectorSlider(
                     "二级曝光",
                     range: -2...2,
@@ -332,18 +336,18 @@ struct ColorClipTab: View {
     private var lutSection: some View {
         InspectorSection("LUT") {
             TextField("/path/to/look.cube", text: $lutPath)
-                .textFieldStyle(.roundedBorder)
-                .font(.system(size: 10, design: .monospaced))
+                .textFieldStyle(.plain)
+                .font(InstrumentTypography.mono(11, weight: .regular))
+                .foregroundStyle(InstrumentColor.bone.color)
+                .instrumentInputChrome()
             Stepper("网格 \(lutGrid)", value: $lutGrid, in: 2...64)
-                .font(.system(size: 11))
+                .font(InstrumentTypography.caption)
             InspectorSlider("强度", range: 0...1, value: lutStrength) { lutStrength = $0 }
             HStack {
                 Button("应用") {
                     applyLUT()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(EditorPalette.accent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle(compact: true))
                 Button("清除") {
                     model.setSelectedClipLUT(nil)
                 }
@@ -352,8 +356,8 @@ struct ColorClipTab: View {
             }
             if let lut = clip.lut {
                 Text(lut.path)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(InstrumentTypography.readoutSmall)
+                    .foregroundStyle(InstrumentColor.smoke.color)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }

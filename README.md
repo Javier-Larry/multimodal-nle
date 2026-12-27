@@ -10,7 +10,7 @@ and undo with one step.
 > signed `.app` download yet. See [Known limitations](#known-limitations) and
 > [How to run](#how-to-run).
 
-![Multimodal NLE AI page, with the DeepSeek connection prompt](docs/assets/deepseek-preview.png)
+![Nucleus AI welcome page: a cool-lit faceted agent in a dark instrument well, set in an oiled-hide workspace with restrained brass details](docs/assets/nucleus-ai.webp)
 
 ## What makes it different
 
@@ -24,10 +24,32 @@ and undo with one step.
 - **Search is part of editing.** The agent can call DeepSeek web search
   (through a restricted host tool) to research a product or a reference, then
   turn the result into timeline edits.
-- **A real NLE underneath.** A native AVFoundation + Metal compositor, four
+- **A real NLE underneath.** A native AVFoundation + Metal compositor, five
   work pages, more than 40 editing tools, colour/LUT/key/masks, keyframes,
   audio automation, subtitles, interchange and delivery checks. The AI is not a
   separate toy pipeline.
+
+## The interface
+
+The UI follows a restrained Atomic-Age instrument direction: oiled-hide
+surfaces, small brass and brushed-aluminium hardware, bone typography, and one
+cool-lit faceted agent. The five workspaces keep their existing pane layout and
+controls. On the AI page, **Nucleus** is a canvas-drawn icosahedron framed by a
+fixed brass calibration ring. It slowly rotates and breathes, speeds up while
+the agent is working or streaming, dims to amber on an error, pauses when the
+window is inactive or scrolled out of view, and freezes to a composed still
+when Reduce Motion is enabled. Only one orb is live at a time: the welcome hero
+before the first request, then the header orb; secondary slots use the static
+facet mark.
+
+The images below are real captures at the app's minimum 1360×860 window using
+demo data; DeepSeek is not connected in these captures.
+
+| Project browser | Edit workspace |
+|---|---|
+| ![Leather startup browser with Nucleus nameplate and contact-sheet recent projects](docs/assets/nucleus-browser.webp) | ![Edit workspace with hide-and-metal viewer, inspector and timeline](docs/assets/nucleus-edit.webp) |
+| Colour | Delivery |
+| ![Colour workspace with monitor glass, signal chain and real scopes](docs/assets/nucleus-color.webp) | ![Delivery page with cadmium export action and flight-log history](docs/assets/nucleus-deliver.webp) |
 
 ## Requirements
 
@@ -103,7 +125,7 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   slide / slip / ripple, markers, track flags, nested sequence references,
   transforms, blend modes, transitions, speed, keyframes, audio automation,
   colour, LUTs, chroma key, masks, text and image layers, migration.
-- **Editor**: four-page shell (剪辑 / 音频 / 调色 / 交付), media pool, timeline
+- **Editor**: five-page shell (剪辑 / 音频 / 调色 / 交付 / AI 对话), media pool, timeline
   with real thumbnails and audio peaks, viewer tools, inspector, scopes,
   project browser, autosave, export queue, relinking, help and onboarding.
 - **AI**: DeepSeek theme and instruction planners, a server-validated edit plan

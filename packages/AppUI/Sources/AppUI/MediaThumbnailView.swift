@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 
 /// Async first-frame thumbnail for media pool cards and the color strip.
+/// Only real decoded frames are shown; the placeholder is a dark glass well.
 struct MediaThumbnailView: View {
     let url: URL
     var time: Double = 0.2
@@ -10,15 +11,15 @@ struct MediaThumbnailView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.35)
+            InstrumentColor.recess.color
             if let image {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFill()
             } else {
                 Image(systemName: "film")
-                    .font(.system(size: 18))
-                    .foregroundStyle(EditorPalette.tertiaryText)
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(InstrumentColor.smoke.color)
             }
         }
         .clipped()

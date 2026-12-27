@@ -1,13 +1,93 @@
 # App UI — spec
 
-Status: Resolve-style shell plus CapCut-style icon/direct-manipulation pass.
-SwiftUI chrome, AppKit timeline, four pages, media pool with a sequence list,
-inspector, preview transform overlay, color scopes, deliver page, project
-browser, nested-sequence breadcrumb, onboarding.
+Status: Resolve-style shell plus CapCut-style icon/direct-manipulation pass,
+finished in the Nucleus hide/brass instrument visual system. SwiftUI chrome,
+AppKit timeline, five pages, media pool with a sequence list, inspector,
+preview transform overlay, color scopes, deliver page, project browser,
+nested-sequence breadcrumb, onboarding.
 
 The UI is a client of the L1/L2 APIs. It never mutates project state directly:
 every control calls a `TimelineDemoModel` method, which applies an L1 operation
 with snapshot undo and rebuilds the preview.
+
+## Visual system — Nucleus
+
+The visual language is a restrained Atomic-Age instrument bench: dark oiled
+hide, a little brass and brushed aluminium for real hardware, bone typography,
+and one cool-lit faceted agent. The palette, type ramp, radii and motion tokens
+live in `DesignSystem/InstrumentTokens.swift`; `EditorPalette` (SwiftUI) and
+`Palette` (AppKit, used by the custom timeline) are facades over that single
+source.
+
+- **Surfaces**: dark hide chassis / raised cards / recessed grooves, and
+  near-black glass for the viewer and scopes. A generated seamless hide grain
+  (`tools/generate-hide-grain.py` → `Resources/Materials/hide-grain.png`) is
+  tiled only on large static chassis surfaces. Lists, cards, curve editors,
+  timelines and video/scopes never get grain. Rare stitched seams: the page
+  switcher rail and the media-pool header.
+- **Metal**: brass is limited to small functional pieces (nameplates, button
+  rims, the agent's calibration bezel); silver is used for native slider/rail
+  hardware. No large brass panels, screws, fake knobs or animated sheen. The
+  Material views use static gradients and 1pt highlights.
+- **Text and roles**: bone `#F2E9D8`, linen `#C9B797`, smoke `#A6947A` on hide;
+  cadmium `#F3A64D` for the one primary action/export/playhead with dark ink;
+  phosphor `#7CE8C5` for the agent, real measurements and connected/streaming
+  signals; mercury `#82B8FF` for selection and focus. Body/role contrast is
+  checked in `InstrumentTokensTests` (≥4.5:1; brass engraving only on the
+  allowed brass faces). `InstrumentTypography` supplies display 28/34, title
+  15/20, section 12/16, body 12/17, caption 11/15 and monospaced readouts.
+- **Controls**: `InstrumentPrimaryButtonStyle`,
+  `InstrumentSecondaryButtonStyle` and `InstrumentQuietButtonStyle` cover the
+  common actions. Buttons keep the original control identity and text label;
+  native Picker/Slider/Toggle behaviour stays native. Disabled and pressed
+  states, button semantics and tooltips are preserved; the shared instrument
+  and editor button styles draw a mercury focus ring when keyboard focus is
+  present. Native pickers/sliders keep their native focus behaviour.
+
+### Nucleus orb
+
+The agent is a 12-vertex / 30-edge / 20-face icosahedron, projected in pure
+Swift (camera 4.2, 36° FOV, depth-sorted faces, hidden-edge ghosts) and painted
+in `AgentOrbPainter`: deep cobalt faces, a hot white core, mercury orbit arcs
+and phosphor edges. A fixed, muted brass calibration ring and dark well mount
+the 152pt welcome orb. Larger orbs draw orbits and edge bloom; compact 20/24pt
+live orbs use a simplified crystal without them. Only the 152pt welcome hero
+and the 24pt chat header (or 20pt AI panel header) are live; each surface has at
+most one live orb. Stage rows, toolbar, browser, AI page-switcher and the static
+header mark in the welcome state use the non-animated `AgentOrbMark`.
+
+`TimelineDemoModel.agentOrbActivity` derives four states only from real flags:
+`idle` (nothing running), `working` (agent/assistant stage, no streamed text),
+`streaming` (streamed text exists) and `attention` (agent/assistant error).
+Rates are ~0.06 / 0.16 / 0.24 / 0.03 rev/s with breath 0.16 / 0.26 / 0.38 /
+0.12 Hz; speed and glow ease over 250ms and phase is integrated, so activity
+changes do not jump. The live orb runs at 30fps when idle/attention and 60fps
+while working/streaming; the welcome hero is always an idle 30fps view, while
+the live header/panel orb switches to 60fps for working/streaming.
+`AgentOrbVisibilityProbe` gates ticks on app active and unhidden, window visible
+and not miniaturized and unoccluded, and a non-empty clipped visible rect; the
+pure `AgentOrbRunGate` also covers hidden-app, miniaturized-window and Reduce
+Motion cases. Reduce Motion draws the fixed still pose; Reduce Transparency
+skips edge glow and inner-light layers. Decorative orbs are hidden from
+accessibility; the welcome hero has an “AI 助手” label and stage text remains
+the source of truth.
+
+The **AI welcome state** is view-only: when the message list is exactly the
+seeded assistant greeting and no stage, error, stream, plan, candidate or review
+exists, the existing chat scroll shows the orb hero, “今天，想剪出什么？” and
+three mode-aware starter chips instead of the greeting bubble. Chips only
+prefill existing mode/instruction/template controls and focus the composer;
+they never send a request, call a model or touch the timeline. The model seed is
+unchanged.
+
+### Layout invariants
+
+This pass is visual only. The five pages, toolbar → page → status → page
+switcher stack, HSplitView pane order/min widths, control identities/actions,
+and timeline geometry remain unchanged. `CanvasLayout` constants, row rects,
+header hit rects and drag/snap/hit-test math are untouched; the timeline only
+adopts the warm palette, outlined track badges and dark inlay buttons. Fonts
+inside dense canvas labels keep their 9–10pt sizes so geometry cannot drift.
 
 ## Pages
 
@@ -50,7 +130,8 @@ effects libraries, and node graphs are intentionally absent.
 - 16:9 AVPlayer surface, message overlay for unavailable preview.
 - Transport: jump to start, −1s, play/pause (space), +1s, scrub, timecode
   `HH:MM:SS:FF` at the project frame rate.
-- No fake audio meters; real metering needs an `AVAudioEngine` tap later.
+- No fake audio meters: the transport shows real peak levels from the
+  `AVAudioEngine` tap while playback is active.
 
 ## Timeline
 
@@ -176,17 +257,23 @@ effects libraries, and node graphs are intentionally absent.
 - Preset picker (抖音 / 小红书 / YouTube / B站 / 视频号 / ProRes), output path.
 - Export goes through `SequenceExporter`; progress and cancel update the current
   job.
-- Export history is in-memory (last 10 jobs). A persistent render queue is later.
+- Export queue and history persist across launches; interrupted exports reload
+  as failed with their original reason.
 
 ## AI conversation page
 
 - The toolbar AI button opens the dedicated **AI 对话** page (fifth page).
+- Until the first request, the chat scroll shows the Nucleus welcome state
+  (152pt orb, calibration ring, headline and three mode-aware starter chips)
+  instead of the seeded greeting bubble. Starter chips only prefill existing
+  controls and focus the composer; they never send, apply or mutate the model.
 - Left: chat history with user/assistant bubbles, generation stage, candidate
   summary, apply button. Right: provider picker, model/key settings, theme,
   style, pacing, duration, media count.
-- Local mode works without a key; template mode is always local. Cloud mode in
-  free-theme mode and 剪辑指令 mode is disabled until Keychain has a key. Errors
-  are shown verbatim; nothing is applied without the button.
+- The preview is DeepSeek-only. Template mode is local and needs no key; free
+  theme and 剪辑指令 modes stay disabled until a DeepSeek key is verified and
+  connected in Keychain. Errors are shown verbatim; nothing is applied without
+  the button.
 - Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
   narration templates, optionally pick imported music, set title/host/tagline/
   style/pacing/duration, and toggle typewriter titles, subtitles, and music

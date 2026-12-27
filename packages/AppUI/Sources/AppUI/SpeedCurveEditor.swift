@@ -12,6 +12,7 @@ struct SpeedCurveEditor: View {
     var body: some View {
         GeometryReader { geometry in
             Canvas { context, size in
+                drawReference(context: &context, size: size)
                 let path = Path { path in
                     for index in values.indices {
                         let point = point(
@@ -28,7 +29,7 @@ struct SpeedCurveEditor: View {
                 }
                 context.stroke(
                     path,
-                    with: .color(EditorPalette.accent),
+                    with: .color(InstrumentColor.mercury.color),
                     lineWidth: 1.5
                 )
                 for index in values.indices {
@@ -45,7 +46,7 @@ struct SpeedCurveEditor: View {
                             height: 6
                         )
                     )
-                    context.fill(dot, with: .color(.white))
+                    context.fill(dot, with: .color(InstrumentColor.bone.color))
                 }
             }
             .contentShape(Rectangle())
@@ -60,13 +61,31 @@ struct SpeedCurveEditor: View {
             )
         }
         .frame(height: 86)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.black.opacity(0.22))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(EditorPalette.stroke)
-                )
+        .instrumentSurface(.monitor, cornerRadius: 6)
+    }
+
+    /// Faint 1× reference line so the five points can be read against normal
+    /// speed without changing the drag coordinate mapping.
+    private func drawReference(
+        context: inout GraphicsContext,
+        size: CGSize
+    ) {
+        let normalized = (1.0 - minimum) / (maximum - minimum)
+        let referenceY = size.height * (1 - min(max(normalized, 0), 1))
+        var line = Path()
+        line.move(to: CGPoint(x: 0, y: referenceY))
+        line.addLine(to: CGPoint(x: size.width, y: referenceY))
+        context.stroke(
+            line,
+            with: .color(InstrumentColor.bone.color(opacity: 0.16)),
+            style: StrokeStyle(lineWidth: 0.5, dash: [3, 3])
+        )
+        context.draw(
+            Text("1×")
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .foregroundColor(InstrumentColor.smoke.color),
+            at: CGPoint(x: size.width - 14, y: referenceY - 7),
+            anchor: .trailing
         )
     }
 

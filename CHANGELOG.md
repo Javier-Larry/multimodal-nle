@@ -21,6 +21,30 @@ Notable changes are documented here. This is a preview; the version is
 - The edit-agent transcript now compacts old tool results and assistant prose
   locally when `contextCharacterBudget` is exceeded. The outcome, candidate
   cards, and plan cards report compaction count and characters saved.
+- The app now has the **Nucleus** visual system: oiled-hide chassis, restrained
+  brass/aluminium hardware, shared design tokens, a real 3D-projected glowing
+  icosahedron agent, and a redesigned AI welcome state with mode-aware starter
+  prompts that only prefill the composer. The orb rotates and breathes with
+  real idle/working/streaming/attention states and pauses off-screen or inactive.
+- Project browser, all five workspaces, the AI side panel, settings, onboarding,
+  help, text/sticker sheets and the custom AppKit timeline now share the same
+  material and typography language. Real app captures live under
+  `docs/assets/nucleus-*.webp`.
+
+### Changed
+
+- The timeline keeps its geometry and hit regions, but adopts the warm shell
+  palette, outlined track badges, mercury selection and cadmium playhead.
+- The project browser footer now describes the cloud-first product accurately
+  (DeepSeek intent generation, deterministic local timeline execution). The
+  preview hero calls out the Nucleus agent instead of showing a blank chat.
+- Audio fader gain is displayed as 0–100% while still committing the same
+  clamped linear value to the timeline.
+
+### Fixed
+
+- The colour page effect chain no longer lights the grade stage when no clip is
+  selected.
 
 ## [0.1.0-preview.0] - 2026-12-26
 

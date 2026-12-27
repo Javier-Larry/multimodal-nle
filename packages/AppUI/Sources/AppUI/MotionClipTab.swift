@@ -40,7 +40,7 @@ struct MotionClipTab: View {
                 }
             }
             .pickerStyle(.menu)
-            .font(.system(size: 11))
+            .font(InstrumentTypography.caption)
 
             if let track = model.animationTrack(for: property) {
                 KeyframeCurveEditor(
@@ -69,11 +69,8 @@ struct MotionClipTab: View {
                     model.addKeyframe(for: property)
                 } label: {
                     Label("在播放头打关键帧", systemImage: "diamond.fill")
-                        .font(.system(size: 10))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(EditorPalette.accent)
-                .controlSize(.small)
+                .buttonStyle(InstrumentPrimaryButtonStyle(compact: true))
                 Button {
                     guard let selectedIndex else { return }
                     model.removeKeyframe(for: property, at: selectedIndex)
@@ -109,25 +106,36 @@ struct MotionClipTab: View {
                 } label: {
                     HStack {
                         Image(systemName: "diamond.fill")
-                            .font(.system(size: 7))
+                            .font(.system(size: 8))
                         Text(String(format: "%.2fs", seconds(keyframe.time)))
+                            .lineLimit(1)
                         Spacer()
                         Text(String(format: "%.2f", keyframe.value))
+                            .lineLimit(1)
                     }
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(InstrumentTypography.readoutSmall)
                     .foregroundStyle(
                         selectedIndex == index
-                            ? EditorPalette.accent
-                            : EditorPalette.secondaryText
+                            ? InstrumentColor.mercury.color
+                            : InstrumentColor.linen.color
                     )
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
                     .background(
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(
                                 selectedIndex == index
-                                    ? EditorPalette.accentSoft
-                                    : Color.black.opacity(0.15)
+                                    ? InstrumentColor.mercury.color(opacity: 0.16)
+                                    : InstrumentColor.recess.color
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(
+                                selectedIndex == index
+                                    ? InstrumentColor.mercury.color(opacity: 0.45)
+                                    : InstrumentColor.edgeLight.color(opacity: 0.22),
+                                lineWidth: 1
                             )
                     )
                 }
@@ -145,7 +153,7 @@ struct MotionClipTab: View {
                     model.isAnalyzing ? "正在分析…" : "分析并生成防抖关键帧",
                     systemImage: "wand.and.stars"
                 )
-                .font(.system(size: 10))
+                .font(InstrumentTypography.caption)
             }
             .controlSize(.small)
             .disabled(
@@ -163,7 +171,7 @@ struct MotionClipTab: View {
                 Text("自定义矩形").tag(2)
             }
             .pickerStyle(.menu)
-            .font(.system(size: 11))
+            .font(InstrumentTypography.caption)
             if targetMode == 1 {
                 InspectorSlider("X", range: 0...1, value: targetX) { targetX = $0 }
                 InspectorSlider("Y", range: 0...1, value: targetY) { targetY = $0 }
@@ -181,7 +189,7 @@ struct MotionClipTab: View {
                     model.isAnalyzing ? "正在追踪…" : "开始文字追踪",
                     systemImage: "scope"
                 )
-                .font(.system(size: 10))
+                .font(InstrumentTypography.caption)
             }
             .controlSize(.small)
             .disabled(model.isAnalyzing)
@@ -314,7 +322,7 @@ private struct EasingPicker: View {
             }
         }
         .pickerStyle(.menu)
-        .font(.system(size: 10))
+        .font(InstrumentTypography.caption)
         .controlSize(.small)
     }
 }
