@@ -71,9 +71,15 @@ Notable changes are documented here. This is a preview; the version is
 
 - The colour page effect chain no longer lights the grade stage when no clip is
   selected.
+- **主题成片** now owns its generation task on `TimelineDemoModel`, so switching
+  pages does not cancel a running cut. Successful candidates are saved to a
+  local history (last 12) with **查看 / 应用并查看 / 清空** actions; **应用并查看**
+  applies the generated sequence, switches to the edit page and starts playback.
 - **主题成片** text animation for very short subtitle pieces is clamped to the
-  clip duration, and the look/music-fade polish is best-effort, so one invalid
-  animation or audio parameter no longer fails the whole compile.
+  clip duration, with exact zero/duration endpoints for the first and last
+  keyframes so a Double round-trip cannot exceed the clip; the look/music-fade
+  polish is best-effort, so one invalid animation or audio parameter no longer
+  fails the whole compile.
 - **主题成片** no longer rejects a caption because its text is too long for
   the shot. Long lines are split into sequential subtitle clips inside the
   shot, so one verbose line cannot fail the whole generation.

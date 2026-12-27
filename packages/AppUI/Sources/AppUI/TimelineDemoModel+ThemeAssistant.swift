@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import AutoEdit
 import EditTools
 import Foundation
@@ -63,6 +64,19 @@ extension TimelineDemoModel {
         .sorted { $0.name < $1.name }
     }
 
+    /// The generation Task belongs to the model, not to AssistantPage. Leaving
+    /// the AI page must not cancel a running theme cut; only starting another
+    /// generation cancels the previous one.
+    public func startThemeGeneration(_ request: ThemeAssistantRequest) {
+        themeGenerationTask?.cancel()
+        themeGenerationTask = Task { [weak self] in
+            guard let self else { return }
+            await self.generateThemeAssistant(request)
+            guard !Task.isCancelled else { return }
+            self.appendThemeGenerationReply()
+        }
+    }
+
     // swiftlint:disable:next function_body_length
     public func generateThemeAssistant(
         _ request: ThemeAssistantRequest
@@ -119,8 +133,15 @@ extension TimelineDemoModel {
                     Task { @MainActor in self?.assistantStage = text }
                 }
             )
+            guard !Task.isCancelled else { return }
             themeCandidate = candidate
             assistantStage = nil
+            let entry = ThemeHistoryEntry(prompt: request.prompt, candidate: candidate)
+            themeHistory.insert(entry, at: 0)
+            if themeHistory.count > 12 {
+                themeHistory = Array(themeHistory.prefix(12))
+            }
+            ThemeHistoryStore().save(themeHistory)
             if candidate.gateFailures.isEmpty {
                 succeed("主题成片已生成：\(candidate.summary)。")
             } else {
@@ -165,6 +186,35 @@ extension TimelineDemoModel {
     public func discardThemeCandidate() {
         themeCandidate = nil
         assistantError = nil
+    }
+
+    public func restoreThemeHistory(_ entry: ThemeHistoryEntry) {
+        themeCandidate = entry.candidate
+        assistantError = nil
+        appendAssistantMessage(
+            .assistant,
+            "已载入历史候选「\(entry.candidate.title)」：\(entry.candidate.summary)。"
+        )
+    }
+
+    public func applyThemeCandidateAndView() {
+        guard themeCandidate != nil else { return }
+        applyThemeCandidate()
+        guard themeCandidate == nil else { return }
+        page = .edit
+        if !isPlaying {
+            togglePlayback()
+        }
+    }
+
+    public func applyThemeHistoryEntryAndView(_ entry: ThemeHistoryEntry) {
+        themeCandidate = entry.candidate
+        applyThemeCandidateAndView()
+    }
+
+    public func clearThemeHistory() {
+        themeHistory = []
+        ThemeHistoryStore().save([])
     }
 
     static func themeTarget(

@@ -115,10 +115,7 @@ extension AssistantPage {
             apiKey: settings.apiKey,
             allowCloud: settings.cloudAllowed
         )
-        Task {
-            await model.generateThemeAssistant(request)
-            model.appendThemeGenerationReply()
-        }
+        model.startThemeGeneration(request)
     }
 
     private var themeStylePicker: some View {
@@ -170,10 +167,14 @@ extension AssistantPage {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Button("应用为新序列") {
-                    model.applyThemeCandidate()
+                Button("应用并查看") {
+                    model.applyThemeCandidateAndView()
                 }
                 .buttonStyle(InstrumentPrimaryButtonStyle())
+                Button("仅应用") {
+                    model.applyThemeCandidate()
+                }
+                .buttonStyle(InstrumentSecondaryButtonStyle())
                 Button("追加到当前时间线") {
                     model.appendThemeCandidateToCurrentTimeline()
                 }
@@ -183,7 +184,7 @@ extension AssistantPage {
                 }
                 .buttonStyle(InstrumentQuietButtonStyle())
             }
-            Text("应用后可在交付页导出；视频、字幕和配乐都是普通可编辑片段。")
+            Text("应用并查看会跳到剪辑页并开始播放；应用后可在交付页导出。视频、字幕和配乐都是普通可编辑片段。")
                 .font(InstrumentTypography.caption)
                 .foregroundStyle(InstrumentColor.smoke.color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -212,5 +213,79 @@ extension AssistantPage {
         }
         guard !names.isEmpty else { return nil }
         return names.sorted().joined(separator: "、")
+    }
+
+    @ViewBuilder
+    var themeHistorySection: some View {
+        if !model.themeHistory.isEmpty {
+            Divider().overlay(EditorPalette.stroke)
+            HStack(spacing: 8) {
+                Text("成片历史")
+                    .font(InstrumentTypography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(InstrumentColor.linen.color)
+                Text("最近 \(min(model.themeHistory.count, 3)) 条 · 保存在本机")
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.smoke.color)
+                Spacer(minLength: 8)
+                Button("清空") {
+                    model.clearThemeHistory()
+                }
+                .buttonStyle(InstrumentQuietButtonStyle())
+            }
+            ForEach(Array(model.themeHistory.prefix(3))) { entry in
+                themeHistoryRow(entry)
+            }
+        }
+    }
+
+    private func themeHistoryRow(_ entry: ThemeHistoryEntry) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.candidate.title)
+                    .font(InstrumentTypography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(InstrumentColor.bone.color)
+                    .lineLimit(1)
+                Text(entry.prompt)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
+                    .lineLimit(1)
+                Text(
+                    "\(entry.candidate.summary) · "
+                        + entry.createdAt.formatted(date: .numeric, time: .shortened)
+                )
+                .font(InstrumentTypography.readoutSmall)
+                .foregroundStyle(InstrumentColor.smoke.color)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button("查看") {
+                model.restoreThemeHistory(entry)
+            }
+            .buttonStyle(InstrumentSecondaryButtonStyle())
+            Button("应用并查看") {
+                model.applyThemeHistoryEntryAndView(entry)
+            }
+            .buttonStyle(InstrumentPrimaryButtonStyle())
+        }
+        .padding(8)
+        .background {
+            RoundedRectangle(
+                cornerRadius: InstrumentMetric.radiusControl,
+                style: .continuous
+            )
+            .fill(InstrumentColor.hideBase.color)
+            .overlay {
+                RoundedRectangle(
+                    cornerRadius: InstrumentMetric.radiusControl,
+                    style: .continuous
+                )
+                .strokeBorder(
+                    InstrumentColor.edgeLight.color(opacity: 0.3),
+                    lineWidth: 1
+                )
+            }
+        }
     }
 }

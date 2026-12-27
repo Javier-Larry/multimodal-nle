@@ -58,6 +58,13 @@ extension AssistantPage {
                 .buttonStyle(InstrumentSecondaryButtonStyle())
                 .help("重新选择 Only Cut 的目标片段")
             }
+            if mode == .theme, !model.themeHistory.isEmpty {
+                Button("历史 \(model.themeHistory.count)") {
+                    showsDockSettings = true
+                }
+                .buttonStyle(InstrumentQuietButtonStyle())
+                .help("查看主题成片历史")
+            }
             Button(showsDockSettings ? "收起参数" : "参数") {
                 withAnimation(InstrumentMotion.selection) {
                     showsDockSettings.toggle()
@@ -160,7 +167,10 @@ extension AssistantPage {
         case .agent:
             agentDock
         case .theme:
-            themeDock
+            VStack(alignment: .leading, spacing: 12) {
+                themeDock
+                themeHistorySection
+            }
         }
     }
 

@@ -64,6 +64,7 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var assistantCandidate: AssistantCandidate?
     @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
     @Published public internal(set) var themeCandidate: ThemeAssistantCandidate?
+    @Published public internal(set) var themeHistory: [ThemeHistoryEntry] = []
     @Published public internal(set) var autosavedAt: Date?
     @Published public internal(set) var agentCandidates: [AgentEditCandidate] = []
     @Published public internal(set) var agentPlan: AgentEditPlan?
@@ -93,6 +94,7 @@ public final class TimelineDemoModel: ObservableObject {
     var isImportedTimeline = false
 
     var exporter: SequenceExporter?
+    var themeGenerationTask: Task<Void, Never>?
     var playheadTimer: Timer?
     var autosaveTimer: Timer?
     var autosaveStore = AutosaveStore()
@@ -122,6 +124,7 @@ public final class TimelineDemoModel: ObservableObject {
         self.statusMessage = "示例项目已载入。点击片段可选中，拖动画布上的编辑点。"
         self.hasSeenOnboarding = OnboardingStore.seen
         self.renderJobs = renderJobStore.load()
+        self.themeHistory = ThemeHistoryStore().load()
     }
 
     public func reset() {

@@ -127,4 +127,60 @@ struct ThemeAssistantTests {
             }
         )
     }
+
+    @Test("theme history round-trips candidate snapshots")
+    func historyStore() throws {
+        let suiteName = "ThemeHistoryTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        let plan = TemplatePlan(
+            title: "历史测试",
+            template: .vlog,
+            speech: [],
+            overlays: [],
+            texts: [],
+            musicAssetID: nil,
+            totalDuration: .zero,
+            warnings: []
+        )
+        let candidate = ThemeAssistantCandidate(
+            plan: plan,
+            sequence: try Sequence(name: "历史测试"),
+            score: TemplateEvaluator.evaluate(plan: plan),
+            assets: [:],
+            durations: [:],
+            gateFailures: [],
+            captionsEnabled: false,
+            captionCount: 0,
+            musicName: ""
+        )
+        let store = ThemeHistoryStore(defaults: defaults)
+        store.save([
+            ThemeHistoryEntry(prompt: "历史提示", candidate: candidate)
+        ])
+        let loaded = store.load()
+        #expect(loaded.count == 1)
+        #expect(loaded.first?.prompt == "历史提示")
+        #expect(loaded.first?.candidate.title == "历史测试")
+        #expect(loaded.first?.candidate.summary == candidate.summary)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test("theme generation is model-owned and survives leaving the AI page")
+    func generationSurvivesPageSwitch() async {
+        let model = TimelineDemoModel()
+        model.page = .assistant
+        model.startThemeGeneration(
+            ThemeAssistantRequest(
+                prompt: "雨夜城市",
+                musicAssetID: nil,
+                provider: LLMProviderSettings(kind: .local),
+                apiKey: "sk-test"
+            )
+        )
+        model.page = .edit
+        await model.themeGenerationTask?.value
+        #expect(model.assistantError != nil)
+        #expect(model.assistantMessages.last?.text.contains("主题成片") == true)
+    }
 }

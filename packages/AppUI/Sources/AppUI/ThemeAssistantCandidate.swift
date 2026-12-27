@@ -46,7 +46,7 @@ public struct ThemeAssistantRequest: Sendable {
 /// Previewable result of 「主题成片」. It uses only assets already in the
 /// project and is applied through the same generated-sequence path as other AI
 /// drafts, so it is one undo step and never auto-exports.
-public struct ThemeAssistantCandidate: Sendable {
+public struct ThemeAssistantCandidate: Codable, Sendable {
     public let plan: TemplatePlan
     public let sequence: Sequence
     public let score: TemplateScore

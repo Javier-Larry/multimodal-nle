@@ -163,7 +163,9 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   characters saved. **主题成片** turns a theme prompt into a cut from the
   project's existing visuals and an optional local music track: optional
   captions (auto / on / off), no soundtrack when none is selected, an editable
-  cinematic look, candidate preview and one-step apply/append.
+  cinematic look, a local history of successful generations, **应用并查看**
+  (apply, switch to the edit page and play), and one-step apply/append. Theme
+  generation is owned by the model, so switching pages does not cancel it.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
   ducking, intro/outro, auto-cut by music beats, and local semantic

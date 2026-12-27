@@ -123,10 +123,11 @@ extension TemplateCompiler {
         // A very short subtitle piece can be shorter than the nominal 0.18s
         // fade-in. Clamp to the clip duration so animation keyframes never
         // exceed the clip and crash the whole compile.
-        let enter = min(seconds, min(0.55, max(0.18, seconds * 0.4)))
-        guard let enterTime = EditTime.time(seconds: enter) else {
+        let nominalSeconds = min(0.55, max(0.18, seconds * 0.4))
+        guard let nominal = EditTime.time(seconds: nominalSeconds) else {
             return nil
         }
+        let enterTime = min(nominal, duration)
         _ = duration
         var tracks: [(ClipTransformProperty, [(Double, Double)])] = []
         switch text.entrance {
@@ -159,10 +160,20 @@ extension TemplateCompiler {
         for (property, values) in tracks {
             var keyframes: [TransformKeyframe] = []
             for (fraction, value) in values {
-                guard let time = EditTime.time(
-                    seconds: EditTime.seconds(duration) * fraction
-                ) else {
-                    return nil
+                let time: RationalTime
+                if fraction <= 0 {
+                    time = .zero
+                } else if fraction >= 1 {
+                    // Use the exact clip/enter duration for the final keyframe:
+                    // a Double round-trip can land one tick beyond the clip.
+                    time = duration
+                } else {
+                    guard let scaled = EditTime.time(
+                        seconds: EditTime.seconds(duration) * fraction
+                    ) else {
+                        return nil
+                    }
+                    time = scaled
                 }
                 keyframes.append(
                     try TransformKeyframe(
