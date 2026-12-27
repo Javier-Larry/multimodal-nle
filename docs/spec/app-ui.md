@@ -274,20 +274,20 @@ effects libraries, and node graphs are intentionally absent.
 
 - The toolbar AI button opens the dedicated **AI 对话** page (fifth page).
 - Until the first request, the chat scroll shows the Nucleus welcome state
-  (152pt orb, steel calibration ring, headline and three mode-aware starter
+  (152pt orb, steel calibration ring, headline and four mode-aware starter
   chips) instead of the seeded greeting bubble. Starter chips only prefill
   existing controls, focus the composer and expand the parameter tray; they
   never send, apply or mutate the model.
 - The page is a harness-style single column: header, full-width chat history
   (860pt max), then a bottom composer. Directly under the composer is an
-  always-visible mode bar (模板 / 自由主题 / 剪辑指令), a one-line mode summary,
+  always-visible mode bar (模板 / 自由主题 / 剪辑指令 / 主题成片), a one-line mode summary,
   the Only Cut target button when armed, and a **参数 / 收起参数** toggle. The
   collapsible tray holds the selected mode's basic parameters. There is no
   right sidebar.
 - The preview is DeepSeek-only. Template mode is local and needs no key; free
-  theme and 剪辑指令 modes stay disabled until a DeepSeek key is verified and
-  connected in Keychain. Errors are shown verbatim; nothing is applied without
-  the button.
+  theme, 主题成片 and 剪辑指令 modes stay disabled until a DeepSeek key is
+  verified and connected in Keychain. Errors are shown verbatim; nothing is
+  applied without the button.
 - Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
   narration templates, optionally pick imported music, set title/host/tagline/
   style/pacing, and toggle typewriter titles, subtitles, and music ducking;
@@ -299,6 +299,22 @@ effects libraries, and node graphs are intentionally absent.
   The media import panel accepts audio files for the music list. Template
   generation is local and needs no key; both apply paths are one undo step.
   The error copy points to the 参数 tray for the talking-head picker.
+- **主题成片** builds a cut from the project's existing videos, photos and one
+  selected local music track. It never searches for or downloads stock media.
+  The dock offers subtitles (自动 / 开 / 关), duration (自动 or 15/30/45/60/90
+  seconds), a required local music picker, a reference/style field, style and
+  pacing. Automatic duration is the imported visual duration, capped at 120
+  seconds; playable music must be at least as long as the cut. The model plans
+  shots from the local media catalogue (optional storyboard frames follow the
+  existing include-images toggle) and may write captions; `ThemeReelComposer`
+  builds a normal editable plan with one title, optional subtitle text clips,
+  one music track and a deterministic look. A pure-scenery brief may have no
+  captions; an explicit captions-on request must produce them. The candidate
+  card shows shot count, duration, caption state and music name, with apply as
+  new sequence, append, and discard. Applying registers only existing local
+  assets and is one undo step; export stays on the delivery page. Missing
+  visuals, missing music, a short music track or a disconnected DeepSeek key
+  are reported before any model call.
 - 剪辑指令 mode runs the tool-loop agent on the current sequence:
   - provider/model/key come from the same settings gear; local mode is rejected
     because the agent needs a cloud or custom endpoint;

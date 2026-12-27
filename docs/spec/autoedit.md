@@ -270,6 +270,29 @@ free-theme mode keeps its explicit target-duration slider.
 `TemplatePreset.durationSeconds` is retained for stored presets but is no
 longer applied to template generation.
 
+### Theme reel from local media
+
+`ThemeCaptionPlanner` turns the theme brief plus the shot list from
+`LLMPlanCompiler` into short captions with the existing sidecar `turn` method.
+It sends no tools and returns JSON `{captions:[{shot,text}]}`. Captions are
+validated against the shot list (valid, unique indices; non-empty text;
+estimated reading time fits the shot) with one repair attempt. Modes are
+`auto`, `always` (UI: 开) and `off`; `auto` may return an empty list for a pure
+scenery/ambient brief, while `always` requires at least one caption. The
+planner itself never downloads or searches for media.
+
+`ThemeReelComposer` consumes the visual `EditPlan` and the chosen local music
+asset. It requires the music to exist and to be at least as long as the cut,
+builds visual `TemplateClip`s (photos use Ken Burns, videos use a style/pacing
+motion), adds one title text, optional subtitle text split by the existing
+`SubtitleBuilder`, and one A1 music clip with `duckMusic = false`. The result is
+an internal `TemplatePlan` compiled by the existing `TemplateCompiler` — theme
+reels are not exposed as a template preset. `ThemeReelLook` then applies an
+editable color grade per style and short music fades to the compiled sequence;
+it preserves clip/track IDs, timing, markers and text clips. No L1 model, tool
+schema or renderer changes are involved, and only assets already present in the
+app's asset/music tables are used.
+
 ### Context compaction
 
 Before each model turn in the tool loop, an estimated transcript budget

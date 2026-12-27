@@ -17,7 +17,10 @@ action you take, the following data can be included in a request:
 - up to a small number of storyboard/draft frames (PNG/JPEG) when the
   "发送 storyboard 抽帧" toggle is on and a visual step runs;
 - the search query for Agent web search, and search results that the agent
-  feeds back into its reasoning.
+  feeds back into its reasoning;
+- for 主题成片, the theme prompt, the local visual media catalogue (labels,
+  durations) and optional storyboard frames when the include-frames toggle is
+  on; captions and shot choices come back from DeepSeek.
 
 A verification press sends one minimal request (a one-token reply) and may
 incur a small charge. No request is sent before you press **验证并连接** and
@@ -45,6 +48,9 @@ policy. This project does not control it.
   policies.
 - Timeline editing, compositing and export run locally with AVFoundation and
   Metal.
+- 主题成片 does not search for or download stock footage or music. It only
+  reads visuals already imported by the user and the music track selected in
+  the dock; the only network step is the DeepSeek plan/caption request.
 - The app sends no analytics to the project author.
 
 ## What this preview does not do

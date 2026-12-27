@@ -36,9 +36,12 @@ chrome hardware, ice-white accents and a strictly greyscale faceted agent.
 Warm colour is reserved for real status warnings. The five workspaces keep
 their pane layout and controls. On the AI page the conversation gets the full
 width: the composer sits at the bottom, with the mode bar (模板 / 自由主题 /
-剪辑指令) directly beneath it and a collapsible parameter tray below that — the
-same pattern as an agent harness. Template settings no longer ask for a fixed
-duration; the planner sizes the cut from the imported material.
+剪辑指令 / 主题成片) directly beneath it and a collapsible parameter tray below
+that — the same pattern as an agent harness. Template settings no longer ask
+for a fixed duration; the planner sizes the cut from the imported material.
+The **主题成片** mode uses only the footage, photos and music already imported
+by the user: DeepSeek plans local shots and captions, the timeline engine
+composes them, and no stock-media search or download is performed.
 
 **Nucleus** is a canvas-drawn icosahedron with a steel calibration ring. It is
 strictly black and white in every state: no tint, no colour chrome. It slowly
@@ -67,6 +70,10 @@ demo data; DeepSeek is not connected in these captures.
 | Only Cut picker | Only Cut armed |
 |---|---|
 | ![Modal clip picker listing every clip on the current sequence with track and time](docs/assets/nucleus-onlycut.webp) | ![Agent page with Only Cut selected and the single target clip shown under the composer](docs/assets/nucleus-onlycut-armed.webp) |
+
+| Theme reel settings |
+|---|
+| ![Theme reel mode with local-media, required local music, caption mode, duration and reference-style controls under the composer](docs/assets/nucleus-theme.webp) |
 
 ## Requirements
 
@@ -153,7 +160,10 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   opens a clip picker and then enforces the target at the tool layer: only
   clip-scoped tools are exposed and every call must address the selected clip.
   Long tool traces compact old results locally, reporting compaction count and
-  characters saved.
+  characters saved. **主题成片** turns a theme prompt into a cut from the
+  project's existing visuals and a user-selected local music track: optional
+  captions (auto / on / off), a required licensed-by-you music bed, an editable
+  cinematic look, candidate preview and one-step apply/append.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
   ducking, intro/outro, auto-cut by music beats, and local semantic
@@ -184,6 +194,10 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
   to `deepseek-flash`.
 - The agent edits an existing sequence. Creating or nesting sequences from the
   agent needs an explicit tool-schema change.
+- **主题成片 is local-media only.** It does not search for or download stock
+  footage or music. Import visuals and at least one music track first; a
+  candidate is not created without a selected music track, and the automatic
+  duration is based on the imported visual material (capped at 120 seconds).
 - Multi-template composition, style transfer, multi-speaker interviews and
   subtitles with word-level karaoke are not implemented yet. Tutorial steps use
   text markers with a fixed cadence fallback.

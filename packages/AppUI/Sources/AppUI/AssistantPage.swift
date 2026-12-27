@@ -15,6 +15,7 @@ struct AssistantPage: View {
         case template = "模板"
         case free = "自由主题"
         case agent = "剪辑指令"
+        case theme = "主题成片"
     }
 
     @State var draft = ""
@@ -32,6 +33,12 @@ struct AssistantPage: View {
     @State var style: EditStyle = .energetic
     @State var pacing: EditPacing = .fastCut
     @State var duration: Double = 15
+    @State var themeCaptionMode: ThemeCaptionMode = .auto
+    @State var themeDuration: Double = 0
+    @State var themeStyle: EditStyle = .cinematic
+    @State var themePacing: EditPacing = .moderate
+    @State var themeMusicID: AssetID?
+    @State var themeReference = ""
     @State var showsSettings = false
     @State var showsDockSettings = false
     @State var agentCandidateCount = 1
@@ -145,6 +152,9 @@ struct AssistantPage: View {
             if !model.agentCandidates.isEmpty {
                 agentCandidateSection
             }
+            if let candidate = model.themeCandidate {
+                themeCandidateCard(candidate).id("theme-candidate")
+            }
             if let candidate = model.templateCandidate {
                 templateCandidateCard(candidate).id("candidate")
             } else if let candidate = model.assistantCandidate {
@@ -160,7 +170,7 @@ struct AssistantPage: View {
         VStack(spacing: 10) {
             VStack(spacing: 8) {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("说说想剪什么…", text: $draft, axis: .vertical)
+                    TextField(composerPlaceholder, text: $draft, axis: .vertical)
                         .textFieldStyle(.plain)
                         .font(InstrumentTypography.body)
                         .foregroundStyle(InstrumentColor.bone.color)
@@ -222,6 +232,9 @@ struct AssistantPage: View {
         if !settings.isReady {
             return "还没有连接 DeepSeek：在设置里验证 API key 后，AI 功能才可用。"
         }
+        if mode == .theme {
+            return "主题成片只使用媒体池里已导入的画面与配乐，会调用 DeepSeek 生成镜头、字幕和节奏；不搜索或下载素材。"
+        }
         if mode == .agent {
             if agentMode == .onlyCut {
                 return "Only Cut 只会改动你选中的片段：指令、片段与时间线摘要会发给 DeepSeek；其它片段、轨道与标记保持不变。应用后可一次撤销。"
@@ -238,6 +251,10 @@ struct AssistantPage: View {
         model.appendAssistantMessage(.user, text)
         if mode == .agent {
             sendAgent(text: text)
+            return
+        }
+        if mode == .theme {
+            sendTheme(text: text)
             return
         }
         if mode == .template {

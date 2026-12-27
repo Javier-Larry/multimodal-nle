@@ -21,6 +21,7 @@ struct AssistantWelcomeSuggestion: Identifiable, Equatable {
         case agentCut(instruction: String)
         case template(EditTemplateKind, title: String)
         case theme(String)
+        case themeReel(prompt: String)
     }
 
     let label: String
@@ -79,6 +80,15 @@ extension AssistantWelcomeSuggestion.Action {
                 theme: theme,
                 draft: "按这个主题剪一条成片"
             )
+        case let .themeReel(prompt):
+            AssistantWelcomePrefill(
+                mode: .theme,
+                agentMode: nil,
+                template: nil,
+                title: nil,
+                theme: nil,
+                draft: prompt
+            )
         }
     }
 }
@@ -100,6 +110,7 @@ enum AssistantWelcomeState {
             && model.agentCandidates.isEmpty
             && model.assistantCandidate == nil
             && model.templateCandidate == nil
+            && model.themeCandidate == nil
             && model.agentReview == nil
     }
 
@@ -110,7 +121,25 @@ enum AssistantWelcomeState {
         case .agent: agentSuggestions
         case .template: templateSuggestions
         case .free: freeSuggestions
+        case .theme: themeSuggestions
         }
+    }
+
+    private static var themeSuggestions: [AssistantWelcomeSuggestion] {
+        [
+            AssistantWelcomeSuggestion(
+                label: "用本地素材剪一条带字幕的主题短片",
+                action: .themeReel(
+                    prompt: "用这些素材剪一条带字幕的主题短片，配一段与主题相符的本地音乐，节奏参考影视飓风。"
+                )
+            ),
+            AssistantWelcomeSuggestion(
+                label: "用本地素材做一条纯风光氛围片",
+                action: .themeReel(
+                    prompt: "用这些素材剪一条纯风光氛围短片，不要字幕，配一段有意境的纯音乐，节奏舒缓。"
+                )
+            )
+        ]
     }
 
     private static var agentSuggestions: [AssistantWelcomeSuggestion] {

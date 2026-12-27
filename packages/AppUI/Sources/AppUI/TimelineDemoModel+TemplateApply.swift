@@ -24,6 +24,24 @@ extension TimelineDemoModel {
     }
 
     @discardableResult
+    public func appendThemeCandidateToCurrentTimeline() -> Bool {
+        guard let candidate = themeCandidate else {
+            fail("没有可追加的主题成片候选。")
+            return false
+        }
+        let appended = appendGenerated(
+            sequence: candidate.sequence,
+            assets: candidate.assets,
+            durations: candidate.durations,
+            label: candidate.title
+        )
+        if appended {
+            themeCandidate = nil
+        }
+        return appended
+    }
+
+    @discardableResult
     public func appendAssistantCandidateToCurrentTimeline() -> Bool {
         guard let candidate = assistantCandidate else {
             fail("没有可追加的 AI 候选。")

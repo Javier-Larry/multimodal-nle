@@ -26,6 +26,17 @@ Notable changes are documented here. This is a preview; the version is
   the cut from the imported material (intro + outro + usable visual durations;
   photos keep their 3s import duration) when no target is supplied, and the app
   no longer passes a target. Free-theme mode keeps its explicit duration slider.
+- The AI page adds **主题成片 (theme reel)**. It uses only the visuals and
+  music already in the project: DeepSeek plans shots from the local media
+  catalogue and writes captions, while `ThemeReelComposer` builds a normal
+  editable `TemplatePlan`/`Sequence`. Captions can be auto / on / off (a pure
+  scenery prompt may omit them); a selected local music track is required and
+  must cover the cut. `ThemeReelLook` applies an editable look and short music
+  fades. The candidate can be previewed, applied as a new sequence, appended,
+  or discarded; undo/save/export use the existing paths. **No material is
+  searched for or downloaded by this mode.** The automatic target follows the
+  imported visual duration (capped at 120 seconds), and the dock exposes
+  explicit 15–90 second targets.
 - The AI page is now a harness-style single column: the conversation is
   full-width, the composer sits at the bottom, and the mode bar plus a
   collapsible parameter tray live directly under the composer instead of in a

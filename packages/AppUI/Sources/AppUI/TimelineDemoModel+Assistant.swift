@@ -141,10 +141,24 @@ extension TimelineDemoModel {
         do {
             for (assetID, url) in assets {
                 assetURLs[assetID] = url
-                assetKinds[assetID] = .video
+                if assetKinds[assetID] == nil {
+                    assetKinds[assetID] = .video
+                }
             }
             for (assetID, duration) in durations {
                 assetDurations[assetID] = duration
+            }
+            for clip in sequence.tracks.flatMap(\.clips) {
+                switch clip.sourceKind {
+                case .image:
+                    assetKinds[clip.assetID] = .image
+                case .video:
+                    if assetKinds[clip.assetID] == nil {
+                        assetKinds[clip.assetID] = .video
+                    }
+                case .text, .sequence:
+                    break
+                }
             }
             project = try project.addingSequence(sequence)
             undoStack.append(snapshot)

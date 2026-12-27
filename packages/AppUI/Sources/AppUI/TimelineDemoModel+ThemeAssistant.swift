@@ -1,0 +1,305 @@
+import AutoEdit
+import EditTools
+import Foundation
+import RenderPipeline
+import TimelineCore
+
+enum ThemeAssistantError: LocalizedError, Equatable {
+    case missingVisuals
+    case missingMusic
+    case musicTooShort
+    case localProvider
+    case cloudDisabled
+    case missingKey
+    case invalidDuration
+
+    var errorDescription: String? {
+        switch self {
+        case .missingVisuals:
+            "主题成片只使用已导入的素材。请先导入视频或照片。"
+        case .missingMusic:
+            "主题成片需要配乐。请先在媒体池导入音乐，再在参数里选择；不会自动下载素材。"
+        case .musicTooShort:
+            "所选配乐短于成片时长。请换一首更长的配乐，或把成片时长改短。"
+        case .localProvider:
+            "主题成片需要连接 DeepSeek。请在设置里验证并连接。"
+        case .cloudDisabled:
+            "还没有连接 DeepSeek：请先在 AI 模型设置里验证 API key。"
+        case .missingKey:
+            "请先连接 DeepSeek 并填入 API key。"
+        case .invalidDuration:
+            "无法根据当前素材得到有效的成片时长。"
+        }
+    }
+}
+
+struct ThemeMusicAsset: Identifiable, Sendable {
+    let id: AssetID
+    let url: URL
+    let duration: RationalTime
+    let name: String
+}
+
+extension TimelineDemoModel {
+    static let maximumAutomaticThemeSeconds = 120.0
+
+    /// Visuals used by the theme cut. Music is kept separately because it must
+    /// be selected explicitly and is never treated as a picture source.
+    var themeVisualAssets: [MediaAsset] {
+        assistantTemplateAssets.filter {
+            $0.kind != .audio && !Self.isAudioFile($0.url)
+        }
+    }
+
+    var themeMusicAssets: [ThemeMusicAsset] {
+        musicAssets.compactMap { assetID, url in
+            guard let duration = musicDurations[assetID], duration > .zero else {
+                return nil
+            }
+            return ThemeMusicAsset(
+                id: assetID,
+                url: url,
+                duration: duration,
+                name: url.lastPathComponent
+            )
+        }
+        .sorted { $0.name < $1.name }
+    }
+
+    // swiftlint:disable:next function_body_length
+    public func generateThemeAssistant(
+        _ request: ThemeAssistantRequest
+    ) async {
+        assistantError = nil
+        assistantStage = "准备本地素材与配乐…"
+        themeCandidate = nil
+        templateCandidate = nil
+        assistantCandidate = nil
+        let visuals = themeVisualAssets
+        guard !visuals.isEmpty else {
+            assistantStage = nil
+            assistantError = ThemeAssistantError.missingVisuals.errorDescription
+            return
+        }
+        guard let musicID = request.musicAssetID,
+              let music = themeMusicAssets.first(where: { $0.id == musicID }) else {
+            assistantStage = nil
+            assistantError = ThemeAssistantError.missingMusic.errorDescription
+            return
+        }
+        guard let target = Self.themeTarget(
+            requested: request.targetSeconds,
+            visuals: visuals
+        ) else {
+            assistantStage = nil
+            assistantError = ThemeAssistantError.invalidDuration.errorDescription
+            return
+        }
+        guard music.duration >= target else {
+            assistantStage = nil
+            assistantError = ThemeAssistantError.musicTooShort.errorDescription
+            return
+        }
+        let musicAsset = MediaAsset(
+            id: music.id,
+            url: music.url,
+            duration: music.duration,
+            displayName: music.name,
+            kind: .audio
+        )
+        do {
+            let candidate = try await Self.buildThemeCandidate(
+                request,
+                visuals: visuals,
+                music: musicAsset,
+                target: target,
+                frameRate: project.frameRate,
+                stage: { [weak self] text in
+                    Task { @MainActor in self?.assistantStage = text }
+                }
+            )
+            themeCandidate = candidate
+            assistantStage = nil
+            if candidate.gateFailures.isEmpty {
+                succeed("主题成片已生成：\(candidate.summary)。")
+            } else {
+                assistantError = candidate.gateFailures.joined(separator: "；")
+            }
+        } catch {
+            assistantStage = nil
+            assistantError = error.localizedDescription
+        }
+    }
+
+    public func appendThemeGenerationReply() {
+        if let candidate = themeCandidate {
+            appendAssistantMessage(
+                .assistant,
+                "主题成片「\(candidate.title)」：\(candidate.summary)。"
+                    + "只使用了已导入的素材与配乐，没有下载任何新素材；"
+                    + "确认后应用为新序列，再在交付页导出。"
+            )
+        } else if let error = assistantError {
+            appendAssistantMessage(.assistant, "这次没有生成主题成片：\(error)")
+        } else {
+            appendAssistantMessage(.assistant, "没有产生主题成片，换个说法再试一次。")
+        }
+    }
+
+    public func applyThemeCandidate() {
+        guard let candidate = themeCandidate else { return }
+        if installGenerated(
+            sequence: candidate.sequence,
+            assets: candidate.assets,
+            durations: candidate.durations,
+            label: candidate.title
+        ) {
+            themeCandidate = nil
+        }
+    }
+
+    public func discardThemeCandidate() {
+        themeCandidate = nil
+        assistantError = nil
+    }
+
+    static func themeTarget(
+        requested: Double?,
+        visuals: [MediaAsset]
+    ) -> RationalTime? {
+        let seconds: Double
+        if let requested, requested > 0 {
+            seconds = requested
+        } else {
+            let sum = visuals.reduce(0.0) {
+                $0 + max(EditTime.seconds($1.duration), 0.05)
+            }
+            seconds = min(max(sum, 1), maximumAutomaticThemeSeconds)
+        }
+        guard seconds.isFinite, seconds > 0 else { return nil }
+        return EditTime.time(seconds: seconds, denominator: 1000)
+    }
+
+    // swiftlint:disable:next function_parameter_count function_body_length
+    private nonisolated static func buildThemeCandidate(
+        _ request: ThemeAssistantRequest,
+        visuals: [MediaAsset],
+        music: MediaAsset,
+        target: RationalTime,
+        frameRate: RationalTime,
+        stage: @escaping @Sendable (String) -> Void
+    ) async throws -> ThemeAssistantCandidate {
+        guard let repoRoot = SemanticSidecar.locateRepoRoot() else {
+            throw SemanticSidecarError.repoNotFound
+        }
+        guard request.provider.kind != .local else {
+            throw ThemeAssistantError.localProvider
+        }
+        guard request.allowCloud else {
+            throw ThemeAssistantError.cloudDisabled
+        }
+        let key = request.apiKey?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !key.isEmpty || !request.provider.kind.needsKey else {
+            throw ThemeAssistantError.missingKey
+        }
+        let visualCatalog = try MediaCatalog(assets: visuals)
+        let catalog = try MediaCatalog(assets: visuals + [music])
+        return try await Task.detached(priority: .userInitiated) {
+            stage("连接 \(request.provider.kind.displayName)…")
+            let sidecar = AgentSidecar(repoRoot: repoRoot)
+            try sidecar.start()
+            defer { sidecar.stop() }
+            let client = try sidecar.client()
+            let media = visuals.map {
+                LLMMediaInput(
+                    assetID: $0.id.description,
+                    path: $0.url.path,
+                    durationSeconds: EditTime.seconds($0.duration),
+                    label: $0.displayName
+                )
+            }
+            let reference = request.reference.trimmingCharacters(in: .whitespacesAndNewlines)
+            let briefTitle = reference.isEmpty
+                ? request.prompt
+                : "\(request.prompt)\n参考风格（只参考节奏、镜头与质感，不复制内容）：\(reference)"
+            let brief = try CreativeBrief(
+                title: briefTitle,
+                style: request.style,
+                pacing: request.pacing,
+                targetDuration: target,
+                platform: .horizontal16x9
+            )
+            stage("理解主题并选择本地镜头…")
+            let planned = try client.plan(
+                brief: brief,
+                media: media,
+                provider: request.provider,
+                apiKey: key,
+                maxStoryboardFrames: request.provider.includeImages ? 6 : 0
+            )
+            let editPlan = try LLMPlanCompiler.compile(
+                planned,
+                targetDuration: target,
+                catalog: visualCatalog,
+                frameRate: frameRate
+            )
+            let shotList = editPlan.shots.enumerated().map { index, shot in
+                ThemeCaptionShot(
+                    index: index,
+                    duration: shot.duration,
+                    label: visualCatalog.asset(shot.assetID)?.displayName
+                )
+            }
+            stage("写主题字幕…")
+            let captions = try ThemeCaptionPlanner().plan(
+                request: ThemeCaptionRequest(
+                    prompt: request.prompt,
+                    title: editPlan.name,
+                    reference: reference,
+                    style: request.style,
+                    pacing: request.pacing,
+                    mode: request.captions,
+                    shots: shotList
+                ),
+                client: client,
+                provider: request.provider,
+                apiKey: key
+            )
+            stage("排布镜头、字幕与配乐…")
+            let reel = try ThemeReelComposer.compose(
+                ThemeReelRequest(
+                    title: editPlan.name,
+                    style: request.style,
+                    pacing: request.pacing,
+                    editPlan: editPlan,
+                    captions: captions.captions,
+                    musicAssetID: music.id
+                ),
+                catalog: catalog,
+                frameRate: frameRate
+            )
+            stage("编译与评分…")
+            let compiled = try TemplateCompiler.compile(
+                plan: reel.plan,
+                catalog: catalog,
+                frameRate: frameRate
+            )
+            let polished = try ThemeReelLook.applying(
+                request.style,
+                to: compiled.sequence
+            )
+            return ThemeAssistantCandidate(
+                plan: reel.plan,
+                sequence: polished,
+                score: reel.score,
+                assets: compiled.assets,
+                durations: compiled.durations,
+                gateFailures: reel.gateFailures,
+                captionsEnabled: reel.captionsEnabled,
+                captionCount: reel.captionCount,
+                musicName: music.displayName
+            )
+        }.value
+    }
+}

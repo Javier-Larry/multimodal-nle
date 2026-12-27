@@ -40,7 +40,7 @@ extension AssistantPage {
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
-            .frame(width: 250)
+            .frame(width: 330)
             Text(dockSummary)
                 .font(InstrumentTypography.caption)
                 .foregroundStyle(InstrumentColor.smoke.color)
@@ -128,6 +128,8 @@ extension AssistantPage {
             case .cut: "开剪 · \(agentCandidateCount) 个候选"
             case .onlyCut: "只剪这一段"
             }
+        case .theme:
+            "本地素材 · 字幕" + themeCaptionMode.displayName
         }
     }
 
@@ -157,6 +159,8 @@ extension AssistantPage {
             freeDock
         case .agent:
             agentDock
+        case .theme:
+            themeDock
         }
     }
 
@@ -331,7 +335,7 @@ extension AssistantPage {
         }
     }
 
-    private var stylePicker: some View {
+    var stylePicker: some View {
         Picker("风格", selection: $style) {
             ForEach(EditStyle.allCases, id: \.self) { value in
                 Text(value.rawValue).tag(value)
@@ -342,7 +346,7 @@ extension AssistantPage {
         .frame(maxWidth: .infinity)
     }
 
-    private var pacingPicker: some View {
+    var pacingPicker: some View {
         Picker("节奏", selection: $pacing) {
             ForEach(EditPacing.allCases, id: \.self) { value in
                 Text(value.rawValue).tag(value)
