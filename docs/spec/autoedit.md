@@ -188,7 +188,19 @@ exits non-zero and the report lists every failure. Nothing is delivered as
    slide a cut one beat, merge two shots, split a shot by one beat. Merge and
    split change the shot count, so the mean shot length can move; sliding alone
    cannot. A move must improve the rank by more than 0.005; at most 6 steps.
-5. Only the winner is compiled to `.mnle`, exported, and probed.
+   Every accepted move strictly improves the rank; a worse neighbour is never
+   applied, so there is no rollback state to manage.
+5. `AutoCutOutcome.stopReason` records why the search ended: `gatesSatisfied`
+   (only with the opt-in early stop), `noImprovement` (no neighbour beats the
+   minimum improvement), or `refinementLimit` (the step budget ran out, or was
+   zero, before the gates passed). `passedGates` and `gateFailures` remain the
+   authoritative acceptance verdict; on failure the winner is still the best
+   candidate found and is reported with every gate failure.
+   `AutoCutConfiguration.stopWhenGatesPass` defaults to `false`: the existing
+   quality search continues past the minimum gates (the slow-burn fixture
+   passes pacing at 0.55 but is expected to keep improving beyond 0.9). Set it
+   to `true` only when first-pass gate acceptance is the desired stopping rule.
+6. Only the winner is compiled to `.mnle`, exported, and probed.
 
 The export probe (L2 `FrameSampler`) checks container duration (±0.15 s),
 dimensions, and mean luma at 10/50/90 % of the cut. Three black samples fail the
@@ -249,6 +261,7 @@ Outputs:
 - an H.264 MP4 at the platform size;
 - a JSON report containing the brief, BPM, beat count, every candidate's score,
   the winner plan, the refinement trace, gate failures, and the export probe.
+  It also records `stop_reason`.
 
 Determinism: same brief, media durations, beat grid, and seed produce the same
 plans, scores, and refinement trace. Evaluator version is recorded so old

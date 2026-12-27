@@ -28,6 +28,7 @@ public struct AutoCutReport: Codable, Sendable {
     public let winnerScore: EditScore
     public let refinements: [EditRefinement]
     public let gateFailures: [String]
+    public let stopReason: AutoCutStopReason?
     public let export: ExportProbeResult?
     public let outputPath: String?
     public let fileSizeBytes: Int?
@@ -47,7 +48,8 @@ public struct AutoCutReport: Codable, Sendable {
         outputPath: String?,
         fileSizeBytes: Int?,
         musicStructure: MusicStructure? = nil,
-        deliveryCheck: DeliveryCheckReport? = nil
+        deliveryCheck: DeliveryCheckReport? = nil,
+        stopReason: AutoCutStopReason? = nil
     ) {
         self.brief = brief
         self.bpm = bpm
@@ -58,6 +60,7 @@ public struct AutoCutReport: Codable, Sendable {
         self.winnerScore = winnerScore
         self.refinements = refinements
         self.gateFailures = gateFailures
+        self.stopReason = stopReason
         self.export = export
         self.outputPath = outputPath
         self.fileSizeBytes = fileSizeBytes
@@ -99,7 +102,8 @@ public struct AutoCutReport: Codable, Sendable {
             outputPath: outputPath,
             fileSizeBytes: fileSizeBytes,
             musicStructure: musicStructure,
-            deliveryCheck: deliveryCheck
+            deliveryCheck: deliveryCheck,
+            stopReason: outcome.stopReason
         )
     }
 
@@ -113,6 +117,7 @@ public struct AutoCutReport: Codable, Sendable {
         case winnerScore = "winner_score"
         case refinements
         case gateFailures = "gate_failures"
+        case stopReason = "stop_reason"
         case export
         case outputPath = "output_path"
         case fileSizeBytes = "file_size_bytes"

@@ -7,6 +7,16 @@ public enum AutoCutError: Error, Equatable, Sendable {
     case invalidConfiguration
 }
 
+/// Why the bounded refinement search ended. `gatesSatisfied` is used only by
+/// the opt-in early stop; with the default policy a run can stop at
+/// `.noImprovement` or `.refinementLimit` while still passing its gates.
+/// Use `AutoCutOutcome.passedGates` for the acceptance verdict, not this value.
+public enum AutoCutStopReason: String, Codable, Hashable, Sendable {
+    case gatesSatisfied
+    case noImprovement
+    case refinementLimit
+}
+
 public struct EditRefinement: Codable, Hashable, Sendable {
     public let step: Int
     public let description: String
@@ -36,6 +46,10 @@ public struct AutoCutConfiguration: Sendable {
     public var musicWeight: Double
     /// Extra ranking weight used only when a blueprint was supplied.
     public var blueprintWeight: Double
+    /// Stop as soon as the structural gates pass. The default stays `false`
+    /// because passing the minimum gates is not the same as exhausting the
+    /// quality-affecting local moves (pacing can still improve beyond 0.55).
+    public var stopWhenGatesPass: Bool
 
     public init(
         gates: EditScoreGates = .beatMontage,
@@ -44,7 +58,8 @@ public struct AutoCutConfiguration: Sendable {
         beatWeight: Double = 0.65,
         pacingWeight: Double = 0.35,
         musicWeight: Double = 0.2,
-        blueprintWeight: Double = 0.1
+        blueprintWeight: Double = 0.1,
+        stopWhenGatesPass: Bool = false
     ) {
         self.gates = gates
         self.maxRefinementSteps = maxRefinementSteps
@@ -53,6 +68,7 @@ public struct AutoCutConfiguration: Sendable {
         self.pacingWeight = pacingWeight
         self.musicWeight = musicWeight
         self.blueprintWeight = blueprintWeight
+        self.stopWhenGatesPass = stopWhenGatesPass
     }
 }
 
@@ -80,10 +96,17 @@ public struct AutoCutOutcome: Sendable {
     public let candidates: [EditCandidate]
     public let refinements: [EditRefinement]
     public let gateFailures: [String]
+    public let stopReason: AutoCutStopReason
 
     public var passedGates: Bool {
         gateFailures.isEmpty
     }
+}
+
+private struct AutoCutRefinementResult {
+    let best: EditCandidate
+    let refinements: [EditRefinement]
+    let stopReason: AutoCutStopReason
 }
 
 /// Candidate generation → deterministic scoring → greedy local refinement.
@@ -132,33 +155,65 @@ public struct AutoCutLoop: Sendable {
             )
             evaluated.append(candidate(plan: plan, compiled: compiled))
         }
-        guard var best = evaluated.max(by: { $0.rank < $1.rank }) else {
+        guard let initial = evaluated.max(by: { $0.rank < $1.rank }) else {
             throw AutoCutError.noCandidates
         }
 
-        var refinements: [EditRefinement] = []
-        let steps = max(0, configuration.maxRefinementSteps)
-        for step in 1...max(1, steps) where steps > 0 {
-            guard let improvement = refineOnce(from: best) else { break }
-            guard improvement.candidate.rank - best.rank > configuration.minimumImprovement else {
-                break
-            }
-            refinements.append(
-                EditRefinement(
-                    step: step,
-                    description: improvement.description,
-                    rankBefore: best.rank,
-                    rankAfter: improvement.candidate.rank
-                )
-            )
-            best = improvement.candidate
-        }
+        let refined = refine(from: initial)
+        let best = refined.best
 
         return AutoCutOutcome(
             winner: best,
             candidates: evaluated,
+            refinements: refined.refinements,
+            gateFailures: configuration.gates.failures(for: best.score),
+            stopReason: refined.stopReason
+        )
+    }
+
+    /// Run the bounded greedy pass. A move that is not strictly better than
+    /// the current candidate is dropped, so `best` can only move forward.
+    private func refine(
+        from initial: EditCandidate
+    ) -> AutoCutRefinementResult {
+        var best = initial
+        var refinements: [EditRefinement] = []
+        let steps = max(0, configuration.maxRefinementSteps)
+        var stopReason: AutoCutStopReason = .refinementLimit
+        if configuration.stopWhenGatesPass,
+           configuration.gates.failures(for: best.score).isEmpty {
+            stopReason = .gatesSatisfied
+        } else if steps > 0 {
+            for step in 1...steps {
+                guard let improvement = refineOnce(from: best) else {
+                    stopReason = .noImprovement
+                    break
+                }
+                guard improvement.candidate.rank - best.rank
+                    > configuration.minimumImprovement else {
+                    stopReason = .noImprovement
+                    break
+                }
+                refinements.append(
+                    EditRefinement(
+                        step: step,
+                        description: improvement.description,
+                        rankBefore: best.rank,
+                        rankAfter: improvement.candidate.rank
+                    )
+                )
+                best = improvement.candidate
+                if configuration.stopWhenGatesPass,
+                   configuration.gates.failures(for: best.score).isEmpty {
+                    stopReason = .gatesSatisfied
+                    break
+                }
+            }
+        }
+        return AutoCutRefinementResult(
+            best: best,
             refinements: refinements,
-            gateFailures: configuration.gates.failures(for: best.score)
+            stopReason: stopReason
         )
     }
 

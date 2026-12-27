@@ -119,6 +119,89 @@ struct AutoCutLoopTests {
         #expect(outcome.passedGates)
     }
 
+    @Test("the default loop reports the reason it stopped")
+    func defaultStopReason() throws {
+        let fixture = try AutoEditFixtures.catalog()
+        let beats = try AutoEditFixtures.beats()
+        let brief = try AutoEditFixtures.brief(
+            musicID: fixture.musicID,
+            style: .cinematic,
+            pacing: .slowBurn
+        )
+        let outcome = try AutoCutLoop(
+            catalog: fixture.catalog,
+            brief: brief,
+            beats: beats,
+            frameRate: AutoEditFixtures.frameRate
+        ).run()
+
+        #expect(outcome.passedGates)
+        #expect(outcome.stopReason == .noImprovement)
+        #expect(outcome.refinements.allSatisfy { $0.rankAfter > $0.rankBefore })
+    }
+
+    @Test("the optional gate early stop ends at the first passing candidate")
+    func gateEarlyStop() throws {
+        let fixture = try AutoEditFixtures.catalog()
+        let beats = try AutoEditFixtures.beats()
+        let brief = try AutoEditFixtures.brief(
+            musicID: fixture.musicID,
+            style: .cinematic,
+            pacing: .slowBurn
+        )
+        let defaultOutcome = try AutoCutLoop(
+            catalog: fixture.catalog,
+            brief: brief,
+            beats: beats,
+            frameRate: AutoEditFixtures.frameRate
+        ).run()
+        let early = try AutoCutLoop(
+            catalog: fixture.catalog,
+            brief: brief,
+            beats: beats,
+            frameRate: AutoEditFixtures.frameRate,
+            configuration: AutoCutConfiguration(stopWhenGatesPass: true)
+        ).run()
+
+        #expect(early.passedGates)
+        #expect(early.stopReason == .gatesSatisfied)
+        #expect(early.refinements.isEmpty)
+        #expect(early.refinements.count < defaultOutcome.refinements.count)
+        // Passing the minimum gates is not the same as exhausting quality
+        // moves; this is why early stop is optional for now.
+        #expect(early.winner.score.pacingFit < defaultOutcome.winner.score.pacingFit)
+    }
+
+    @Test("a zero refinement budget leaves the gate failures unresolved")
+    func refinementLimitStopReason() throws {
+        let fixture = try AutoEditFixtures.catalog()
+        let beats = try AutoEditFixtures.beats()
+        let brief = try AutoEditFixtures.brief(
+            musicID: fixture.musicID,
+            style: .cinematic,
+            pacing: .slowBurn
+        )
+        var gates = EditScoreGates.beatMontage
+        gates.minimumBeatAlignment = 1.01
+        gates.minimumPacingFit = 1.01
+        let outcome = try AutoCutLoop(
+            catalog: fixture.catalog,
+            brief: brief,
+            beats: beats,
+            frameRate: AutoEditFixtures.frameRate,
+            configuration: AutoCutConfiguration(
+                gates: gates,
+                maxRefinementSteps: 0
+            )
+        ).run()
+
+        #expect(!outcome.passedGates)
+        #expect(outcome.stopReason == .refinementLimit)
+        #expect(!outcome.gateFailures.isEmpty)
+        let bestInitial = try #require(outcome.candidates.map(\.rank).max())
+        #expect(outcome.winner.rank >= bestInitial - 1e-9)
+    }
+
     @Test("a report round-trips to JSON")
     func reportEncodes() throws {
         let fixture = try AutoEditFixtures.catalog()
@@ -142,11 +225,13 @@ struct AutoCutLoopTests {
         )
 
         let data = try JSONEncoder().encode(report)
+        #expect(String(data: data, encoding: .utf8)?.contains("\"stop_reason\"") == true)
         let restored = try JSONDecoder().decode(AutoCutReport.self, from: data)
         #expect(restored.winnerPlan == outcome.winner.plan)
         #expect(restored.winnerScore == outcome.winner.score)
         #expect(restored.candidates.count == 4)
         #expect(restored.evaluatorVersion == EditScore.evaluatorVersion)
+        #expect(restored.stopReason == outcome.stopReason)
         #expect(restored.bpm > 0)
     }
 }

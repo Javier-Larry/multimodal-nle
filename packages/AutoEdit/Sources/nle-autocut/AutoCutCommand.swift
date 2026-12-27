@@ -161,9 +161,27 @@ struct AutoCutCommand {
             )
         }
         if outcome.passedGates {
-            print("结构 gate：通过")
+            print(
+                "收敛：是 · \(stopReasonText(outcome.stopReason))"
+                    + " · 精炼 \(outcome.refinements.count) 轮"
+            )
         } else {
+            print(
+                "收敛：否 · 停在最佳候选 · \(stopReasonText(outcome.stopReason))"
+                    + " · 精炼 \(outcome.refinements.count) 轮"
+            )
             print("结构 gate：未通过 · \(outcome.gateFailures.joined(separator: "；"))")
+        }
+    }
+
+    private static func stopReasonText(_ reason: AutoCutStopReason) -> String {
+        switch reason {
+        case .gatesSatisfied:
+            "结构 gate 已满足"
+        case .noImprovement:
+            "没有更大的局部改进"
+        case .refinementLimit:
+            "精炼轮次用完"
         }
     }
 
