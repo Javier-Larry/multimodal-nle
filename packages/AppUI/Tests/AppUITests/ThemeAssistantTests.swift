@@ -183,4 +183,34 @@ struct ThemeAssistantTests {
         #expect(model.assistantError != nil)
         #expect(model.assistantMessages.last?.text.contains("主题成片") == true)
     }
+
+    @Test("apply and view adds the sequence and switches to the edit page")
+    func applyAndView() throws {
+        let model = TimelineDemoModel()
+        let plan = TemplatePlan(
+            title: "输出测试",
+            template: .vlog,
+            speech: [],
+            overlays: [],
+            texts: [],
+            musicAssetID: nil,
+            totalDuration: .zero,
+            warnings: []
+        )
+        model.themeCandidate = ThemeAssistantCandidate(
+            plan: plan,
+            sequence: try Sequence(name: "输出测试"),
+            score: TemplateEvaluator.evaluate(plan: plan),
+            assets: [:],
+            durations: [:],
+            gateFailures: [],
+            captionsEnabled: false,
+            captionCount: 0,
+            musicName: ""
+        )
+        model.applyThemeCandidateAndView()
+        #expect(model.themeCandidate == nil)
+        #expect(model.page == .edit)
+        #expect(model.project.sequences.contains { $0.name == "输出测试" })
+    }
 }
