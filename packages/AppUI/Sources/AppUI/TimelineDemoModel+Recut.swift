@@ -47,18 +47,6 @@ extension TimelineDemoModel {
         }
     }
 
-    public func recutSelectedSegmentFromAssistant() {
-        guard canRecutSelectedSegment else {
-            appendAssistantMessage(
-                .assistant,
-                "先在时间轴上选一个 B-roll 或画面片段，我再换这一段。"
-            )
-            return
-        }
-        _ = recutSelectedSegment()
-        appendAssistantMessage(.assistant, statusMessage)
-    }
-
     private func recutTarget() -> (Clip, Track)? {
         guard let clip = selectedClip,
               let track = track(of: clip) else {

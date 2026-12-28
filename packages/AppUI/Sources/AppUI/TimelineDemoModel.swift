@@ -59,21 +59,16 @@ public final class TimelineDemoModel: ObservableObject {
     @Published public internal(set) var currentRenderJobID: UUID?
     @Published public internal(set) var missingAssetRefs: [AssetReference] = []
     @Published public internal(set) var isTimeEffectProcessing = false
-    @Published public internal(set) var assistantStage: String?
-    @Published public internal(set) var assistantError: String?
-    @Published public internal(set) var assistantCandidate: AssistantCandidate?
-    @Published public internal(set) var templateCandidate: TemplateAssistantCandidate?
-    @Published public internal(set) var themeCandidate: ThemeAssistantCandidate?
-    @Published public internal(set) var themeHistory: [ThemeHistoryEntry] = []
     @Published public internal(set) var autosavedAt: Date?
-    @Published public internal(set) var agentCandidates: [AgentEditCandidate] = []
-    @Published public internal(set) var agentPlan: AgentEditPlan?
     @Published public internal(set) var agentStreamingText = ""
-    @Published public internal(set) var agentStreamingCandidate = 0
     @Published public internal(set) var agentStage: String?
     @Published public internal(set) var agentError: String?
-    @Published public internal(set) var agentReview: DraftReviewReport?
-    @Published public internal(set) var agentReviewCandidateID: UUID?
+    @Published public var agentAllowNetwork = false
+    @Published public internal(set) var agentQuestion: AgentQuestion?
+    @Published public internal(set) var agentApproval: AgentApproval?
+    @Published public internal(set) var agentOutcome: AgentOutcome?
+    @Published public internal(set) var agentToolEvents: [AgentToolEvent] = []
+    @Published public internal(set) var agentRunHistory: [AgentRunRecord] = []
     @Published public internal(set) var assistantMessages: [AssistantChatMessage] = [
         AssistantChatMessage(
             role: .assistant,
@@ -94,7 +89,16 @@ public final class TimelineDemoModel: ObservableObject {
     var isImportedTimeline = false
 
     var exporter: SequenceExporter?
-    var themeGenerationTask: Task<Void, Never>?
+    var agentRunTask: Task<Void, Never>?
+    /// The detached task that owns the Swarm loop. Cancelling the wrapper does
+    /// not propagate into a detached child, so stop must cancel this handle too.
+    var agentWorkTask: Task<SwarmAgentOutcome, Error>?
+    var agentRunID: UUID?
+    var agentRuntime: SwarmEditAgent?
+    var agentRuntimeFactory: (() -> SwarmEditAgent)?
+    var agentRunHistoryStore = AgentRunHistoryStore()
+    var agentAnswerContinuation: CheckedContinuation<String?, Never>?
+    var agentApprovalContinuation: CheckedContinuation<Bool, Never>?
     var playheadTimer: Timer?
     var autosaveTimer: Timer?
     var autosaveStore = AutosaveStore()
@@ -124,7 +128,7 @@ public final class TimelineDemoModel: ObservableObject {
         self.statusMessage = "示例项目已载入。点击片段可选中，拖动画布上的编辑点。"
         self.hasSeenOnboarding = OnboardingStore.seen
         self.renderJobs = renderJobStore.load()
-        self.themeHistory = ThemeHistoryStore().load()
+        self.agentRunHistory = agentRunHistoryStore.load()
     }
 
     public func reset() {

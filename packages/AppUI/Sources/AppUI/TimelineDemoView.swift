@@ -96,11 +96,7 @@ public struct TimelineDemoView: View {
 
     @ViewBuilder
     private var rightPanel: some View {
-        if model.showsAssistant {
-            AssistantPanel(model: model, settings: assistantSettings)
-        } else {
-            ClipInspectorView(model: model)
-        }
+        ClipInspectorView(model: model)
     }
 
     private var divider: some View {

@@ -98,21 +98,47 @@ public struct TemplateTextClip: Codable, Hashable, Sendable {
     public let content: String
     public let destRange: TimeRange
     public let role: TemplateTextRole
+    /// Vertical placement as a fraction of render height (positive down).
+    /// When `style` is present this always mirrors `style.positionY`.
     public let positionY: Double
     public let entrance: TextEntrance
+    /// Optional explicit look. When nil the compiler keeps the legacy
+    /// per-role defaults, so existing plans and tests are unchanged.
+    public let style: SubtitleStyle?
 
     public init(
         content: String,
         destRange: TimeRange,
         role: TemplateTextRole,
         positionY: Double,
-        entrance: TextEntrance
+        entrance: TextEntrance,
+        style: SubtitleStyle? = nil
     ) {
         self.content = content
         self.destRange = destRange
         self.role = role
-        self.positionY = positionY
+        self.positionY = style?.positionY ?? positionY
         self.entrance = entrance
+        self.style = style
+    }
+
+    /// Convenience for callers that have a full style; placement comes from
+    /// the style so the two can never disagree.
+    public init(
+        content: String,
+        destRange: TimeRange,
+        role: TemplateTextRole,
+        entrance: TextEntrance,
+        style: SubtitleStyle
+    ) {
+        self.init(
+            content: content,
+            destRange: destRange,
+            role: role,
+            positionY: style.positionY,
+            entrance: entrance,
+            style: style
+        )
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -121,6 +147,21 @@ public struct TemplateTextClip: Codable, Hashable, Sendable {
         case role
         case positionY = "position_y"
         case entrance
+        case style
+    }
+
+    /// Plans written before text styles existed have no `style` key; a style
+    /// present in newer JSON is authoritative for placement.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedStyle = try container.decodeIfPresent(SubtitleStyle.self, forKey: .style)
+        self.content = try container.decode(String.self, forKey: .content)
+        self.destRange = try container.decode(TimeRange.self, forKey: .destRange)
+        self.role = try container.decode(TemplateTextRole.self, forKey: .role)
+        self.entrance = try container.decode(TextEntrance.self, forKey: .entrance)
+        self.style = decodedStyle
+        let decodedPositionY = try container.decodeIfPresent(Double.self, forKey: .positionY) ?? 0
+        self.positionY = decodedStyle?.positionY ?? decodedPositionY
     }
 }
 

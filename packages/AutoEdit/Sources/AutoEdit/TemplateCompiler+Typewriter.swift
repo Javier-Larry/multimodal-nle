@@ -105,6 +105,7 @@ extension TemplateCompiler {
                 / referenceWidth
         }
 
+        // swiftlint:disable:next function_body_length
         func track(
             character: Character,
             utf16Index: Int,
@@ -134,14 +135,32 @@ extension TemplateCompiler {
                 $0.startUTF16 == line.startUTF16
             } ?? 0
             let centerOffset = (Double(lines.count) - 1) / 2
-            let positionY = text.positionY
+            let baseY = text.style?.positionY ?? text.positionY
+            let positionY = baseY
                 + (centerOffset - Double(lineIndex)) * lineSpacing
+            // Each character keeps the text's style but shifts to its own
+            // line offset; a style's positionY is authoritative in the
+            // compiler, so mirror the computed placement into the copy.
+            let charStyle: SubtitleStyle? = text.style.map { style in
+                SubtitleStyle(
+                    fontName: style.fontName,
+                    fontSize: style.fontSize,
+                    color: style.color,
+                    alignment: style.alignment,
+                    strokeWidth: style.strokeWidth,
+                    strokeColor: style.strokeColor,
+                    backgroundColor: style.backgroundColor,
+                    backgroundOpacity: style.backgroundOpacity,
+                    positionY: positionY
+                )
+            }
             let charText = TemplateTextClip(
                 content: String(character),
                 destRange: range,
                 role: text.role,
                 positionY: positionY,
-                entrance: .typewriter
+                entrance: .typewriter,
+                style: charStyle
             )
             let clip = try makeTextClip(
                 content: String(character),
@@ -183,9 +202,10 @@ extension TemplateCompiler {
     ) -> TypewriterLayout? {
         let referenceHeight = 1080.0
         let referenceWidth = 1920.0
-        let fontSize = fontSize(for: text.role) * referenceHeight
+        let style = text.style
+        let fontSize = (style?.fontSize ?? fontSize(for: text.role)) * referenceHeight
         let font = CTFontCreateWithName(
-            "PingFangSC-Semibold" as CFString,
+            (style?.fontName ?? "PingFangSC-Semibold") as CFString,
             fontSize,
             nil
         )

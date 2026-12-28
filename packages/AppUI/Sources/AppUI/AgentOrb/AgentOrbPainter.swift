@@ -1,4 +1,3 @@
-// swiftlint:disable file_length
 import SwiftUI
 
 struct AgentOrbCanvasView: View {
@@ -19,6 +18,9 @@ struct AgentOrbCanvasView: View {
     }
 }
 
+// Hollow wireframe painter: only edges, vertex points, orbit trails and soft
+// atmosphere are drawn. Faces are never filled, so the shell always reads as
+// see-through lattice instead of a solid crystal.
 // swiftlint:disable:next type_body_length
 enum AgentOrbPainter {
     static func draw(
@@ -27,55 +29,49 @@ enum AgentOrbPainter {
         reduceTransparency: Bool
     ) {
         guard frame.coreRadius > 0 else { return }
-        let palette = Palette()
-        drawHalo(frame: frame, palette: palette, in: context)
-        drawBackEdges(frame: frame, palette: palette, in: context)
-        drawOrbits(
-            paths: frame.backOrbits,
-            nodes: frame.backNodes,
-            palette: palette,
-            isFront: false,
-            in: context
-        )
-        if frame.highDetail && !reduceTransparency {
-            drawEdgeGlow(
-                frame: frame,
+        let palette = frame.activity.palette
+        let plan = frame.activity.paintPlan
+        if plan.drawsHalo {
+            drawHalo(frame: frame, palette: palette, in: context)
+        }
+        if plan.strokesBackEdges {
+            drawBackEdges(frame: frame, palette: palette, in: context)
+        }
+        if plan.drawsOrbits {
+            drawOrbits(
+                paths: frame.backOrbits,
+                nodes: frame.backNodes,
                 palette: palette,
+                isFront: false,
                 in: context
             )
         }
-        drawFaces(frame: frame, palette: palette, in: context)
         if frame.highDetail && !reduceTransparency {
+            drawEdgeGlow(frame: frame, palette: palette, in: context)
+        }
+        if plan.drawsCoreGlow && frame.highDetail && !reduceTransparency {
             drawInnerLight(frame: frame, palette: palette, in: context)
         }
-        drawEdges(frame: frame, palette: palette, in: context)
-        drawGlints(frame: frame, in: context)
-        drawOrbits(
-            paths: frame.frontOrbits,
-            nodes: frame.frontNodes,
-            palette: palette,
-            isFront: true,
-            in: context
-        )
-    }
-
-    private struct Palette {
-        let edge: InstrumentRGB
-        let orbit: InstrumentRGB
-        let halo: InstrumentRGB
-
-        init() {
-            // The agent is strictly black and white in every state; activity
-            // changes speed and intensity, never hue.
-            edge = InstrumentColor.orbGlow
-            orbit = InstrumentColor.orbOrbit
-            halo = InstrumentColor.orbOrbit
+        if plan.strokesEdges {
+            drawEdges(frame: frame, palette: palette, in: context)
+        }
+        if plan.drawsVertexPoints {
+            drawVertexPoints(frame: frame, palette: palette, in: context)
+        }
+        if plan.drawsOrbits {
+            drawOrbits(
+                paths: frame.frontOrbits,
+                nodes: frame.frontNodes,
+                palette: palette,
+                isFront: true,
+                in: context
+            )
         }
     }
 
     private static func drawHalo(
         frame: AgentOrbFrame,
-        palette: Palette,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
         let radius = frame.haloRadius
@@ -88,8 +84,8 @@ enum AgentOrbPainter {
             height: radius * 2
         )
         let gradient = Gradient(stops: [
-            .init(color: palette.halo.color(opacity: 0.44 * glow), location: 0),
-            .init(color: palette.edge.color(opacity: 0.2 * glow), location: 0.44),
+            .init(color: palette.halo.color(opacity: 0.42 * glow), location: 0),
+            .init(color: palette.edge.color(opacity: 0.18 * glow), location: 0.44),
             .init(color: Color.clear, location: 1)
         ])
         context.fill(
@@ -105,7 +101,7 @@ enum AgentOrbPainter {
 
     private static func drawEdgeGlow(
         frame: AgentOrbFrame,
-        palette: Palette,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
         let width = max(1.0, min(frame.canvasSize.width, frame.canvasSize.height) * 0.008)
@@ -132,72 +128,26 @@ enum AgentOrbPainter {
 
     private static func drawBackEdges(
         frame: AgentOrbFrame,
-        palette: Palette,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
         guard frame.highDetail || frame.showOrbits else { return }
-        let width = max(0.55, min(frame.canvasSize.width, frame.canvasSize.height) * 0.0055)
+        let size = min(frame.canvasSize.width, frame.canvasSize.height)
+        let width = max(0.55, size * 0.0052)
         for edge in frame.backEdges {
             context.stroke(
                 linePath(from: edge.start, to: edge.end),
-                with: .color(palette.orbit.color(opacity: Double(edge.alpha) * 0.95)),
+                with: .color(palette.backEdge.color(opacity: Double(edge.alpha))),
                 style: StrokeStyle(lineWidth: width, lineCap: .round)
             )
         }
     }
 
-    private static func drawFaces(
-        frame: AgentOrbFrame,
-        palette: Palette,
-        in context: GraphicsContext
-    ) {
-        for face in frame.faces {
-            guard face.points.count == 3 else { continue }
-            let path = facePath(face.points)
-            let bounds = boundingRect(of: face.points)
-            let shade = Double(face.shade)
-            let rim = Double(face.rim)
-            let lit = max(0, shade - 0.5)
-            var highlight = mix(
-                InstrumentColor.orbShadow,
-                InstrumentColor.orbFacet,
-                amount: 0.3 + 0.56 * shade
-            )
-            highlight = mix(
-                highlight,
-                palette.edge,
-                amount: 0.1 + 0.35 * rim + 0.6 * lit
-            )
-            highlight = mix(highlight, InstrumentColor.orbCore, amount: 1.15 * lit)
-            let shadow = mix(
-                InstrumentColor.orbShadow,
-                InstrumentColor.orbFacet,
-                amount: 0.04 + 0.25 * shade
-            )
-            context.fill(
-                path,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        highlight.color(opacity: 0.95),
-                        shadow.color(opacity: 0.96)
-                    ]),
-                    startPoint: CGPoint(x: bounds.minX, y: bounds.minY),
-                    endPoint: CGPoint(x: bounds.maxX, y: bounds.maxY)
-                )
-            )
-            if rim > 0.38 {
-                context.stroke(
-                    path,
-                    with: .color(palette.edge.color(opacity: 0.18 + 0.3 * rim)),
-                    lineWidth: max(0.7, frame.canvasSize.width * 0.006)
-                )
-            }
-        }
-    }
-
+    /// A soft interior bloom hints at the core behind the lattice. It is kept
+    /// faint so the open faces stay clearly transparent.
     private static func drawInnerLight(
         frame: AgentOrbFrame,
-        palette: Palette,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
         let radius = frame.coreRadius * 0.92
@@ -209,8 +159,8 @@ enum AgentOrbPainter {
             height: radius * 2
         )
         let gradient = Gradient(stops: [
-            .init(color: InstrumentColor.orbCore.color(opacity: 0.36 * glow), location: 0),
-            .init(color: palette.edge.color(opacity: 0.17 * glow), location: 0.45),
+            .init(color: palette.core.color(opacity: 0.2 * glow), location: 0),
+            .init(color: palette.edge.color(opacity: 0.1 * glow), location: 0.45),
             .init(color: Color.clear, location: 1)
         ])
         context.fill(
@@ -226,29 +176,31 @@ enum AgentOrbPainter {
 
     private static func drawEdges(
         frame: AgentOrbFrame,
-        palette: Palette,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
         let size = min(frame.canvasSize.width, frame.canvasSize.height)
-        let width = max(0.65, size * 0.0095)
-        let glow = 0.78 + 0.22 * Double(frame.glow)
+        let width = max(0.7, size * 0.0102)
+        let glow = 0.8 + 0.2 * Double(frame.glow)
         for edge in frame.edges {
             let path = linePath(from: edge.start, to: edge.end)
             let alpha = min(1, Double(edge.alpha) * glow)
+            // Front-facing edges read thicker; depth fades the far side.
+            let depthWidth = width * (0.8 + 0.3 * CGFloat(edge.alpha))
             context.stroke(
                 path,
                 with: .color(palette.edge.color(opacity: alpha)),
                 style: StrokeStyle(
-                    lineWidth: width,
+                    lineWidth: depthWidth,
                     lineCap: .round,
                     lineJoin: .round
                 )
             )
             context.stroke(
                 path,
-                with: .color(InstrumentColor.orbCore.color(opacity: alpha * 0.5)),
+                with: .color(palette.core.color(opacity: alpha * 0.45)),
                 style: StrokeStyle(
-                    lineWidth: width * 0.45,
+                    lineWidth: depthWidth * 0.42,
                     lineCap: .round,
                     lineJoin: .round
                 )
@@ -256,53 +208,69 @@ enum AgentOrbPainter {
         }
     }
 
-    private static func drawGlints(
+    private static func drawVertexPoints(
         frame: AgentOrbFrame,
+        palette: AgentOrbPalette,
         in context: GraphicsContext
     ) {
-        let count = frame.highDetail ? 2 : 1
-        let glints = frame.glintPoints.prefix(count)
-        let core = max(0.9, min(frame.canvasSize.width, frame.canvasSize.height) * 0.008)
-        for (index, point) in glints.enumerated() {
-            let radius = index == 0 ? core : core * 0.72
+        let size = min(frame.canvasSize.width, frame.canvasSize.height)
+        let radius = frame.highDetail ? max(0.9, size * 0.0105) : max(0.55, size * 0.018)
+        for vertex in frame.vertices {
+            let alpha = Double(vertex.alpha)
             let outer = gradientCircle(
-                center: point,
-                radius: radius * 5,
-                inner: InstrumentColor.orbCore.color(opacity: 0.36),
+                center: vertex.point,
+                radius: radius * 4.4,
+                inner: palette.edge.color(opacity: 0.34 * alpha),
                 outer: Color.clear
             )
             context.fill(outer.path, with: outer.shading)
             context.fill(
-                Path(ellipseIn: circleRect(center: point, radius: radius)),
-                with: .color(InstrumentColor.orbCore.color(opacity: 0.9))
+                Path(ellipseIn: circleRect(center: vertex.point, radius: radius)),
+                with: .color(palette.core.color(opacity: 0.94 * alpha))
             )
         }
     }
 
-    /// Flat, tintable crystal used where the icon must inherit a navigation
-    /// colour instead of competing with the live oracle.
+    /// Flat, tintable lattice used where the icon must inherit a navigation
+    /// colour instead of competing with the live oracle. Like the live orb it
+    /// is hollow: edges and vertex points only, no filled faces.
     static func drawMark(
         frame: AgentOrbFrame,
         tint: Color,
         in context: GraphicsContext
     ) {
         guard frame.coreRadius > 0 else { return }
-        let lineWidth = max(0.8, min(frame.canvasSize.width, frame.canvasSize.height) * 0.055)
-        for face in frame.faces where face.points.count == 3 {
-            context.fill(
-                facePath(face.points),
-                with: .color(tint.opacity(0.08 + 0.2 * Double(face.shade)))
-            )
+        let size = min(frame.canvasSize.width, frame.canvasSize.height)
+        let lineWidth = max(0.8, size * 0.06)
+        if frame.highDetail || frame.showOrbits {
+            for edge in frame.backEdges {
+                context.stroke(
+                    linePath(from: edge.start, to: edge.end),
+                    with: .color(tint.opacity(min(0.32, Double(edge.alpha) * 2))),
+                    style: StrokeStyle(
+                        lineWidth: lineWidth * 0.7,
+                        lineCap: .round,
+                        lineJoin: .round
+                    )
+                )
+            }
         }
         for edge in frame.edges {
             context.stroke(
                 linePath(from: edge.start, to: edge.end),
-                with: .color(tint.opacity(0.42 + 0.48 * Double(edge.alpha))),
+                with: .color(tint.opacity(0.5 + 0.43 * Double(edge.alpha))),
                 style: StrokeStyle(
-                    lineWidth: lineWidth,
+                    lineWidth: lineWidth * (0.82 + 0.26 * CGFloat(edge.alpha)),
                     lineCap: .round,
                     lineJoin: .round
                 )
+            )
+        }
+        for vertex in frame.vertices where vertex.alpha > 0.5 {
+            let radius = max(0.7, size * 0.028)
+            context.fill(
+                Path(ellipseIn: circleRect(center: vertex.point, radius: radius)),
+                with: .color(tint.opacity(0.92))
             )
         }
     }
@@ -310,7 +278,7 @@ enum AgentOrbPainter {
     private static func drawOrbits(
         paths: [AgentOrbOrbitPath],
         nodes: [AgentOrbOrbitNode],
-        palette: Palette,
+        palette: AgentOrbPalette,
         isFront: Bool,
         in context: GraphicsContext
     ) {
@@ -322,7 +290,7 @@ enum AgentOrbPainter {
                 line.addLine(to: point)
             }
             let color = path.isTrail
-                ? mix(palette.edge, InstrumentColor.orbCore, amount: 0.34)
+                ? mix(palette.edge, palette.core, amount: 0.34)
                 : palette.orbit
             let base = Double(path.alpha) * (isFront ? 1.0 : 0.78)
             context.stroke(
@@ -346,7 +314,7 @@ enum AgentOrbPainter {
             context.fill(halo.path, with: halo.shading)
             context.fill(
                 Path(ellipseIn: circleRect(center: node.point, radius: node.radius)),
-                with: .color(InstrumentColor.orbCore.color(opacity: 0.92 * alpha))
+                with: .color(palette.core.color(opacity: 0.92 * alpha))
             )
             context.fill(
                 Path(ellipseIn: circleRect(center: node.point, radius: node.radius * 0.55)),
@@ -355,39 +323,11 @@ enum AgentOrbPainter {
         }
     }
 
-    private static func facePath(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        path.move(to: points[0])
-        path.addLine(to: points[1])
-        path.addLine(to: points[2])
-        path.closeSubpath()
-        return path
-    }
-
     private static func linePath(from start: CGPoint, to end: CGPoint) -> Path {
         var path = Path()
         path.move(to: start)
         path.addLine(to: end)
         return path
-    }
-
-    private static func boundingRect(of points: [CGPoint]) -> CGRect {
-        var minimumX = points[0].x
-        var maximumX = points[0].x
-        var minimumY = points[0].y
-        var maximumY = points[0].y
-        for point in points.dropFirst() {
-            minimumX = min(minimumX, point.x)
-            maximumX = max(maximumX, point.x)
-            minimumY = min(minimumY, point.y)
-            maximumY = max(maximumY, point.y)
-        }
-        return CGRect(
-            x: minimumX,
-            y: minimumY,
-            width: max(maximumX - minimumX, 1),
-            height: max(maximumY - minimumY, 1)
-        )
     }
 
     private static func circleRect(center: CGPoint, radius: CGFloat) -> CGRect {

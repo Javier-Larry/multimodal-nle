@@ -12,6 +12,9 @@ public struct ThemeReelRequest: Sendable {
     /// Optional: a cut without a soundtrack is valid; when supplied, the
     /// track must exist and cover the whole cut.
     public let musicAssetID: AssetID?
+    /// Optional explicit subtitle look (font, size, colour, stroke, box,
+    /// placement). When nil the composer derives one from `style`.
+    public let textStyle: SubtitleStyle?
 
     public init(
         title: String,
@@ -19,7 +22,8 @@ public struct ThemeReelRequest: Sendable {
         pacing: EditPacing,
         editPlan: EditPlan,
         captions: [ThemeCaptionLine],
-        musicAssetID: AssetID?
+        musicAssetID: AssetID?,
+        textStyle: SubtitleStyle? = nil
     ) {
         self.title = title
         self.style = style
@@ -27,6 +31,7 @@ public struct ThemeReelRequest: Sendable {
         self.editPlan = editPlan
         self.captions = captions
         self.musicAssetID = musicAssetID
+        self.textStyle = textStyle
     }
 }
 
@@ -166,6 +171,10 @@ public enum ThemeReelComposer {
 
         var subtitles: [TemplateTextClip] = []
         var seen = Set<Int>()
+        // Subtitles follow the edit's style (lower third, theme-appropriate
+        // weight/contrast) unless the requester passed an explicit override.
+        // Titles keep their legacy centred look and are not touched here.
+        let subtitleStyle = request.textStyle ?? SubtitleStyle.style(for: request.style)
         for line in request.captions.sorted(by: { $0.shotIndex < $1.shotIndex }) {
             guard destinations.indices.contains(line.shotIndex),
                   seen.insert(line.shotIndex).inserted else {
@@ -178,7 +187,8 @@ public enum ThemeReelComposer {
                     text: text,
                     destination: destinations[line.shotIndex],
                     maxCharacters: 16,
-                    positionY: -0.36
+                    positionY: subtitleStyle.positionY,
+                    style: subtitleStyle
                 )
             )
         }

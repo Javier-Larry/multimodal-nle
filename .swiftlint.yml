@@ -2,6 +2,8 @@ excluded:
   - .build
   - tools/.toolchain
   - tools/.cache
+  # Upstream vendored runtime is not project source; keep its patches reviewable.
+  - vendor
   - packages/*/.build
   - MultimodalNLE.xcodeproj
 line_length:

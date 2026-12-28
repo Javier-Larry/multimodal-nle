@@ -7,50 +7,183 @@ struct AgentOrbProfile: Equatable, Sendable {
     let orbitHz: Float
     let glow: Float
     let usesHighFrameRate: Bool
+    /// Peak scale change of one breath; idle stays gentle (a few percent).
+    let breathAmplitude: Float
 }
 
-enum AgentOrbActivity: Equatable, Sendable {
+/// Per-state motion constants. Idle drifts slowly with a gentle breath;
+/// working and streaming spin fast so progress reads at a glance; asking turns
+/// attentively and glows brighter; error (`.attention`) keeps the original
+/// slow grey convention.
+enum AgentOrbMotion {
+    // Idle: one revolution every 20 s, one breath every ~6.25 s.
+    static let idleRevolutionsPerSecond: Float = 0.05
+    static let idleBreathHz: Float = 0.16
+    static let idleOrbitHz: Float = 0.035
+    static let idleGlow: Float = 0.55
+    static let idleBreathAmplitude: Float = 0.055
+
+    // Working: one revolution every ~1.7 s.
+    static let workingRevolutionsPerSecond: Float = 0.58
+    static let workingBreathHz: Float = 0.3
+    static let workingOrbitHz: Float = 0.2
+    static let workingGlow: Float = 0.85
+    static let workingBreathAmplitude: Float = 0.028
+
+    // Streaming: one revolution every ~1.16 s.
+    static let streamingRevolutionsPerSecond: Float = 0.86
+    static let streamingBreathHz: Float = 0.42
+    static let streamingOrbitHz: Float = 0.3
+    static let streamingGlow: Float = 1
+    static let streamingBreathAmplitude: Float = 0.022
+
+    // Asking: an attentive slow turn with a stronger glow.
+    static let askingRevolutionsPerSecond: Float = 0.09
+    static let askingBreathHz: Float = 0.3
+    static let askingOrbitHz: Float = 0.06
+    static let askingGlow: Float = 0.92
+    static let askingBreathAmplitude: Float = 0.04
+
+    // Error (`.attention`): original slow grey convention.
+    static let attentionRevolutionsPerSecond: Float = 0.03
+    static let attentionBreathHz: Float = 0.12
+    static let attentionOrbitHz: Float = 0.02
+    static let attentionGlow: Float = 0.68
+    static let attentionBreathAmplitude: Float = 0.03
+}
+
+enum AgentOrbActivity: CaseIterable, Equatable, Sendable {
     case idle
     case working
     case streaming
+    /// Waiting for the user's answer: the single chromatic state (cyan-blue).
+    case asking
+    /// Error: keeps the original slow, greyscale convention.
     case attention
 
     var profile: AgentOrbProfile {
         switch self {
         case .idle:
             AgentOrbProfile(
-                revolutionsPerSecond: 0.06,
-                breathHz: 0.16,
-                orbitHz: 0.035,
-                glow: 0.55,
-                usesHighFrameRate: false
+                revolutionsPerSecond: AgentOrbMotion.idleRevolutionsPerSecond,
+                breathHz: AgentOrbMotion.idleBreathHz,
+                orbitHz: AgentOrbMotion.idleOrbitHz,
+                glow: AgentOrbMotion.idleGlow,
+                usesHighFrameRate: false,
+                breathAmplitude: AgentOrbMotion.idleBreathAmplitude
             )
         case .working:
             AgentOrbProfile(
-                revolutionsPerSecond: 0.16,
-                breathHz: 0.26,
-                orbitHz: 0.08,
-                glow: 0.85,
-                usesHighFrameRate: true
+                revolutionsPerSecond: AgentOrbMotion.workingRevolutionsPerSecond,
+                breathHz: AgentOrbMotion.workingBreathHz,
+                orbitHz: AgentOrbMotion.workingOrbitHz,
+                glow: AgentOrbMotion.workingGlow,
+                usesHighFrameRate: true,
+                breathAmplitude: AgentOrbMotion.workingBreathAmplitude
             )
         case .streaming:
             AgentOrbProfile(
-                revolutionsPerSecond: 0.24,
-                breathHz: 0.38,
-                orbitHz: 0.11,
-                glow: 1,
-                usesHighFrameRate: true
+                revolutionsPerSecond: AgentOrbMotion.streamingRevolutionsPerSecond,
+                breathHz: AgentOrbMotion.streamingBreathHz,
+                orbitHz: AgentOrbMotion.streamingOrbitHz,
+                glow: AgentOrbMotion.streamingGlow,
+                usesHighFrameRate: true,
+                breathAmplitude: AgentOrbMotion.streamingBreathAmplitude
+            )
+        case .asking:
+            AgentOrbProfile(
+                revolutionsPerSecond: AgentOrbMotion.askingRevolutionsPerSecond,
+                breathHz: AgentOrbMotion.askingBreathHz,
+                orbitHz: AgentOrbMotion.askingOrbitHz,
+                glow: AgentOrbMotion.askingGlow,
+                usesHighFrameRate: false,
+                breathAmplitude: AgentOrbMotion.askingBreathAmplitude
             )
         case .attention:
             AgentOrbProfile(
-                revolutionsPerSecond: 0.03,
-                breathHz: 0.12,
-                orbitHz: 0.02,
-                glow: 0.68,
-                usesHighFrameRate: false
+                revolutionsPerSecond: AgentOrbMotion.attentionRevolutionsPerSecond,
+                breathHz: AgentOrbMotion.attentionBreathHz,
+                orbitHz: AgentOrbMotion.attentionOrbitHz,
+                glow: AgentOrbMotion.attentionGlow,
+                usesHighFrameRate: false,
+                breathAmplitude: AgentOrbMotion.attentionBreathAmplitude
             )
         }
     }
+}
+
+extension AgentOrbActivity {
+    /// Only waiting for the user's answer is allowed a hue.
+    var isAsking: Bool {
+        self == .asking
+    }
+
+    var palette: AgentOrbPalette {
+        self == .asking ? .asking : .monochrome
+    }
+
+    var paintPlan: AgentOrbPaintPlan {
+        .hollowWireframe
+    }
+}
+
+/// Orb-scoped ask accent: ice-cyan blue, visibly chromatic (B > G > R). Kept
+/// out of the shared greyscale `InstrumentColor.orb*` family on purpose so
+/// neutral chrome tokens stay R=G=B.
+enum AgentOrbColor {
+    static let askingEdge = InstrumentRGB(hex: 0x66D9FF)
+    static let askingCore = InstrumentRGB(hex: 0xE8FBFF)
+    static let askingOrbit = InstrumentRGB(hex: 0x3FA8E8)
+    static let askingHalo = InstrumentRGB(hex: 0x2B7FD6)
+}
+
+/// Colour family for the orb. Idle/working/streaming/error stay strictly
+/// monochrome chrome; asking is the single chromatic exception.
+struct AgentOrbPalette: Equatable, Sendable {
+    let edge: InstrumentRGB
+    let orbit: InstrumentRGB
+    let halo: InstrumentRGB
+    let core: InstrumentRGB
+    let backEdge: InstrumentRGB
+
+    static let monochrome = AgentOrbPalette(
+        edge: InstrumentColor.orbGlow,
+        orbit: InstrumentColor.orbOrbit,
+        halo: InstrumentColor.orbOrbit,
+        core: InstrumentColor.orbCore,
+        backEdge: InstrumentColor.orbOrbit
+    )
+
+    static let asking = AgentOrbPalette(
+        edge: AgentOrbColor.askingEdge,
+        orbit: AgentOrbColor.askingOrbit,
+        halo: AgentOrbColor.askingHalo,
+        core: AgentOrbColor.askingCore,
+        backEdge: AgentOrbColor.askingOrbit
+    )
+}
+
+/// Declarative draw contract for a frame. The hollow-wireframe rule lives here
+/// so tests can pin it without guessing: strokes, vertex points and soft
+/// atmosphere only — never a filled face or triangular facet.
+struct AgentOrbPaintPlan: Equatable, Sendable {
+    let fillsFaces: Bool
+    let strokesEdges: Bool
+    let strokesBackEdges: Bool
+    let drawsVertexPoints: Bool
+    let drawsHalo: Bool
+    let drawsCoreGlow: Bool
+    let drawsOrbits: Bool
+
+    static let hollowWireframe = AgentOrbPaintPlan(
+        fillsFaces: false,
+        strokesEdges: true,
+        strokesBackEdges: true,
+        drawsVertexPoints: true,
+        drawsHalo: true,
+        drawsCoreGlow: true,
+        drawsOrbits: true
+    )
 }
 
 struct AgentOrbFace: Equatable, Sendable {

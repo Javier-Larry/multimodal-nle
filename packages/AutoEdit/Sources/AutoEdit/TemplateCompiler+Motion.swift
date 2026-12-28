@@ -136,8 +136,9 @@ extension TemplateCompiler {
         case .fade:
             tracks.append((.opacity, [(0, 0), (1, 1)]))
         case .slideUp:
+            let baseY = text.style?.positionY ?? text.positionY
             tracks.append(
-                (.positionY, [(0, text.positionY + 0.09), (1, text.positionY)])
+                (.positionY, [(0, baseY + 0.09), (1, baseY)])
             )
             tracks.append((.opacity, [(0, 0), (1, 1)]))
         case .slideLeft:

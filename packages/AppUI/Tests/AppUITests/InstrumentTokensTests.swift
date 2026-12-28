@@ -77,7 +77,7 @@ struct InstrumentTokensTests {
         #expect(abs(fromSwiftUI.redComponent - InstrumentColor.action.red) < 0.0001)
     }
 
-    @Test("every orb token is strictly greyscale")
+    @Test("neutral orb tokens stay greyscale; the asking accent is cyan-blue")
     func orbGreyscale() {
         let tokens = [
             ("orbShadow", InstrumentColor.orbShadow),
@@ -91,6 +91,23 @@ struct InstrumentTokensTests {
             #expect(token.red == token.green, "red/green for \(name)")
             #expect(token.green == token.blue, "green/blue for \(name)")
         }
+        // The orb's only chromatic state (waiting for the user) uses an
+        // orb-local accent family; it must stay visibly cyan-blue, never grey.
+        let accent = [
+            ("askingEdge", AgentOrbColor.askingEdge),
+            ("askingCore", AgentOrbColor.askingCore),
+            ("askingOrbit", AgentOrbColor.askingOrbit),
+            ("askingHalo", AgentOrbColor.askingHalo)
+        ]
+        for (name, token) in accent {
+            #expect(token.blue > token.green, "blue/green for \(name)")
+            #expect(token.green > token.red, "green/red for \(name)")
+        }
+        #expect(AgentOrbActivity.asking.palette == .asking)
+        #expect(AgentOrbActivity.idle.palette == .monochrome)
+        #expect(AgentOrbActivity.working.palette == .monochrome)
+        #expect(AgentOrbActivity.streaming.palette == .monochrome)
+        #expect(AgentOrbActivity.attention.palette == .monochrome)
     }
 
     @Test("the generated hide grain resource loads and tiles at 128 points")

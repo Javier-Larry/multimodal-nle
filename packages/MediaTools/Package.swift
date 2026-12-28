@@ -1,9 +1,9 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "MediaTools",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "MediaTools", targets: ["MediaTools"]),
         .executable(name: "nle-media-tools", targets: ["nle-media-tools"])

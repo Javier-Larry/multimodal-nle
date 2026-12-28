@@ -156,21 +156,32 @@ public enum TemplateCompiler {
         positionX: Double
     ) throws -> Clip {
         let isSubtitle = source.role == .subtitle
+        let isNameCard = source.role == .nameCard
+        let style = source.style
+        // An explicit style with no background means "no box": fall back to
+        // no color and zero opacity rather than the legacy subtitle bar.
+        let backgroundColor: ClipColorRGB?
+        let backgroundOpacity: Double
+        if let style {
+            backgroundColor = style.backgroundColor
+            backgroundOpacity = style.backgroundColor == nil
+                ? 0
+                : style.backgroundOpacity
+        } else {
+            backgroundColor = isNameCard || isSubtitle ? .black : nil
+            backgroundOpacity = isSubtitle ? 0.5 : 0.55
+        }
         let text = try ClipText(
             content: content,
-            fontName: "PingFangSC-Semibold",
-            fontSize: fontSize(for: source.role),
-            color: .white,
-            alignment: .center,
-            strokeWidth: source.role == .nameCard
-                || isSubtitle
-                ? 0
-                : 0.012,
-            strokeColor: .black,
-            backgroundColor: source.role == .nameCard || isSubtitle
-                ? .black
-                : nil,
-            backgroundOpacity: isSubtitle ? 0.5 : 0.55
+            fontName: style?.fontName ?? "PingFangSC-Semibold",
+            fontSize: style?.fontSize ?? fontSize(for: source.role),
+            color: style?.color ?? .white,
+            alignment: style?.alignment ?? .center,
+            strokeWidth: style?.strokeWidth
+                ?? (isNameCard || isSubtitle ? 0 : 0.012),
+            strokeColor: style?.strokeColor ?? .black,
+            backgroundColor: backgroundColor,
+            backgroundOpacity: backgroundOpacity
         )
         let animation = source.entrance == .typewriter
             ? try typewriterFade(duration: source.destRange.duration)
@@ -186,7 +197,7 @@ public enum TemplateCompiler {
             destRange: source.destRange,
             transform: ClipTransform(
                 positionX: positionX,
-                positionY: source.positionY
+                positionY: source.style?.positionY ?? source.positionY
             ),
             animation: animation
         )

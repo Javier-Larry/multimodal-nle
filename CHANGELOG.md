@@ -5,6 +5,33 @@ Notable changes are documented here. This is a preview; the version is
 
 ## Unreleased
 
+### Changed — unified Swarm agent (2026-12-28)
+
+- **AI 剪辑重做为单代理单会话**：模板 / 自由主题 / 剪辑指令 / 主题成片 / Only Cut
+  等模式从 App 中移除，AI 页只有一个输入框和一次对话。DeepSeek 代理自行决定
+  回答、提问（`ask_user`）或调用 44 个 typed tools；支持在同一会话里继续修、
+  联网工具 `terminal`/`web_search` 每次执行前单独批准、拒绝时返回结构化
+  错误；结果先作为候选展示（确定性结构检查、摘要、轮次/工具计数），
+  **应用并查看** 才写入时间线并跳转剪辑页播放，一次撤销可恢复；已应用的
+  运行写入本机历史（最多 20 条完整工程快照），可重新应用或删除；运行 Task 归模型
+  持有，切页不取消，支持停止并清理。
+- **运行时改为 vendored Swarm 0.6.6 lean 核心**（`vendor/Swarm` +
+  `vendor/swift-log` 1.18.0；ADR 0026）：AutoEdit 通过本地路径依赖 Swarm，
+  请求/流式/工具执行/重试/上下文/会话由其负责；工具执行仍由本仓库
+  `ToolEngine` 与结构化错误权威驱动，审批与提问由 AppUI continuation 阻断。
+  最低系统门槛升至 macOS 26，Swift tools 6.2（AppUI / AutoEdit / MediaTools
+  与 Xcode 工程）。
+- **字幕样式与真实性**：新增 `SubtitleStyle`（字体/字号/颜色/对齐/描边/
+  底条/位置与主题预设），字幕默认位于下方安全区，不再一律居中白字黑条；
+  `ThemeCaptionPlanner` 不再把提示词原样当字幕，拒绝提示词/标题回显和
+  “以X为主题”模板并触发一次修复，结合镜头描述/转写/场景标签生成字幕，
+  无素材依据时只提示非致命警告。`TemplateCompiler` 在无样式时保持旧默认值，
+  有样式时完整应用；`insert_text_clip`/`set_clip_text` 已支持这些样式字段
+  （位置与部分更新仍为已记录的工具 schema 缺口）。
+- **Nucleus 棱体**：改为镂空线框二十面体（只描边、顶点光点、柔和辉光，面内
+  透明）；空闲缓慢呼吸，AI 输出时快速旋转，等待回答/审批时变为青蓝色，
+  其余状态保持纯灰阶。
+
 ### Added
 
 - `AutoCutOutcome.stopReason` explains why the bounded refinement search

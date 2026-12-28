@@ -39,7 +39,7 @@ struct InstrumentStyleBoardTests {
                 HStack(alignment: .center, spacing: 30) {
                     AgentOrbAperture(activity: .idle, orbSize: 140)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("黑色机壳退到暗处，钢与冰白只给功能件，\n发光的多面体只保留黑与白。")
+                        Text("黑色机壳退到暗处，钢与冰白只给功能件，\n镂空棱体只留灰阶，提问时才亮起青蓝。")
                             .font(.system(size: 24, weight: .semibold))
                             .foregroundStyle(InstrumentColor.bone.color)
                             .lineSpacing(3)

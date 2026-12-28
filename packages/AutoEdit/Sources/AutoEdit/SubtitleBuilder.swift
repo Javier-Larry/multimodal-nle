@@ -14,7 +14,8 @@ public enum SubtitleBuilder {
         cuts: [SpeechSegment],
         destinations: [TimeRange],
         maxCharacters: Int = defaultMaxCharacters,
-        positionY: Double = -0.36
+        positionY: Double = -0.36,
+        style: SubtitleStyle? = nil
     ) -> [TemplateTextClip] {
         guard maxCharacters > 2 else { return [] }
         var result: [TemplateTextClip] = []
@@ -23,7 +24,8 @@ public enum SubtitleBuilder {
                 text: cut.text,
                 destination: destination,
                 maxCharacters: maxCharacters,
-                positionY: positionY
+                positionY: positionY,
+                style: style
             ))
         }
         return result
@@ -31,11 +33,13 @@ public enum SubtitleBuilder {
 
     /// Splits one spoken sentence across its destination window. Longer lines
     /// are broken near punctuation so a subtitle never overflows the frame.
+    /// When a style is supplied it supersedes `positionY` and the legacy look.
     public static func split(
         text: String,
         destination: TimeRange,
         maxCharacters: Int = defaultMaxCharacters,
-        positionY: Double = -0.36
+        positionY: Double = -0.36,
+        style: SubtitleStyle? = nil
     ) -> [TemplateTextClip] {
         let pieces = chunks(text, maxCharacters: maxCharacters)
         guard !pieces.isEmpty else { return [] }
@@ -71,8 +75,9 @@ public enum SubtitleBuilder {
                     content: piece,
                     destRange: range,
                     role: .subtitle,
-                    positionY: positionY,
-                    entrance: .fade
+                    positionY: style?.positionY ?? positionY,
+                    entrance: .fade,
+                    style: style
                 )
             )
         }

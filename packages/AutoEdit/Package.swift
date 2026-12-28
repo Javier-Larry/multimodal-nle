@@ -1,9 +1,9 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "AutoEdit",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "AutoEdit", targets: ["AutoEdit"]),
         .executable(name: "nle-autocut", targets: ["nle-autocut"]),
@@ -16,7 +16,10 @@ let package = Package(
     dependencies: [
         .package(path: "../TimelineCore"),
         .package(path: "../EditTools"),
-        .package(path: "../RenderPipeline")
+        .package(path: "../RenderPipeline"),
+        // Vendored lean Swarm 0.6.6 (macro-free core + FunctionTool) used by the
+        // unified AI-page agent runtime. See vendor/Swarm/Package.swift.
+        .package(path: "../../vendor/Swarm")
     ],
     targets: [
         .target(
@@ -24,7 +27,8 @@ let package = Package(
             dependencies: [
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "EditTools", package: "EditTools"),
-                .product(name: "RenderPipeline", package: "RenderPipeline")
+                .product(name: "RenderPipeline", package: "RenderPipeline"),
+                .product(name: "Swarm", package: "Swarm")
             ]
         ),
         .executableTarget(

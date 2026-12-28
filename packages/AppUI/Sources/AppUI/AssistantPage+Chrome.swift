@@ -1,19 +1,18 @@
 import SwiftUI
 
-// Chat chrome lives here so the page body stays focused on routing modes.
 extension AssistantPage {
     var header: some View {
         HStack(spacing: 10) {
             if AssistantWelcomeState.isWelcome(model) {
-                AgentOrbMark(size: 24)
+                AgentOrbMark(size: 26)
             } else {
-                AgentOrbView(activity: model.agentOrbActivity, size: 24)
+                AgentOrbView(activity: model.agentOrbActivity, size: 26)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text("AI 剪辑对话")
+                Text("AI 剪辑")
                     .font(InstrumentTypography.title)
                     .foregroundStyle(InstrumentColor.bone.color)
-                Text("NUCLEUS / DEEPSEEK EDIT AGENT")
+                Text("NUCLEUS / SWARM EDIT AGENT")
                     .font(InstrumentTypography.mono(9, weight: .semibold))
                     .tracking(1.3)
                     .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
@@ -35,6 +34,19 @@ extension AssistantPage {
                     )
                     .lineLimit(1)
             }
+            Button {
+                showsHistory.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 11, weight: .medium))
+                    Text("历史 \(model.agentRunHistory.count)")
+                        .font(InstrumentTypography.caption)
+                }
+            }
+            .buttonStyle(InstrumentQuietButtonStyle())
+            .disabled(model.agentRunHistory.isEmpty)
+            .help("查看已完成的 AI 剪辑记录")
             Button {
                 showsSettings = true
             } label: {
@@ -60,6 +72,7 @@ extension AssistantPage {
                 .font(InstrumentTypography.body)
                 .foregroundStyle(InstrumentColor.bone.color)
                 .lineSpacing(2)
+                .textSelection(.enabled)
                 .padding(10)
                 .background {
                     let shape = RoundedRectangle(
@@ -89,26 +102,17 @@ extension AssistantPage {
     var canSend: Bool {
         let hasText = !draft
             .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let ready = mode == .template || settings.isReady
-        let hasOnlyCutTarget = mode != .agent
-            || agentMode != .onlyCut
-            || onlyCutClipID != nil
-        return hasText && ready && hasOnlyCutTarget
-            && model.assistantStage == nil && model.agentStage == nil
+        return hasText && settings.isReady && !model.isAgentRunning
     }
 
     var connectBanner: some View {
         HStack(spacing: 10) {
-            InstrumentLamp(
-                color: InstrumentColor.warning,
-                isOn: true,
-                size: 7
-            )
+            InstrumentLamp(color: InstrumentColor.warning, isOn: true, size: 7)
             VStack(alignment: .leading, spacing: 2) {
                 Text("先连接 DeepSeek")
                     .font(InstrumentTypography.section)
                     .foregroundStyle(InstrumentColor.bone.color)
-                Text("云端主题与剪辑指令需要联网和 DeepSeek API key。")
+                Text("AI 剪辑需要联网和 DeepSeek API key；key 只存本机 Keychain。")
                     .font(InstrumentTypography.caption)
                     .foregroundStyle(InstrumentColor.linen.color)
                     .fixedSize(horizontal: false, vertical: true)
@@ -135,8 +139,8 @@ extension AssistantPage {
                 )
             }
         }
-        .frame(maxWidth: 852)
-        .padding(.horizontal, 14)
+        .frame(maxWidth: 860)
+        .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
     }

@@ -17,6 +17,12 @@ struct AgentOrbProjectedEdge: Equatable {
     let alpha: Float
 }
 
+struct AgentOrbProjectedVertex: Equatable {
+    let point: CGPoint
+    let depth: Float
+    let alpha: Float
+}
+
 struct AgentOrbOrbitPath: Equatable {
     let points: [CGPoint]
     let isTrail: Bool
@@ -37,12 +43,15 @@ struct AgentOrbFrame: Equatable {
     let faces: [AgentOrbProjectedFace]
     let edges: [AgentOrbProjectedEdge]
     let backEdges: [AgentOrbProjectedEdge]
-    let glintPoints: [CGPoint]
+    let vertices: [AgentOrbProjectedVertex]
     let backOrbits: [AgentOrbOrbitPath]
     let frontOrbits: [AgentOrbOrbitPath]
     let backNodes: [AgentOrbOrbitNode]
     let frontNodes: [AgentOrbOrbitNode]
     let glow: Float
+    /// Signed breath amount in `-1...1`; the radial scale is
+    /// `1 + activity.profile.breathAmplitude * breathPulse`.
+    let breathPulse: Float
     let activity: AgentOrbActivity
     let showOrbits: Bool
     let highDetail: Bool
@@ -76,7 +85,8 @@ enum AgentOrbProjector {
         let unit = coreRadius / CGFloat(silhouette)
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let rotation = rotationMatrix(for: phase)
-        let breath = 1 + 0.032 * (0.5 + 0.5 * sin(phase.breathPhase))
+        let breathPulse = sin(phase.breathPhase)
+        let breath = 1 + activity.profile.breathAmplitude * breathPulse
         let projected = projectVertices(
             mesh.vertices,
             rotation: rotation,
@@ -123,12 +133,13 @@ enum AgentOrbProjector {
             faces: frontFaces,
             edges: edgeProjection.visible,
             backEdges: edgeProjection.hidden,
-            glintPoints: glintPoints(mesh: mesh, faces: posedFaces, vertices: projected),
+            vertices: vertexSamples(mesh: mesh, faces: posedFaces, vertices: projected),
             backOrbits: orbits.backPaths,
             frontOrbits: orbits.frontPaths,
             backNodes: orbits.backNodes,
             frontNodes: orbits.frontNodes,
             glow: phase.glow,
+            breathPulse: breathPulse,
             activity: activity,
             showOrbits: showOrbits,
             highDetail: highDetail
@@ -147,12 +158,13 @@ enum AgentOrbProjector {
             faces: [],
             edges: [],
             backEdges: [],
-            glintPoints: [],
+            vertices: [],
             backOrbits: [],
             frontOrbits: [],
             backNodes: [],
             frontNodes: [],
             glow: 0,
+            breathPulse: 0,
             activity: activity,
             showOrbits: false,
             highDetail: false
@@ -274,7 +286,7 @@ enum AgentOrbProjector {
                 depth: (start.depth + end.depth) / 2,
                 alpha: first.isFront || second.isFront
                     ? 0.48 + 0.47 * (first.isFront ? first.frontness : second.frontness)
-                    : 0.12
+                    : 0.16
             )
             if first.isFront || second.isFront {
                 projection.visible.append(projected)
@@ -285,21 +297,32 @@ enum AgentOrbProjector {
         return projection
     }
 
-    private static func glintPoints(
+    /// Small points at every vertex; the back half stays faint so the wireframe
+    /// reads as a hollow shell instead of a solid object.
+    private static func vertexSamples(
         mesh: AgentOrbMesh,
         faces: [PosedFace],
         vertices: [VertexSample]
-    ) -> [CGPoint] {
-        var indices = Set<Int>()
+    ) -> [AgentOrbProjectedVertex] {
+        var frontness = Array(repeating: Float(-1), count: vertices.count)
         for (index, face) in mesh.faces.enumerated() where faces[index].isFront {
-            indices.insert(face.first)
-            indices.insert(face.second)
-            indices.insert(face.third)
+            let value = max(0.5, faces[index].frontness)
+            for vertex in [face.first, face.second, face.third] {
+                frontness[vertex] = max(frontness[vertex], value)
+            }
         }
-        return indices
-            .map { vertices[$0].point }
+        return vertices.enumerated()
+            .map { index, vertex in
+                AgentOrbProjectedVertex(
+                    point: vertex.point,
+                    depth: vertex.depth,
+                    alpha: frontness[index] < 0 ? 0.22 : 0.36 + 0.6 * frontness[index]
+                )
+            }
             .sorted { first, second in
-                first.y == second.y ? first.x < second.x : first.y < second.y
+                first.point.y == second.point.y
+                    ? first.point.x < second.point.x
+                    : first.point.y < second.point.y
             }
     }
 }

@@ -5,6 +5,11 @@ import RenderPipeline
 import TimelineCore
 
 extension TimelineDemoModel {
+    public nonisolated static func isAudioFile(_ url: URL) -> Bool {
+        ["m4a", "mp3", "wav", "aiff", "aif", "aac", "flac"]
+            .contains(url.pathExtension.lowercased())
+    }
+
     /// Imports a music file without adding a clip to the timeline. The AI
     /// template planner uses it as the music bed and for beat detection.
     public func importMusic(from url: URL) async {
