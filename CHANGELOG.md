@@ -5,6 +5,25 @@ Notable changes are documented here. This is a preview; the version is
 
 ## Unreleased
 
+### Changed — embedded DeepSeek Harness (2027-01-02)
+
+- **AI 页改用内嵌 DeepSeek Harness Web 工作区**（ADR 0027）：`DSHWebController`
+  在首次进入 AI 页时启动本地 `@deepseek-ai/dsh@0.4.0-rc.2 web`，在 `WKWebView`
+  中加载带一次性 token 的 loopback 页面；控制器由 `TimelineDemoView` 持有，切页
+  只隐藏不中断。Keychain 中的 DeepSeek key 仅通过子进程环境变量传入。
+- **时间线工具经私有 MCP 桥接**：`AgentToolBridgeServer` + 单文件 stdio helper
+  `nle-mcp` + `NLEToolBridge` 把 29 个 `EditTools` 纯时间线工具暴露给 Harness，
+  每次调用仍走 `ToolEngine` 原子事务与 `expected_timeline_version`；成功变更立即
+  写入实时 project、压入一次 undo 快照并激活当前序列。MediaTools 与 host 工具
+  暂未桥接。
+- **本地打包**：`tools/package-app.sh` 内嵌兼容 Node（`^24.22.3` 或 `>=26.13.1`）、
+  DSH `node_modules` 与 `nle-mcp`；重签 Node 以允许原生 `.node` 插件加载，App 只做
+  ad-hoc 签名。`DSHWebControllerSmokeTests`（`NLE_TEST_DSH=1`）验证真实本地 DSH
+  子进程与 MCP helper 启动。
+- 原 ADR 0026 的 Swarm 代理代码、候选/审批卡片与历史保留编译，但不再由 AI 页启用；
+  `docs/adr/0026` 状态改为被 ADR 0027 部分取代。测试：AppUI 125、AutoEdit 161；
+  SwiftLint strict 0；真实 DeepSeek 联网未在本环境验证。
+
 ### Changed — unified Swarm agent (2026-12-28)
 
 - **AI 剪辑重做为单代理单会话**：模板 / 自由主题 / 剪辑指令 / 主题成片 / Only Cut

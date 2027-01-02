@@ -107,6 +107,9 @@ public final class TimelineDemoModel: ObservableObject {
     var lastAutosavedAssetURLs: [AssetID: URL] = [:]
     var undoStack: [Snapshot] = []
     var redoStack: [Snapshot] = []
+    /// Timeline version used by the DeepSeek Harness tool bridge. It starts at
+    /// 1 for a fresh project and advances once per successful mutating tool.
+    var bridgeTimelineVersion = 1
 
     public init() {
         let sequenceID = SequenceID()

@@ -272,95 +272,44 @@ effects libraries, and node graphs are intentionally absent.
 
 ## AI conversation page
 
-- The toolbar AI button opens the dedicated **AI 对话** page (fifth page).
-- Until the first request, the chat scroll shows the Nucleus welcome state
-  (152pt orb, steel calibration ring, headline and four mode-aware starter
-  chips) instead of the seeded greeting bubble. Starter chips only prefill
-  existing controls, focus the composer and expand the parameter tray; they
-  never send, apply or mutate the model.
-- The page is a harness-style single column: header, full-width chat history
-  (860pt max), then a bottom composer. Directly under the composer is an
-  always-visible mode bar (模板 / 自由主题 / 剪辑指令 / 主题成片), a one-line mode summary,
-  the Only Cut target button when armed, and a **参数 / 收起参数** toggle. The
-  collapsible tray holds the selected mode's basic parameters. There is no
-  right sidebar.
-- The preview is DeepSeek-only. Template mode is local and needs no key; free
-  theme, 主题成片 and 剪辑指令 modes stay disabled until a DeepSeek key is
-  verified and connected in Keychain. Errors are shown verbatim; nothing is
-  applied without the button.
-- Template mode: pick 测评/Vlog/教程/访谈/宣传片, pick the talking-head asset for
-  narration templates, optionally pick imported music, set title/host/tagline/
-  style/pacing, and toggle typewriter titles, subtitles, and music ducking;
-  generate, inspect TemplateScore, apply as a new sequence, or append it after
-  the current timeline. **There is no duration slider and no fixed duration in
-  template mode**: the planner derives the cut length from the imported
-  material (intro + outro + the usable visual durations; photos use their 3s
-  import duration). Free-theme mode keeps its explicit target-duration slider.
-  The media import panel accepts audio files for the music list. Template
-  generation is local and needs no key; both apply paths are one undo step.
-  The error copy points to the 参数 tray for the talking-head picker.
-- **主题成片** builds a cut from the project's existing videos, photos and an
-  optional local music track. It never searches for or downloads stock media.
-  The dock offers subtitles (自动 / 开 / 关), duration (自动 or 15/30/45/60/90
-  seconds), an optional local music picker (无配乐 / an imported track), a
-  reference/style field, style and pacing. Automatic duration is the imported
-  visual duration, capped at 120 seconds. With no music selected the candidate
-  has no audio track; if a track is selected it must be at least as long as the
-  cut. The model plans shots from the local media catalogue (optional
-  storyboard frames follow the existing include-images toggle) and may write
-  captions; `ThemeReelComposer` builds a normal editable plan with one title,
-  optional subtitle text clips, an optional music track and a deterministic
-  look. A pure-scenery brief may have no captions; an explicit captions-on
-  request must produce them. The candidate card shows shot count, duration,
-  caption state and music name, with apply as new sequence, append, and
-  discard. Applying registers only existing local assets and is one undo step;
-  export stays on the delivery page. Missing visuals, a stale/short selected
-  music track or a disconnected DeepSeek key are reported before any model
-  call.
-- 剪辑指令 mode runs the tool-loop agent on the current sequence:
-  - provider/model/key come from the same settings gear; local mode is rejected
-    because the agent needs a cloud or custom endpoint;
-  - the mode picker has **先计划 / 开剪 / 只剪这一段**. 先计划 is a read-only pass
-    with only `get_timeline` and optional `web_search`, and writes no
-    candidate. Its plan appears in a plan card with **放弃计划** and
-    **按计划开剪**; the latter runs the same instruction through 开剪. A plan
-    card never implies an edit was made;
-  - **只剪这一段 (Only Cut)** opens the `OnlyCutClipPicker` sheet: every clip on
-    the current sequence is listed with its source kind, track label and real
-    destination start/end times. Choosing a row stores the target clip id,
-    dismisses, and arms the run; cancelling with no target falls back to the
-    previous agent mode. With a target, the target bar (target name/track/time
-    plus **重新选择…**) is visible in both the mode bar and the tray, and the
-    send button stays disabled while no target is selected. The mode is
-    enforced at the tool layer, not just in the prompt: the model only receives
-    `get_timeline` and clip-addressing edit tools (`trim_clip`, `slide_clip`,
-    `slip_clip`, and every `set_clip_*` that takes a `clip_id`); split/insert/
-    overwrite/delete/track/marker tools are not exposed, and every non-read
-    call must address the target clip id or it is rejected with a tool error
-    before `ToolEngine.apply`. A missing or stale target is rejected before the
-    model is called. Only Cut runs candidates (1–3) and skips the automatic
-    self-review loop; the result follows the normal candidate apply/undo path;
-  - 1/2/3 candidates; the streaming assistant text appears in a bubble while
-    the turn runs, then candidate cards show rank, shot count/duration, token
-    usage, a disclosure with every tool call and result, and the deterministic
-    findings;
-  - **应用（可撤销）** replaces the current sequence in one undo step. Other
-    sequences are not copied over; the user's manual work outside this sequence
-    stays untouched;
-  - **视觉复审** is explicit, samples up to 4 frames, and spends tokens; the
-    result shows verdict, score, issues, and suggestions. It never auto-applies
-    a fix;
-  - **全部放弃** clears candidates without touching the project.
-  - when the transcript budget is exceeded, old tool results (and older
-    assistant prose) are compacted locally for the next model turn; the
-    candidate or plan card shows the compaction count and characters saved.
-- **我的模板** saves/loads named parameter presets (template, title, host,
-  tagline, style, pacing, typewriter/subtitles/ducking; `durationSeconds` is
-  retained for old presets but is no longer applied to template generation).
-  Music and assets stay project-specific. Presets are stored in UserDefaults.
-- The dock footer shows the current selection and a **只重剪这一段** button for
-  B-roll/visual clips. It replaces the shot, keeps timing/effects, and is one
-  undo step; narration/text clips are rejected with a reason.
+- The toolbar AI button opens the dedicated **AI 对话** page (fifth page). Its
+  header shows the Nucleus orb beside **DeepSeek Harness** and buttons to
+  restart the local Harness runtime and open DeepSeek settings (Keychain key
+  verification). The page body is the embedded DeepSeek Harness web workspace
+  rendered in a `WKWebView`; the Harness owns the conversation, tool loop,
+  approvals and composer inside that page.
+- `TimelineDemoView` owns `DSHWebController`, so switching to the edit, audio,
+  colour or delivery page only hides the web view; the Harness child process,
+  its loopback page and conversation keep running. The controller uses a
+  non-persistent website data store and `DSH_HOME`
+  `~/Library/Application Support/MultimodalNLE/DSH`.
+- On first open the controller starts the bundled Node + DeepSeek Harness
+  (`@deepseek-ai/dsh@0.4.0-rc.2 web --patch … --host 127.0.0.1 --no-open
+  --port 0`), parses the tokenized loopback URL from stdout and loads it. A
+  patch YAML injects `@deepseek-ai/dsh-mcp-client` pointing at the bundled
+  `nle-mcp` stdio helper and the per-user Unix socket
+  `/tmp/multimodal-nle-tools-<uid>.sock` (mode 0600). Failures show the
+  concrete startup/timeout/process-exit message with a restart button.
+- The DeepSeek API key read from Keychain is passed to the child process via
+  `DEEPSEEK_API_KEY`; Harness uses it to call DeepSeek directly. Key verification
+  in the settings sheet still goes through the local Python agent sidecar.
+- `nle-mcp` forwards MCP JSON-RPC (`initialize`, `ping`, `tools/list`,
+  `tools/call`) to `AgentToolBridgeServer`; the app answers `initialize`/`list`
+  from `NLEToolBridge`'s server instructions and `EditTools.ToolCatalog.all`
+  (29 pure timeline tools). `tools/call` executes through
+  `EditTools.ToolEngine` with `expected_timeline_version`; a successful mutating
+  call updates the live `Project`, appends one undo snapshot, advances the
+  bridge timeline version and activates the current sequence. The user sees
+  the change immediately in the editor and can undo it in one step.
+- Subtitles and text are edited through the typed fields
+  (`insert_text_clip`, `set_clip_text`, `set_clip_transform`, …); the server
+  instructions tell the agent to place subtitles in the lower safe area and set
+  font/size/colour/stroke/background explicitly rather than using centred white
+  text. MediaTools and host `terminal`/`web_search` tools are not yet exposed
+  through this bridge.
+- The older Swarm candidate card, deterministic gate report, apply/discard
+  buttons and `AgentRunHistoryStore` code remain in the package for library
+  tests but are not part of the active AI page.
 
 ## Autosave and recovery
 

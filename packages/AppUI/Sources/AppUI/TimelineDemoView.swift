@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 public struct TimelineDemoView: View {
     @StateObject private var model = TimelineDemoModel()
     @StateObject private var assistantSettings = LLMSettingsStore()
+    @StateObject private var dshWeb = DSHWebController()
     @State private var showsTextSheet = false
     @State private var showsStickerSheet = false
 
@@ -73,7 +74,7 @@ public struct TimelineDemoView: View {
         case .deliver:
             DeliverPage(model: model)
         case .assistant:
-            AssistantPage(model: model, settings: assistantSettings)
+            AssistantPage(model: model, settings: assistantSettings, web: dshWeb)
         }
     }
 

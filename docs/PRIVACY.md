@@ -33,12 +33,23 @@ policy. This project does not control it.
 - It is read only for a request and sent in the Authorization header to
   DeepSeek. It is not written into projects, prompts, changelogs, or the repo.
 - **断开并删除 key** deletes the Keychain item and disables cloud calls.
-- The app's Swarm-based agent runtime runs inside the app process. Key
-  verification and web search use the local agent sidecar over a
-  Unix-domain socket (`tools/.cache/run/agent.sock`, mode 0600); it does not
-  listen on TCP.
-- The agent's local history stores up to 20 complete project snapshots in
-  macOS `UserDefaults` on this machine. It is not synced or uploaded.
+- The AI page runs the bundled DeepSeek Harness web runtime as a local child
+  process. It receives the DeepSeek key from Keychain through the
+  `DEEPSEEK_API_KEY` environment variable for that process only and uses it to
+  call DeepSeek; the key is not written to project files. The Harness web
+  server listens on a loopback-only `127.0.0.1` port with a per-run token and
+  is rendered inside an in-app `WKWebView` with a non-persistent website data
+  store. Its state lives under
+  `~/Library/Application Support/MultimodalNLE/DSH`.
+- Timeline tools are exposed to Harness through the bundled `nle-mcp` stdio
+  helper, which talks to the app only over a private Unix socket
+  (`/tmp/multimodal-nle-tools-<uid>.sock`, mode 0600). No TCP port is opened for
+  tool access.
+- The older Swarm candidate runtime's local history stored up to 20 project
+  snapshots in macOS `UserDefaults`; it is not used by the embedded Harness AI
+  page and is never synced or uploaded. Key verification and web search still
+  use the local Python agent sidecar over `tools/.cache/run/agent.sock` (mode
+  0600).
 
 ## Local processing and downloads
 
@@ -62,4 +73,6 @@ policy. This project does not control it.
   metadata, transcripts and sampled frames as described above.
 - It does not provide other cloud providers in the app. The other provider
   adapters present in the code are unverified and hidden.
-- It does not include a bundled runtime or signed app; see the README.
+- The published source archive does not ship a signed or notarised app; the
+  local `tools/package-app.sh` bundle embeds Node and DeepSeek Harness but not
+  the Python sidecars. See the README.

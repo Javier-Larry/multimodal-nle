@@ -18,15 +18,13 @@ and undo with one step.
   timeline engine validates it against invariants and applies typed operations
   atomically, with `expected_timeline_version`, rollback and one-step undo.
   Cloud models are non-deterministic; the edit transaction is not.
-- **One agent, one conversation.** Sorting, trimming, speed, colour, LUT
-  downloads, subtitles and their style all go through the same DeepSeek agent
-  loop. It can ask you a question, request approval before a network tool, or
-  edit directly. Nothing reaches the timeline until you press **应用并查看**;
-  the result shows a deterministic structural check, can be undone in one step,
-  and every completed run is kept in local history.
-- **Search is part of editing.** The agent can call DeepSeek web search
-  (through a restricted host tool) to research a product or a reference, then
-  turn the result into timeline edits.
+- **DeepSeek Harness in the app, editing the real timeline.** The AI page
+  embeds the local DeepSeek Harness web workspace. It reaches the live timeline
+  through a private MCP bridge exposing 29 typed timeline tools; sorting,
+  trimming, speed, colour, LUTs, subtitles and their style all become atomic
+  edits with `expected_timeline_version`. Every change is visible immediately
+  in the editor and can be undone in one step. Switching editor pages does not
+  stop the Harness process or its conversation.
 - **A real NLE underneath.** A native AVFoundation + Metal compositor, five
   work pages, more than 40 editing tools, colour/LUT/key/masks, keyframes,
   audio automation, subtitles, interchange and delivery checks. The AI is not a
@@ -37,10 +35,10 @@ and undo with one step.
 The UI is a cold, dark instrument: near-black graphite surfaces, steel and
 chrome hardware, ice-white accents and a strictly greyscale faceted agent.
 Warm colour is reserved for real status warnings. The five workspaces keep
-their pane layout and controls. On the AI page the conversation gets the full
-width, capped at 860pt, with one composer at the bottom. There are no editing
-"modes" to choose and no parameter tray: you describe the result, and the agent
-decides whether to reply, ask a question, or call tools.
+their pane layout and controls. On the AI page the embedded DeepSeek Harness
+web workspace fills the area below the Nucleus header: you describe the result,
+and the Harness agent decides whether to reply, ask a question, or call the
+NLE timeline tools.
 
 **Nucleus** is a hollow, wireframe-only projection of a glowing icosahedron:
 only edges, vertex lights and soft bloom are drawn — face interiors stay
@@ -90,6 +88,9 @@ images are rendered from the real `AgentOrbView` in its four states.
   repo-local toolchain is optional; if `tools/.toolchain/` is present,
   `source tools/env.sh` puts it on `PATH`. Otherwise install the three tools
   with any package manager, for example `brew install xcodegen uv swiftlint`.
+- Node `^24.22.3` or `>=26.13.1` for the embedded DeepSeek Harness runtime, plus
+  `@deepseek-ai/dsh@0.4.0-rc.2` installed under `tools/.cache/dsh-npm-probe`.
+  `tools/package-app.sh` prints the exact `npm install` command if it is missing.
 
 The app's cloud path is **DeepSeek only** in this preview. Other provider
 adapters exist in the code for CLI experiments but are hidden in the app and
@@ -104,21 +105,29 @@ cd multimodal-nle
 # Optional: use the repo-local toolchain when present
 source tools/env.sh
 
-xcodegen generate
-xcodebuild -project MultimodalNLE.xcodeproj -scheme MultimodalNLE \
-  -destination 'platform=macOS' \
-  -derivedDataPath tools/.cache/DerivedData build
-open tools/.cache/DerivedData/Build/Products/Debug/MultimodalNLE.app
+# Build the local .app with Node, DeepSeek Harness and the nle-mcp helper
+tools/package-app.sh
+open tools/.cache/dist/MultimodalNLE.app
 ```
 
-The app starts the Python sidecars with `uv run --project services/agent` and
-`services/semantic`. `uv` downloads their locked environments on first use.
-Local semantic analysis also downloads Whisper small and Chinese-CLIP weights
-on first use. **Both happen over the network and may take a while.**
+`tools/package-app.sh` builds Release, compiles `tools/agent-bridge/nle-mcp.swift`,
+copies a compatible Node binary and the DeepSeek Harness `node_modules` into
+`Contents/Resources/DSH`, and ad-hoc signs the result. It is a local development
+bundle (Apple Silicon, macOS 26), not a notarised distribution. If the npm runtime
+is missing, install it once with:
 
-The app uses a vendored copy of the Swarm agent runtime (see
-[ADR 0026](docs/adr/0026-swarm-agent-rebuild.md)); its lean core is compiled
-into `AutoEdit`, so no remote Swift package is fetched during builds.
+```bash
+npm_config_cache="$PWD/tools/.cache/npm-dsh" npm install \
+  --prefix "$PWD/tools/.cache/dsh-npm-probe" --omit=dev @deepseek-ai/dsh@0.4.0-rc.2
+```
+
+The app still starts Python sidecars where needed with `uv run --project
+services/agent` and `services/semantic`; `uv` downloads their locked environments
+on first use, and local semantic analysis downloads Whisper small and
+Chinese-CLIP weights on first use. **That happens over the network and may take a
+while.** The AI page itself talks to the embedded DeepSeek Harness web runtime
+(see [ADR 0027](docs/adr/0027-embedded-deepseek-harness.md)); the old Swarm
+core is only kept as library code and in tests.
 
 ### Connect DeepSeek
 
@@ -141,11 +150,12 @@ See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is sent and when.
 1. Import your footage, photos and (optionally) a music track.
 2. Open the **AI** page and describe the cut in one sentence — for example
    "以海洋为主题，按从平静到壮阔重排镜头，30 秒，冷青色调，字幕放底部小字".
-3. The agent reads the timeline and media facts, asks when it needs a
-   decision, calls the typed tools, checks its own result with the
-   deterministic gate and repairs it when possible.
-4. Review the candidate card, press **应用并查看**, watch it, undo once if it
-   is not right, or leave a follow-up instruction in the same conversation.
+3. The embedded DeepSeek Harness agent reads and edits the live timeline
+   through the private MCP bridge using versioned typed tools. Each change is
+   one undoable edit; the Harness workspace keeps its own conversation and
+   approvals across editor page switches.
+4. Watch the result on the editor page, undo in one step if it is not right,
+   or continue the conversation in the AI page.
 5. Export from the delivery page and run the delivery check (loudness, black
    frames, freeze, geometry, frame rate, ...).
 
@@ -161,18 +171,17 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
 - **Editor**: five-page shell (剪辑 / 音频 / 调色 / 交付 / AI 对话), media pool, timeline
   with real thumbnails and audio peaks, viewer tools, inspector, scopes,
   project browser, autosave, export queue, relinking, help and onboarding.
-- **AI**: one DeepSeek agent loop on a vendored Swarm core. It reads the
-  timeline, media facts, transcripts and (when available) semantic scene
-  labels; exposes the 44 typed tools plus `ask_user`, restricted `terminal`
-  download and `web_search`; streams text, tool steps and structural review
-  feedback; asks for approval before any network tool; and returns a candidate
-  with a deterministic gate report, one-step undoable apply, local history and
-  a follow-up conversation. Subtitles written by the agent are grounded in the
-  shots' actual descriptions/transcripts, styled through the typed
-  `insert_text_clip`/`set_clip_text` fields (font, size, colour, stroke,
-  background, lower-third position) and rendered by the same compiler used by
-  templates. Screenshot/frame-based vision review is no longer part of the
-  default UI path.
+- **AI**: the AI page embeds the local DeepSeek Harness web workspace (Node +
+  `@deepseek-ai/dsh@0.4.0-rc.2`, rendered in `WKWebView`). The bundled
+  `nle-mcp` helper bridges Harness to the running app over a private Unix
+  socket; the app exposes 29 typed `EditTools` timeline tools with
+  `expected_timeline_version`, atomic `ToolEngine` execution, immediate
+  visibility in the editor and one-step undo. The Harness process lives on the
+  editor root view, so switching pages does not cancel its session or edits.
+  Subtitle styling (`SubtitleStyle`, lower-third default) and the typed
+  `insert_text_clip`/`set_clip_text` fields remain available to tools. The
+  older Swarm candidate/gate/history path is retained as library code but is
+  not the active AI page runtime.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
   templates, photo-first clips, typewriter titles, narration subtitles, music
   ducking, intro/outro, auto-cut by music beats, and local semantic
@@ -195,9 +204,10 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
 - **DeepSeek only** in the app; there is no offline AI mode and no other cloud
   provider in the UI. The prompt and tool-call paths of the other adapters are
   unverified.
-- **Source preview only.** No signed or notarised `.app`; Python sidecars,
-  `uv` and the models are not bundled. The app locates its sidecars and caches
-  relative to the source checkout.
+- **Local dev bundle only.** `tools/package-app.sh` produces an ad-hoc signed
+  Apple Silicon `.app` that bundles Node, the DeepSeek Harness runtime and the
+  `nle-mcp` helper; it is not notarised. Python sidecars, `uv` and the models
+  are still not bundled and are located relative to the source checkout.
 - Vision requests need a DeepSeek vision-capable model. The default text model
   `deepseek-chat` is not sent images; the sidecar routes image-bearing requests
   to `deepseek-flash`.
@@ -208,9 +218,10 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
   explicit tool-schema change. The old template / free-theme / theme-reel / Only
   Cut modes are no longer exposed in the app; their libraries remain for CLIs
   and tests.
-- **No live DeepSeek smoke in this environment.** The agent loop, approval and
-  cancellation paths are covered by scripted/provider-stub tests only; a real
-  key is required to verify the live cloud round trip.
+- **No live DeepSeek smoke in this environment.** The embedded DSH subprocess,
+  tokenized loopback page and MCP bridge protocol are smoke-tested locally
+  (`NLE_TEST_DSH=1`) and covered by stub tests, but a real key is required to
+  verify a live cloud round trip.
 - **Tool-schema gaps.** `insert_text_clip` accepts subtitle style but not a
   position; `set_clip_text` replaces the whole style object, so a content-only
   call falls back to defaults. Use `set_clip_transform` or resend the full
@@ -218,9 +229,10 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
 - Multi-template composition, style transfer, multi-speaker interviews and
   subtitles with word-level karaoke are not implemented yet. Tutorial steps use
   text markers with a fixed cadence fallback.
-- The tool engine has no MCP transport yet; the app talks to the local agent
-  sidecar over a Unix socket for web search and key verification. There is no
-  golden-file export comparison.
+- The app's MCP bridge currently exposes only the 29 pure timeline tools; the
+  MediaTools and host `terminal`/`web_search` tools are not bridged to Harness
+  yet. The Python agent sidecar remains for key verification and web search.
+  There is no golden-file export comparison.
 
 ## Development
 

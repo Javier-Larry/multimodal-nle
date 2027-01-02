@@ -1,13 +1,16 @@
 import AutoEdit
 import SwiftUI
 
-/// One conversation, one agent. There are no editing "modes": every request
-/// goes to the Swarm-backed DeepSeek agent, which decides whether to reply,
-/// ask a question, or call editing tools. Nothing reaches the timeline until
-/// the user applies the outcome.
+/// The AI page is now a thin host for the embedded DeepSeek Harness web
+/// workspace. Harness owns the conversation, tool approvals and its own agent
+/// loop; our native side only contributes the timeline tools over MCP and the
+/// DeepSeek key from Keychain. Stored state used by older chrome helpers is
+/// kept so the surrounding Nucleus cards still compile while the web view is
+/// the only visible surface.
 struct AssistantPage: View {
     @ObservedObject var model: TimelineDemoModel
     @ObservedObject var settings: LLMSettingsStore
+    @ObservedObject var web: DSHWebController
     @State var draft = ""
     @State var showsSettings = false
     @State var showsHistory = false
@@ -17,10 +20,33 @@ struct AssistantPage: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            chat
-            composer
+            ZStack {
+                InstrumentColor.hideDeep.color
+                switch web.state {
+                case .ready:
+                    DSHWebPanel(web: web)
+                case .idle, .starting:
+                    statusPanel(
+                        title: "正在启动 DeepSeek Harness",
+                        detail: web.statusMessage.isEmpty
+                            ? "正在启动本地 agent 工作区…"
+                            : web.statusMessage,
+                        isError: false
+                    )
+                case let .failed(message):
+                    statusPanel(
+                        title: "DeepSeek Harness 未能启动",
+                        detail: message,
+                        isError: true
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(InstrumentColor.hideDeep.color)
+        .onAppear {
+            web.ensureStarted(apiKey: settings.apiKey ?? "", model: model)
+        }
         .sheet(isPresented: $showsSettings) {
             LLMSettingsView(
                 store: settings,
@@ -28,172 +54,52 @@ struct AssistantPage: View {
                 onClose: { showsSettings = false }
             )
         }
-        .popover(isPresented: $showsHistory, arrowEdge: .bottom) {
-            historyPopover
-                .frame(width: 420)
-                .background(InstrumentColor.hideDeep.color)
+    }
+
+    var orbActivity: AgentOrbActivity {
+        switch web.state {
+        case .starting, .idle:
+            .working
+        case .ready:
+            .idle
+        case .failed:
+            .attention
         }
     }
 
-    private var chat: some View {
-        ScrollViewReader { proxy in
-        ScrollView {
-            Group {
-                if AssistantWelcomeState.isWelcome(model) {
-                    welcomeState
-                } else {
-                    conversationContent
-                }
-            }
-            .frame(maxWidth: 860)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            .id("chat-bottom")
-        }
-        .onChange(of: model.assistantMessages.count) { _, _ in
-            withAnimation(.easeOut(duration: 0.18)) {
-                proxy.scrollTo("chat-bottom", anchor: .bottom)
-            }
-        }
-        }
-    }
-
-    @ViewBuilder
-    private var conversationContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(model.assistantMessages) { message in
-                messageRow(message)
-            }
-            if let stage = model.agentStage {
-                stageRow(stage)
-            }
-            if !model.agentToolEvents.isEmpty {
-                stepLog
-            }
-            if !model.agentStreamingText.isEmpty {
-                streamingRow
-            }
-            if let question = model.agentQuestion {
-                questionCard(question)
-            }
-            if let approval = model.agentApproval {
-                approvalCard(approval)
-            }
-            if let error = model.agentError {
-                errorCard(error)
-            }
-            if let outcome = model.agentOutcome {
-                outcomeCard(outcome)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var composer: some View {
-        VStack(spacing: 8) {
-            if !settings.isReady {
-                connectBanner
-            }
-            VStack(spacing: 8) {
-                HStack(alignment: .bottom, spacing: 8) {
-                    TextField(
-                        "想怎么剪？例如：以海洋为主题，剪成 30 秒，配简洁字幕…",
-                        text: $draft,
-                        axis: .vertical
+    private func statusPanel(title: String, detail: String, isError: Bool) -> some View {
+        VStack(spacing: 14) {
+            AgentOrbView(activity: isError ? .attention : .working, size: 120)
+            Text(title)
+                .font(InstrumentTypography.title)
+                .foregroundStyle(InstrumentColor.bone.color)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(
+                        isError
+                            ? InstrumentColor.warning.color
+                            : InstrumentColor.linen.color
                     )
-                    .textFieldStyle(.plain)
-                    .font(InstrumentTypography.body)
-                    .foregroundStyle(InstrumentColor.bone.color)
-                    .lineLimit(1...5)
-                    .onSubmit { send() }
-                    .padding(.vertical, 7)
-                    .padding(.leading, 10)
-                    .frame(minHeight: 36)
-                    if model.isAgentRunning {
-                        Button("停止") {
-                            model.cancelAgentRun()
-                        }
-                        .buttonStyle(InstrumentQuietButtonStyle())
-                    }
-                    Button {
-                        send()
-                    } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 12, weight: .semibold))
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(InstrumentPrimaryButtonStyle())
-                    .disabled(!canSend)
-                    .help("发送给 AI")
-                }
-                .background {
-                    let shape = RoundedRectangle(
-                        cornerRadius: InstrumentMetric.radiusCard,
-                        style: .continuous
-                    )
-                    shape.fill(InstrumentColor.hideBase.color)
-                        .overlay {
-                            shape.strokeBorder(
-                                InstrumentColor.edgeLight.color(opacity: 0.35),
-                                lineWidth: 1
-                            )
-                        }
-                }
-                HStack(spacing: 10) {
-                    Button {
-                        model.agentAllowNetwork.toggle()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(
-                                systemName: model.agentAllowNetwork
-                                    ? "globe"
-                                    : "globe.badge.chevron.backward"
-                            )
-                            Text(
-                                model.agentAllowNetwork
-                                    ? "联网工具：允许（每次确认）"
-                                    : "联网工具：关闭"
-                            )
-                        }
-                    }
-                    .buttonStyle(InstrumentQuietButtonStyle())
-                    .help("开启后 AI 可请求下载 .cube LUT 或搜索网页；每次调用前都会让你确认。")
-                    Spacer()
-                    if model.agentAllowNetwork {
-                        Text("下载与搜索每次都会先问你")
-                            .font(InstrumentTypography.caption)
-                            .foregroundStyle(InstrumentColor.warning.color)
-                    }
-                    Text("改动应用前可撤销")
-                        .font(InstrumentTypography.caption)
-                        .foregroundStyle(InstrumentColor.smoke.color)
-                }
-                .padding(.horizontal, 2)
+                    .multilineTextAlignment(.center)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: 560)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: 860)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
+            if isError {
+                Button("重新启动 DeepSeek Harness") {
+                    web.restart(apiKey: settings.apiKey ?? "", model: model)
+                }
+                .buttonStyle(InstrumentPrimaryButtonStyle())
+            }
+            Text("工具只通过本机私有 socket 访问你的时间线；模型调用由 DeepSeek Harness 直接连接 DeepSeek。")
+                .font(InstrumentTypography.caption)
+                .foregroundStyle(InstrumentColor.smoke.color)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 560)
         }
-    }
-
-    private func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, canSend else { return }
-        draft = ""
-        questionDraft = ""
-        showsSteps = false
-        model.runAgent(
-            instruction: text,
-            provider: LLMProviderSettings(
-                kind: settings.kind,
-                model: settings.model,
-                baseURL: settings.baseURL,
-                includeImages: settings.includeImages
-            ),
-            apiKey: settings.apiKey ?? "",
-            allowNetwork: model.agentAllowNetwork
-        )
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     func applyWelcomeSuggestion(_ suggestion: AssistantWelcomeSuggestion) {

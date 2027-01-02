@@ -3,16 +3,12 @@ import SwiftUI
 extension AssistantPage {
     var header: some View {
         HStack(spacing: 10) {
-            if AssistantWelcomeState.isWelcome(model) {
-                AgentOrbMark(size: 26)
-            } else {
-                AgentOrbView(activity: model.agentOrbActivity, size: 26)
-            }
+            AgentOrbView(activity: orbActivity, size: 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text("AI 剪辑")
+                Text("DeepSeek Harness")
                     .font(InstrumentTypography.title)
                     .foregroundStyle(InstrumentColor.bone.color)
-                Text("NUCLEUS / SWARM EDIT AGENT")
+                Text("NUCLEUS / AGENT WORKSPACE")
                     .font(InstrumentTypography.mono(9, weight: .semibold))
                     .tracking(1.3)
                     .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
@@ -34,19 +30,11 @@ extension AssistantPage {
                     )
                     .lineLimit(1)
             }
-            Button {
-                showsHistory.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 11, weight: .medium))
-                    Text("历史 \(model.agentRunHistory.count)")
-                        .font(InstrumentTypography.caption)
-                }
+            Button("重启") {
+                web.restart(apiKey: settings.apiKey ?? "", model: model)
             }
             .buttonStyle(InstrumentQuietButtonStyle())
-            .disabled(model.agentRunHistory.isEmpty)
-            .help("查看已完成的 AI 剪辑记录")
+            .help("重新启动本地 DeepSeek Harness 工作区")
             Button {
                 showsSettings = true
             } label: {
