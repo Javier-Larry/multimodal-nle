@@ -26,9 +26,8 @@ Notable changes are documented here. This is a preview; the version is
   ad-hoc 签名。`DSHWebControllerSmokeTests`（`NLE_TEST_DSH=1`）验证真实本地 DSH
   子进程与 MCP helper 启动。
 - **全新安装首次打开 AI 页**：自动为空的 Harness 数据目录写入一个默认工作区
-  与会话，输入框可直接使用；隐藏空白主题下不可见的占位提示文字问题一并修复。
-  `--nle-dsh-home <path>`（及 `NLE_DSH_HOME`）可把 Harness 会话数据指向隔离目录，
-  用于截图与冒烟测试。
+  与会话，输入框可直接编辑。`--nle-dsh-home <path>`（及 `NLE_DSH_HOME`）可把
+  Harness 会话数据指向隔离目录，用于截图与冒烟测试。
 - 原 ADR 0026 的 Swarm 代理代码、候选/审批卡片与历史保留编译，但不再由 AI 页启用；
   `docs/adr/0026` 状态改为被 ADR 0027 部分取代。测试：AppUI 129、AutoEdit 161；
   SwiftLint strict 0；真实 DeepSeek 联网未在本环境验证。

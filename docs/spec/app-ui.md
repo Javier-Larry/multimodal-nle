@@ -315,8 +315,7 @@ effects libraries, and node graphs are intentionally absent.
   launch (`DSHWebRuntime.seedDefaultWorkspaceIfNeeded`) so the composer is
   immediately usable. `--nle-dsh-home <path>` or `NLE_DSH_HOME` selects an
   isolated Harness home for screenshots and smoke tests; the default remains
-  `~/Library/Application Support/MultimodalNLE/DSH`. The composer placeholder
-  is forced legible in the fresh-home dark theme.
+  `~/Library/Application Support/MultimodalNLE/DSH`.
 - The older Swarm candidate card, deterministic gate report, apply/discard
   buttons and `AgentRunHistoryStore` code remain in the package for library
   tests but are not part of the active AI page.
