@@ -5,6 +5,15 @@ Notable changes are documented here. This is a preview; the version is
 
 ## Unreleased
 
+### Added — 底层能力、能力中心与本机语义工具 (2027-01-02)
+
+- **渲染与动效底层**：新增 9 个 Metal 效果内核（库层）、`RichTextRenderer` 富文本渲染（渐变/描边/阴影/对齐/竖排/CJK+emoji fallback）、Lottie 子集解析与透明 ProRes 4444 导出、`AudioSync` 音频对齐、`AudioDenoiser` 谱减降噪与实测报告。
+- **交付与交换**：`HDRSequenceExporter` 导出 HEVC Main10 + BT.2020（HLG/PQ）HDR `.mov`；新增 `FCPXMLExporter`/`XMEMLExporter`，`nle-interchange` CLI 同步支持。
+- **本机语义素材库**：新增 `MediaLibraryService`、时间线感知转写/去词/字幕生成与 Python sidecar 说话人分离；`EmbeddingIndex` 持久化到缓存目录，sidecar 重启后仍可搜索。
+- **能力中心**：AI 页头新增「能力中心」sheet，可本机索引全部素材、语义搜索、生成时间线转写文字、导出 HDR/FCPXML/XMEML、降噪音频、渲染 Lottie JSON。索引/搜索/转写在后台线程执行，不阻塞 UI；`MediaLibraryError` 显示中文真实错误，无音轨素材不再打断时间线转写。
+- **AI 工具扩到 51 个**：新增 7 个 App 侧本机底层工具（`index_media_library`、`search_media_library`、`get_timeline_transcript`、`export_hdr_timeline`、`export_timeline_xml`、`render_lottie_file`、`denoise_media_audio`），路径限工程目录，不调用云端模型。
+- **验证**：SwiftLint strict 0；AppUI 130、AutoEdit 202、RenderPipeline 202、Interchange 16、TimelineCore 280、EditTools 67、MediaTools 16；semantic 55（ruff/mypy strict）、agent 47；Xcode 工程测试通过。computer use 实测能力中心导出 HDR（1920×1080 HLG、1497 帧）、FCPXML/XMEML、Lottie `.mov`、语义索引/搜索（重启后仍命中 8 个镜头）与时间线转写空素材容错。剩余缺口见 `docs/capability-gap.md`。
+
 ### Changed — embedded DeepSeek Harness (2027-01-02)
 
 - **AI 页改用内嵌 DeepSeek Harness Web 工作区**（ADR 0027）：`DSHWebController`

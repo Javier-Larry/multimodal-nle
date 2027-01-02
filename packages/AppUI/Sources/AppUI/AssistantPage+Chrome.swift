@@ -14,6 +14,11 @@ extension AssistantPage {
                     .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
             }
             Spacer()
+            Button("能力中心") {
+                showsBottomLayer = true
+            }
+            .buttonStyle(InstrumentQuietButtonStyle())
+            .help("HDR/XML 导出、Lottie 渲染、音频降噪、本机语义素材库与转写")
             Button {
                 model.agentAllowNetwork.toggle()
             } label: {

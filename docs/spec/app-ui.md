@@ -278,6 +278,13 @@ effects libraries, and node graphs are intentionally absent.
   verification). The page body is the embedded DeepSeek Harness web workspace
   rendered in a `WKWebView`; the Harness owns the conversation, tool loop,
   approvals and composer inside that page.
+- The AI header includes a **能力中心** button opening a sheet backed by
+  `BottomLayerCenter`: index all library media (Whisper + Chinese-CLIP
+  embeddings), semantic search, map transcripts to the edited timeline,
+  export HDR HEVC Main10 (HLG/PQ), export FCPXML/XMEML, denoise a selected
+  clip's audio and render a Lottie JSON to transparent ProRes 4444. Indexing,
+  search and transcript generation run in `Task.detached` so the UI stays
+  responsive; errors use `MediaLibraryError` Chinese descriptions.
 - `TimelineDemoView` owns `DSHWebController`, so switching to the edit, audio,
   colour or delivery page only hides the web view; the Harness child process,
   its loopback page and conversation keep running. The controller uses a

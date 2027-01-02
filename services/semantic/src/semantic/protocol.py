@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
 
 class Word(BaseModel):
@@ -53,12 +53,27 @@ class SearchRequest(BaseModel):
     exclude_asset_ids: list[str] = Field(default_factory=list)
 
 
+class DiarizeRequest(BaseModel):
+    method: Literal["diarize"]
+    path: str = Field(min_length=1)
+    asset_id: str | None = None
+    max_speakers: int = Field(default=4, ge=1, le=8)
+    num_speakers: int | None = Field(default=None, ge=1, le=8)
+
+    @model_validator(mode="after")
+    def _check_speaker_bounds(self) -> DiarizeRequest:
+        if self.num_speakers is not None and self.num_speakers > self.max_speakers:
+            raise ValueError("num_speakers must not exceed max_speakers")
+        return self
+
+
 Request = Annotated[
     PingRequest
     | StatusRequest
     | ShutdownRequest
     | AnalyzeAssetRequest
-    | SearchRequest,
+    | SearchRequest
+    | DiarizeRequest,
     Field(discriminator="method"),
 ]
 
@@ -97,6 +112,17 @@ class SearchMatch(BaseModel):
 class SearchResult(BaseModel):
     query: str
     matches: list[SearchMatch]
+
+
+class DiarizationSegment(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(ge=0)
+    speaker: int = Field(ge=0)
+
+
+class DiarizeResult(BaseModel):
+    speakers: int = Field(ge=0)
+    segments: list[DiarizationSegment]
 
 
 class ErrorInfo(BaseModel):

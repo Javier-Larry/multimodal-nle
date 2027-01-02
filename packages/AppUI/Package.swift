@@ -11,7 +11,8 @@ let package = Package(
         .package(path: "../TimelineCore"),
         .package(path: "../RenderPipeline"),
         .package(path: "../AutoEdit"),
-        .package(path: "../MediaTools")
+        .package(path: "../MediaTools"),
+        .package(path: "../Interchange")
     ],
     targets: [
         .target(
@@ -20,7 +21,8 @@ let package = Package(
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "RenderPipeline", package: "RenderPipeline"),
                 .product(name: "AutoEdit", package: "AutoEdit"),
-                .product(name: "MediaTools", package: "MediaTools")
+                .product(name: "MediaTools", package: "MediaTools"),
+                .product(name: "Interchange", package: "Interchange")
             ],
             resources: [.process("Resources")]
         ),

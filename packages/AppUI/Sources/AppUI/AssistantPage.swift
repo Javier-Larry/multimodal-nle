@@ -16,6 +16,7 @@ struct AssistantPage: View {
     @State var showsHistory = false
     @State var showsSteps = false
     @State var questionDraft = ""
+    @State var showsBottomLayer = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,6 +54,9 @@ struct AssistantPage: View {
                 onVerify: { key in await model.verifyDeepSeekKey(key) },
                 onClose: { showsSettings = false }
             )
+        }
+        .sheet(isPresented: $showsBottomLayer) {
+            BottomLayerSheet(model: model) { showsBottomLayer = false }
         }
     }
 

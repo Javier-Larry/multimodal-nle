@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from .analysis import AnalysisError, AnalyzerProtocol
+from .diarization import DiarizationError, Diarizer, DiarizerProtocol
 from .index import EmbeddingIndex
 from .protocol import (
     AnalyzeAssetRequest,
     AnalyzeResult,
+    DiarizationSegment,
+    DiarizeRequest,
+    DiarizeResult,
     PingRequest,
     PingResult,
     Request,
@@ -29,10 +33,12 @@ class SemanticService:
         analyzer: AnalyzerProtocol,
         index: EmbeddingIndex,
         version: str,
+        diarizer: DiarizerProtocol | None = None,
     ) -> None:
         self._analyzer = analyzer
         self._index = index
         self._version = version
+        self._diarizer = diarizer if diarizer is not None else Diarizer()
 
     def handle(self, request: Request) -> tuple[Response, bool]:
         if isinstance(request, PingRequest):
@@ -54,6 +60,8 @@ class SemanticService:
             return self._analyze(request), False
         if isinstance(request, SearchRequest):
             return self._search(request), False
+        if isinstance(request, DiarizeRequest):
+            return self._diarize(request), False
         return failure("invalid_request", f"unsupported method {request.method}"), False
 
     def _analyze(self, request: AnalyzeAssetRequest) -> Response:
@@ -104,6 +112,25 @@ class SemanticService:
                         score=match.score,
                     )
                     for match in matches
+                ],
+            )
+        )
+
+    def _diarize(self, request: DiarizeRequest) -> Response:
+        try:
+            diarization = self._diarizer.diarize(request)
+        except DiarizationError as error:
+            return failure(error.code, error.message)
+        return success(
+            DiarizeResult(
+                speakers=diarization.speakers,
+                segments=[
+                    DiarizationSegment(
+                        start=segment.start,
+                        end=segment.end,
+                        speaker=segment.speaker,
+                    )
+                    for segment in diarization.segments
                 ],
             )
         )

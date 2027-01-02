@@ -133,3 +133,26 @@ public struct SemanticStatus: Codable, Hashable, Sendable {
         case indexedScenes = "indexed_scenes"
     }
 }
+
+public struct SpeakerDiarizationSegment: Codable, Hashable, Sendable {
+    public let start: Double
+    public let end: Double
+    public let speaker: Int
+
+    public init(start: Double, end: Double, speaker: Int) {
+        self.start = start
+        self.end = end
+        self.speaker = speaker
+    }
+}
+
+/// Speaker turns returned by the sidecar's lightweight local diarizer.
+public struct SpeakerDiarization: Codable, Hashable, Sendable {
+    public let speakers: Int
+    public let segments: [SpeakerDiarizationSegment]
+
+    public init(speakers: Int, segments: [SpeakerDiarizationSegment]) {
+        self.speakers = speakers
+        self.segments = segments
+    }
+}

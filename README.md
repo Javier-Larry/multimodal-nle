@@ -21,8 +21,8 @@ undone in one step.
   Cloud models are non-deterministic; the edit transaction is not.
 - **DeepSeek Harness in the app, editing the real timeline.** The AI page
   embeds the local DeepSeek Harness web workspace. It reaches the live timeline
-  through a private MCP bridge exposing 44 typed tools (29 timeline, 13 media
-  and 2 restricted network tools); sorting, trimming, speed, colour, LUTs,
+  through a private MCP bridge exposing 51 typed tools (29 timeline, 13 media,
+  2 restricted network tools and 7 local capability tools); sorting, trimming, speed, colour, LUTs,
   subtitles and their style all become atomic edits with
   `expected_timeline_version`. Every change is visible immediately in the
   editor, is persisted to the project/autosave, and can be undone in one step.
@@ -183,7 +183,9 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   socket; pure timeline edits use `EditTools` with `expected_timeline_version`,
   atomic `ToolEngine` execution, immediate visibility in the editor and
   one-step undo; 13 media tools and 2 network-gated host tools are bridged
-  alongside them. The Harness process lives on the
+  alongside them. A 能力中心 sheet on the AI page exposes local indexing,
+  semantic search, timeline transcripts, HDR/HEVC Main10, FCPXML/XMEML, Lottie
+  rendering and audio denoising without a cloud model. The Harness process lives on the
   editor root view, so switching pages does not cancel its session or edits.
   Subtitle styling (`SubtitleStyle`, lower-third default) and the typed
   `insert_text_clip`/`set_clip_text` fields remain available to tools. The

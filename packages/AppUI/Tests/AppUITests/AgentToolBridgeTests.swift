@@ -14,23 +14,60 @@ struct AgentToolBridgeTests {
         try JSONDecoder().decode(NLEToolBridgeResponse.self, from: data)
     }
 
-    @Test("list returns all 44 timeline, media and host tools")
+    @Test("list returns all 51 timeline, media, host and bottom-layer tools")
     func listTools() async throws {
         let model = TimelineDemoModel()
         let response = try decode(
             await model.handleToolBridge(try requestData(["op": "list"]))
         )
         #expect(response.succeeded)
-        #expect(response.tools?.count == 44)
+        #expect(response.tools?.count == 51)
         #expect(response.tools?.contains { $0.name == "insert_text_clip" } == true)
         #expect(response.tools?.contains { $0.name == "measure_loudness" } == true)
         #expect(response.tools?.contains { $0.name == "apply_3d_text" } == true)
         #expect(response.tools?.contains { $0.name == "terminal" } == true)
         #expect(response.tools?.contains { $0.name == "web_search" } == true)
-        #expect(Set(response.tools?.map(\.name) ?? []).count == 44)
+        #expect(response.tools?.contains { $0.name == "export_hdr_timeline" } == true)
+        #expect(response.tools?.contains { $0.name == "export_timeline_xml" } == true)
+        #expect(response.tools?.contains { $0.name == "render_lottie_file" } == true)
+        #expect(response.tools?.contains { $0.name == "denoise_media_audio" } == true)
+        #expect(response.tools?.contains { $0.name == "index_media_library" } == true)
+        #expect(response.tools?.contains { $0.name == "search_media_library" } == true)
+        #expect(response.tools?.contains { $0.name == "get_timeline_transcript" } == true)
+        #expect(Set(response.tools?.map(\.name) ?? []).count == 51)
         #expect(response.text?.contains("get_timeline") == true)
         #expect(response.text?.contains("允许联网工具") == true)
         #expect(model.canUndo == false)
+    }
+
+    @Test("bottom-layer tools refuse output paths outside the project directory")
+    func bottomLayerSandbox() async throws {
+        let model = TimelineDemoModel()
+        let before = model.project
+        let response = try decode(
+            await model.handleToolBridge(
+                try requestData([
+                    "op": "call",
+                    "tool": "export_timeline_xml",
+                    "arguments": ["output_path": "/tmp/escape.fcpxml"]
+                ])
+            )
+        )
+        #expect(response.succeeded)
+        #expect(response.isError == true)
+        #expect(response.text?.contains("工程目录") == true)
+        #expect(model.project == before)
+        let search = try decode(
+            await model.handleToolBridge(
+                try requestData([
+                    "op": "call",
+                    "tool": "search_media_library",
+                    "arguments": [:]
+                ])
+            )
+        )
+        #expect(search.isError == true)
+        #expect(search.text?.contains("query") == true)
     }
 
     @Test("mutating tool edits the live timeline and can be undone once")

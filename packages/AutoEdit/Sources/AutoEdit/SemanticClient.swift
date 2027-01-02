@@ -31,6 +31,8 @@ private struct RequestBody: Encodable {
     var query: String?
     var topK: Int?
     var excludeAssetIDs: [String]?
+    var maxSpeakers: Int?
+    var numSpeakers: Int?
 
     private enum CodingKeys: String, CodingKey {
         case method
@@ -41,6 +43,8 @@ private struct RequestBody: Encodable {
         case query
         case topK = "top_k"
         case excludeAssetIDs = "exclude_asset_ids"
+        case maxSpeakers = "max_speakers"
+        case numSpeakers = "num_speakers"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -56,6 +60,8 @@ private struct RequestBody: Encodable {
             excludeAssetIDs,
             forKey: .excludeAssetIDs
         )
+        try container.encodeIfPresent(maxSpeakers, forKey: .maxSpeakers)
+        try container.encodeIfPresent(numSpeakers, forKey: .numSpeakers)
     }
 }
 
@@ -113,6 +119,29 @@ public final class SemanticClient {
             )
         )
         return try Self.decode(SearchPayload.self, from: data).matches
+    }
+
+    /// Runs the sidecar's lightweight local speaker diarization baseline.
+    ///
+    /// `maxSpeakers` and `numSpeakers` must stay within `1...8`, and
+    /// `numSpeakers` may not exceed `maxSpeakers`; out-of-range requests are
+    /// rejected by the sidecar as `SemanticError.server(code: "invalid_request")`.
+    public func diarize(
+        assetID: AssetID? = nil,
+        path: URL,
+        maxSpeakers: Int = 4,
+        numSpeakers: Int? = nil
+    ) throws -> SpeakerDiarization {
+        let data = try perform(
+            RequestBody(
+                method: "diarize",
+                path: path.path,
+                assetID: assetID?.description,
+                maxSpeakers: maxSpeakers,
+                numSpeakers: numSpeakers
+            )
+        )
+        return try Self.decode(SpeakerDiarization.self, from: data)
     }
 
     public func shutdown() throws {

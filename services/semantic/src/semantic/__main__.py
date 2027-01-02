@@ -46,7 +46,9 @@ def main() -> None:
     )
     service = SemanticService(
         analyzer=analyzer,
-        index=EmbeddingIndex(),
+        # The index is rebuilt from this cache on startup; without it a new
+        # sidecar process would answer every search with zero matches.
+        index=EmbeddingIndex(cache_dir=cache_dir),
         version=__version__,
     )
     print(f"semantic {__version__} cache={cache_dir}", flush=True)

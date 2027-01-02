@@ -54,6 +54,9 @@ extension TimelineDemoModel {
         if AppAgentToolBridge.hostToolNames.contains(tool) {
             return await callHostTool(tool, arguments: arguments, apiKey: apiKey)
         }
+        if AppAgentToolBridge.bottomLayerToolNames.contains(tool) {
+            return await callBottomLayerTool(tool, arguments: arguments)
+        }
         if MediaToolCatalog.all.contains(where: { $0.name == tool }) {
             return await callMediaTool(tool, arguments: arguments)
         }
