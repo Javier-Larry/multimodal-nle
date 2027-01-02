@@ -57,6 +57,9 @@ extension TimelineDemoModel {
         if AppAgentToolBridge.bottomLayerToolNames.contains(tool) {
             return await callBottomLayerTool(tool, arguments: arguments)
         }
+        if AppAgentEditingCatalog.toolNames.contains(tool) {
+            return await callAgentEditingTool(tool, arguments: arguments)
+        }
         if MediaToolCatalog.all.contains(where: { $0.name == tool }) {
             return await callMediaTool(tool, arguments: arguments)
         }
@@ -216,11 +219,13 @@ extension TimelineDemoModel {
         }
     }
 
-    private func persistBridgeEdit() {
+    func persistBridgeEdit() {
         let document = ProjectDocument(
             project: project,
             assetURLs: assetURLs,
-            durations: assetDurations
+            durations: assetDurations,
+            renderWidth: renderWidth,
+            renderHeight: renderHeight
         )
         do {
             if let projectURL {

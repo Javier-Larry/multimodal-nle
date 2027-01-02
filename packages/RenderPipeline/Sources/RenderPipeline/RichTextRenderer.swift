@@ -63,6 +63,8 @@ public struct RichTextStyle: Equatable, Sendable {
         shadowOffsetY = text.shadowOffsetY
         lineSpacing = text.lineSpacing
         kerning = text.kerning
+        maxWidthFraction = text.maxWidthFraction ?? 0.9
+        maxHeightFraction = text.maxHeightFraction ?? 0.86
     }
 }
 

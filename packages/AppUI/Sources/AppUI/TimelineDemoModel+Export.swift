@@ -121,6 +121,7 @@ extension TimelineDemoModel {
         fail(message)
     }
 
+// swiftlint:disable:next function_body_length
     private func runExport(
         job: RenderJob,
         sequence: Sequence,
@@ -130,9 +131,16 @@ extension TimelineDemoModel {
     ) async {
         do {
             let plan = try CompositionPlan.make(sequence: sequence, in: project)
-            let settings = try preset.settings(
+            let base = try preset.settings(
                 outputURL: url,
                 frameRate: project.frameRate
+            )
+            let settings = try ExportSettings(
+                codec: base.codec,
+                width: renderWidth ?? base.width,
+                height: renderHeight ?? base.height,
+                frameRate: project.frameRate,
+                outputURL: url
             )
             let result = try await exporter.export(
                 plan: plan,

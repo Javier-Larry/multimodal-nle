@@ -214,7 +214,9 @@ extension ToolCatalog {
             "shadow_offset_x": {"type": "number", "minimum": -0.5, "maximum": 0.5},
             "shadow_offset_y": {"type": "number", "minimum": -0.5, "maximum": 0.5},
             "line_spacing": {"type": "number", "minimum": 0, "maximum": 1},
-            "kerning": {"type": "number", "minimum": -0.2, "maximum": 1}
+            "kerning": {"type": "number", "minimum": -0.2, "maximum": 1},
+            "max_width_fraction": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "Fraction of render width the text frame may occupy. Omit for the default 0.9."},
+            "max_height_fraction": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "Fraction of render height the text frame may occupy. Omit for the default 0.86."}
           }
         }
       },

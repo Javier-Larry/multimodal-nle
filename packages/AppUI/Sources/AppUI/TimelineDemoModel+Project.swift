@@ -42,7 +42,9 @@ extension TimelineDemoModel {
         let document = ProjectDocument(
             project: project,
             assetURLs: assetURLs,
-            durations: assetDurations
+            durations: assetDurations,
+            renderWidth: renderWidth,
+            renderHeight: renderHeight
         )
         do {
             try ProjectDocumentStore.save(document, to: url)
@@ -57,6 +59,8 @@ extension TimelineDemoModel {
 
     func install(_ loaded: LoadedProjectDocument) {
         project = loaded.document.project
+        renderWidth = loaded.document.renderWidth
+        renderHeight = loaded.document.renderHeight
         assetURLs = loaded.assets
         assetDurations = [:]
         assetKinds = [:]

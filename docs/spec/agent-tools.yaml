@@ -903,6 +903,16 @@ $defs:
         type: number
         minimum: -0.2
         maximum: 1
+      max_width_fraction:
+        type: number
+        minimum: 0.05
+        maximum: 1
+        description: "Fraction of render width the text frame may occupy. Omit for the default 0.9."
+      max_height_fraction:
+        type: number
+        minimum: 0.05
+        maximum: 1
+        description: "Fraction of render height the text frame may occupy. Omit for the default 0.86."
 
   insert_still_clip_args:
     type: object

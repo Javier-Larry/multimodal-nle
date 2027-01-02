@@ -21,6 +21,10 @@ public final class TimelineDemoModel: ObservableObject {
 
     @Published public internal(set) var timelineDuration: Double = 24
     @Published public internal(set) var project: Project
+    /// Delivery dimensions for the current project; nil means use the export
+    /// preset's native size. Persisted with the project document.
+    @Published public var renderWidth: Int?
+    @Published public var renderHeight: Int?
     @Published public var operation: Operation = .insert
     @Published public var tool: CanvasTool = .select
     @Published public var editTime: Double = 2
@@ -143,6 +147,8 @@ public final class TimelineDemoModel: ObservableObject {
             videoTrackID: videoTrackID,
             audioTrackID: audioTrackID
         )
+        renderWidth = nil
+        renderHeight = nil
         selectedClipID = Self.firstClipID(in: project, trackID: videoTrackID)
         selectedTrackID = videoTrackID
         operation = .insert

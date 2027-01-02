@@ -41,6 +41,7 @@ enum AppAgentToolBridge {
             )
         })
         result.append(contentsOf: bottomLayerDescriptors())
+        result.append(contentsOf: AppAgentEditingCatalog.descriptors())
         return result
     }
 
@@ -201,7 +202,7 @@ enum AppAgentToolBridge {
         ]
     }
 
-    private static func schema(
+    static func schema(
         _ properties: [String: [String: Any]],
         required: [String] = []
     ) -> JSONValue {
@@ -242,5 +243,6 @@ enum AppAgentToolBridge {
         remove_transcript_words；“给这段音频降噪并放进时间线”调用 denoise_and_apply_clip；\
         “对齐两段音频/谁说话/区分说话人”分别调用 analyze_audio_sync / diarize_timeline。
         """
+            + AppAgentEditingCatalog.instructions
     }
 }

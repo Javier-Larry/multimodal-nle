@@ -47,6 +47,12 @@ public struct ClipText: Hashable, Sendable, Codable {
     public let shadowOffsetY: Double
     public let lineSpacing: Double
     public let kerning: Double
+    /// Maximum horizontal extent of the text frame as a fraction of render
+    /// width, in (0…1]. `nil` keeps the renderer default (0.9).
+    public let maxWidthFraction: Double?
+    /// Maximum vertical extent of the text frame as a fraction of render
+    /// height, in (0…1]. `nil` keeps the renderer default (0.86).
+    public let maxHeightFraction: Double?
 
     public init(
         content: String,
@@ -68,7 +74,9 @@ public struct ClipText: Hashable, Sendable, Codable {
         shadowOffsetX: Double = 0,
         shadowOffsetY: Double = -0.04,
         lineSpacing: Double = 0.06,
-        kerning: Double = 0
+        kerning: Double = 0,
+        maxWidthFraction: Double? = nil,
+        maxHeightFraction: Double? = nil
     ) throws(TimelineModelError) {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
@@ -88,7 +96,9 @@ public struct ClipText: Hashable, Sendable, Codable {
             shadowOffsetX.isFinite, (-0.5...0.5).contains(shadowOffsetX),
             shadowOffsetY.isFinite, (-0.5...0.5).contains(shadowOffsetY),
             lineSpacing.isFinite, (0...1).contains(lineSpacing),
-            kerning.isFinite, (-0.2...1).contains(kerning)
+            kerning.isFinite, (-0.2...1).contains(kerning),
+            maxWidthFraction.map { $0.isFinite && $0 > 0 && $0 <= 1 } ?? true,
+            maxHeightFraction.map { $0.isFinite && $0 > 0 && $0 <= 1 } ?? true
         else {
             throw .invalidText
         }
@@ -112,6 +122,8 @@ public struct ClipText: Hashable, Sendable, Codable {
         self.shadowOffsetY = shadowOffsetY
         self.lineSpacing = lineSpacing
         self.kerning = kerning
+        self.maxWidthFraction = maxWidthFraction
+        self.maxHeightFraction = maxHeightFraction
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -135,6 +147,8 @@ public struct ClipText: Hashable, Sendable, Codable {
         case shadowOffsetY
         case lineSpacing
         case kerning
+        case maxWidthFraction
+        case maxHeightFraction
     }
 
     // swiftlint:disable:next function_body_length
@@ -218,7 +232,15 @@ public struct ClipText: Hashable, Sendable, Codable {
                 kerning: container.decodeIfPresent(
                     Double.self,
                     forKey: .kerning
-                ) ?? 0
+                ) ?? 0,
+                maxWidthFraction: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .maxWidthFraction
+                ),
+                maxHeightFraction: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .maxHeightFraction
+                )
             )
         } catch {
             throw DecodingError.dataCorruptedError(

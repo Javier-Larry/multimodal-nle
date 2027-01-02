@@ -1,3 +1,5 @@
+import Foundation
+
 extension Project {
     /// Inserts a clip at `destination` and shifts later clips on the target
     /// track right by its duration.
@@ -24,7 +26,8 @@ extension Project {
         color: ClipColorGrade = .identity,
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
-        masks: [ClipMask] = []
+        masks: [ClipMask] = [],
+        linkGroupID: UUID? = nil
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -52,7 +55,8 @@ extension Project {
                 color: color,
                 lut: lut,
                 chromaKey: chromaKey,
-                masks: masks
+                masks: masks,
+                linkGroupID: linkGroupID
             )
 
             let clips = try inserted(
@@ -92,7 +96,8 @@ extension Project {
         color: ClipColorGrade = .identity,
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
-        masks: [ClipMask] = []
+        masks: [ClipMask] = [],
+        linkGroupID: UUID? = nil
     ) throws(TimelineEditError) -> Project {
         let location = try trackLocation(sequenceID: sequenceID, trackID: trackID)
         let targetTrack = sequences[location.sequenceIndex].tracks[location.trackIndex]
@@ -119,7 +124,8 @@ extension Project {
                 color: color,
                 lut: lut,
                 chromaKey: chromaKey,
-                masks: masks
+                masks: masks,
+                linkGroupID: linkGroupID
             )
 
             let clips = try overwritten(

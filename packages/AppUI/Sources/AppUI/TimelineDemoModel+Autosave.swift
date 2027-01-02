@@ -38,7 +38,9 @@ extension TimelineDemoModel {
         let document = ProjectDocument(
             project: project,
             assetURLs: assetURLs,
-            durations: assetDurations
+            durations: assetDurations,
+            renderWidth: renderWidth,
+            renderHeight: renderHeight
         )
         do {
             try autosaveStore.save(document)

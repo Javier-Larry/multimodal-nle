@@ -22,6 +22,8 @@ public struct TextPatch: Codable, Sendable {
     public let shadowOffsetY: Double?
     public let lineSpacing: Double?
     public let kerning: Double?
+    public let maxWidthFraction: Double?
+    public let maxHeightFraction: Double?
 
     public init(
         content: String,
@@ -43,7 +45,9 @@ public struct TextPatch: Codable, Sendable {
         shadowOffsetX: Double? = nil,
         shadowOffsetY: Double? = nil,
         lineSpacing: Double? = nil,
-        kerning: Double? = nil
+        kerning: Double? = nil,
+        maxWidthFraction: Double? = nil,
+        maxHeightFraction: Double? = nil
     ) {
         self.content = content
         self.fontName = fontName
@@ -65,6 +69,8 @@ public struct TextPatch: Codable, Sendable {
         self.shadowOffsetY = shadowOffsetY
         self.lineSpacing = lineSpacing
         self.kerning = kerning
+        self.maxWidthFraction = maxWidthFraction
+        self.maxHeightFraction = maxHeightFraction
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -88,10 +94,18 @@ public struct TextPatch: Codable, Sendable {
         case shadowOffsetY = "shadow_offset_y"
         case lineSpacing = "line_spacing"
         case kerning
+        case maxWidthFraction = "max_width_fraction"
+        case maxHeightFraction = "max_height_fraction"
     }
 
     public func model() throws -> ClipText {
-        try ClipText(
+        guard
+            maxWidthFraction.map { $0.isFinite && (0.05...1).contains($0) } ?? true,
+            maxHeightFraction.map { $0.isFinite && (0.05...1).contains($0) } ?? true
+        else {
+            throw TimelineModelError.invalidText
+        }
+        return try ClipText(
             content: content,
             fontName: fontName,
             fontSize: fontSize ?? 0.1,
@@ -111,7 +125,9 @@ public struct TextPatch: Codable, Sendable {
             shadowOffsetX: shadowOffsetX ?? 0,
             shadowOffsetY: shadowOffsetY ?? -0.04,
             lineSpacing: lineSpacing ?? 0.06,
-            kerning: kerning ?? 0
+            kerning: kerning ?? 0,
+            maxWidthFraction: maxWidthFraction,
+            maxHeightFraction: maxHeightFraction
         )
     }
 }

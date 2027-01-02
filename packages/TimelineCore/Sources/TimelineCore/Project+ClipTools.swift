@@ -103,7 +103,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
             var clips = trackClips(at: location)
             clips[location.clipIndex] = slipped

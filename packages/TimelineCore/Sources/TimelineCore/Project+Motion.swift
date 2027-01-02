@@ -1,3 +1,5 @@
+import Foundation
+
 // swiftlint:disable file_length
 extension Project {
     /// Changes a clip's playback rate while keeping its source media fixed.
@@ -41,7 +43,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: try clip.masks.map { try $0.mappingTimes(mapTime) },
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -71,7 +74,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -101,7 +105,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -131,7 +136,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -161,7 +167,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -191,7 +198,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -221,7 +229,8 @@ extension Project {
                 chromaKey: chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -253,7 +262,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -283,7 +293,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -313,7 +324,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -343,7 +355,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -373,7 +386,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -403,7 +417,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -449,7 +464,8 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: masks,
-                effects: clip.effects
+                effects: clip.effects,
+                linkGroupID: clip.linkGroupID
             )
         }
     }
@@ -479,7 +495,42 @@ extension Project {
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
                 masks: clip.masks,
-                effects: effects
+                effects: effects,
+                linkGroupID: clip.linkGroupID
+            )
+        }
+    }
+
+    /// Assigns or clears the group that ties this clip to peers for agent
+    /// link/sync edits. Peers keep their own membership; callers that sync a
+    /// group of clips issue one edit per clip.
+    public func settingClipLinkGroupID(
+        _ clipID: ClipID,
+        to linkGroupID: UUID?
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
+                masks: clip.masks,
+                effects: clip.effects,
+                linkGroupID: linkGroupID
             )
         }
     }

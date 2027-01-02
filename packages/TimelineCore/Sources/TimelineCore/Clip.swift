@@ -1,3 +1,5 @@
+import Foundation
+
 /// How the audio embedded in a clip's asset is treated.
 ///
 /// Video files usually carry their own audio. Before M4 the timeline only
@@ -36,6 +38,10 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
     public let secondaryGrade: ClipSecondaryGrade?
     public let masks: [ClipMask]
     public let effects: [ClipEffect]
+    /// Ties clips that an agent link/sync edit should move together. Group
+    /// membership is advisory rather than exclusive: splitting a linked clip
+    /// yields two clips that both keep the group.
+    public var linkGroupID: UUID?
 
     // swiftlint:disable:next function_body_length
     public init(
@@ -58,7 +64,8 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         chromaKey: ClipChromaKey? = nil,
         secondaryGrade: ClipSecondaryGrade? = nil,
         masks: [ClipMask] = [],
-        effects: [ClipEffect] = []
+        effects: [ClipEffect] = [],
+        linkGroupID: UUID? = nil
     ) throws(TimelineModelError) {
         // Explicit validation keeps every model error typed and local.
         try Self.validateTiming(
@@ -114,6 +121,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         self.secondaryGrade = secondaryGrade
         self.masks = masks
         self.effects = effects
+        self.linkGroupID = linkGroupID
     }
 
     /// Evaluates the keyframed transform at a clip-local destination time.
@@ -145,6 +153,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         case secondaryGrade
         case masks
         case effects
+        case linkGroupID
     }
 
     // swiftlint:disable:next function_body_length
@@ -184,6 +193,10 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
             ClipAnimation.self, forKey: .animation
         )
         let effects = try Self.decodeEffects(from: container)
+        let linkGroupID = try container.decodeIfPresent(
+            UUID.self,
+            forKey: .linkGroupID
+        )
 
         do {
             try self.init(
@@ -206,7 +219,8 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
                 chromaKey: effects.chromaKey,
                 secondaryGrade: effects.secondaryGrade,
                 masks: effects.masks,
-                effects: effects.effects
+                effects: effects.effects,
+                linkGroupID: linkGroupID
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -300,6 +314,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         if !effects.isEmpty {
             try container.encode(effects, forKey: .effects)
         }
+        try container.encodeIfPresent(linkGroupID, forKey: .linkGroupID)
     }
 }
 

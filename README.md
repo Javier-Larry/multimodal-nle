@@ -21,7 +21,7 @@ undone in one step.
   Cloud models are non-deterministic; the edit transaction is not.
 - **DeepSeek Harness in the app, editing the real timeline.** The AI page
   embeds the local DeepSeek Harness web workspace. It reaches the live timeline
-  through a private MCP bridge exposing 57 typed tools (30 timeline, 13 media,
+  through a private MCP bridge exposing 78 typed tools (30 timeline, 13 media,
   2 restricted network tools and 12 local capability tools); sorting, trimming, speed, colour, LUTs,
   subtitles and their style all become atomic edits with
   `expected_timeline_version`. Every change is visible immediately in the
@@ -167,7 +167,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is sent and when.
 
 The same typed tool surface is the authoritative edit API: 30 pure tools,
 13 media tools, 2 restricted host tools and 12 app-local capability tools
-(57 total, schema v8).
+(78 total, schema v8): timeline and media inspection, frame capture, project/sequence management, batch clip edits, undo/redo, layouts, sync, clip links, effect presets, word-by-word captions, Lottie overlays, and a built-in editing skill library.
 
 ## What works
 
@@ -186,7 +186,7 @@ The same typed tool surface is the authoritative edit API: 30 pure tools,
   one-step undo; 13 media tools and 2 network-gated host tools are bridged
   alongside them — including editable visual effects, rich text, transcript
   captions/word removal, audio sync, speaker analysis and denoise-and-apply
-  (57 total). A 能力中心 sheet on the AI page exposes local indexing,
+  (78 total). A 能力中心 sheet on the AI page exposes local indexing,
   semantic search, timeline transcripts, HDR/HEVC Main10, FCPXML/XMEML, Lottie
   rendering, audio denoising, caption/word tools and audio/speaker analysis
   without a cloud model. The Harness process lives on the
@@ -286,3 +286,5 @@ machine. Read [docs/PRIVACY.md](docs/PRIVACY.md) before connecting a key.
 MIT. Bundled Twemoji stickers are CC-BY 4.0; see
 `packages/AppUI/Sources/AppUI/Resources/Stickers/ATTRIBUTION.md` and
 `THIRD_PARTY_NOTICES.md`.
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

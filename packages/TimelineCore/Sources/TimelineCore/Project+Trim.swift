@@ -86,7 +86,8 @@ extension Project {
             masks: try clip.masks.map {
                 try $0.windowed(window, oldDuration: clip.destRange.duration)
             },
-            effects: clip.effects
+            effects: clip.effects,
+            linkGroupID: clip.linkGroupID
         )
     }
 

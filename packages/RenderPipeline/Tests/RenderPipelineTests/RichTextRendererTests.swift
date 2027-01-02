@@ -102,7 +102,8 @@ struct RichTextRendererTests { // swiftlint:disable:this type_body_length
             backgroundCornerRadius: 1.1, backgroundPadding: 0.9,
             shadowColor: shadow, shadowOpacity: 0.7, shadowBlur: 0.3,
             shadowOffsetX: 0.12, shadowOffsetY: 0.2,
-            lineSpacing: 0.25, kerning: 0.4
+            lineSpacing: 0.25, kerning: 0.4,
+            maxWidthFraction: 0.7, maxHeightFraction: 0.5
         )
         let style = RichTextStyle(text)
         #expect(style.fontName == "PingFang SC")
@@ -121,6 +122,15 @@ struct RichTextRendererTests { // swiftlint:disable:this type_body_length
         #expect(style.shadowOffsetY == 0.2)
         #expect(style.lineSpacing == 0.25)
         #expect(style.kerning == 0.4)
+        #expect(style.maxWidthFraction == 0.7)
+        #expect(style.maxHeightFraction == 0.5)
+    }
+
+    @Test("ClipText without max fractions keeps the renderer defaults")
+    func styleMappingDefaultFractions() throws {
+        let style = RichTextStyle(try ClipText(content: "字幕"))
+        #expect(style.maxWidthFraction == 0.9)
+        #expect(style.maxHeightFraction == 0.86)
     }
 
     @Test("rasterizer renders ClipText with gradient, shadow and top anchor")

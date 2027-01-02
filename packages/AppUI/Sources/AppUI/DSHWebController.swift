@@ -196,6 +196,9 @@ final class DSHWebController: NSObject, ObservableObject {
             }
             let patchURL = support.appendingPathComponent("nle-mcp.patch.yml")
             let socketPath = DSHWebRuntime.bridgeSocketPath()
+            SkillLibrary.seedBuiltins(
+                root: support.appendingPathComponent("skills", isDirectory: true)
+            )
             try DSHWebRuntime.seedDefaultWorkspaceIfNeeded(support: support)
             try DSHWebRuntime.writePatch(
                 to: patchURL,

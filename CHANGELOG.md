@@ -5,6 +5,17 @@ Notable changes are documented here. This is a preview; the version is
 
 ## Unreleased
 
+### Added — 代理编辑工具箱、技能库与逐词字幕 (2027-01-02)
+
+- **代理能自己完成整段剪辑**：新增 21 个 App 侧编辑工具，总数 78 个——时间线/素材/调色检查与成片抽帧、项目与序列管理、导入与批量增删移片段、交换素材、复制片段设置、undo/redo、分屏/PiP/网格布局、片段同步与链接组、Lottie 渲染并插入时间线、逐词字幕、效果预设和剪辑技能库。所有写操作沿用同一个版本校验、一次 undo 快照与立即持久化路径。
+- **剪辑技能库**：内置分级调色、字幕样式、口播粗剪、多机位、按时间线反推技能、音效节奏 6 个 `SKILL.md`；写入 `DSH_HOME/skills`，Harness 可原生发现，`read_skill`/`manage_skills` 可读、可增删改自定义技能，内置技能只读。
+- **文字与字幕**：`ClipText` 持久化 `maxWidthFraction`/`maxHeightFraction`，旧工程兼容；新增 5 种逐词字幕动画（pop/typewriter/karaoke/bounce/fade），支持单行/多行与安全区位置。
+- **效果预设与 Lottie 叠加**：8 个内置效果预设可应用或追加到片段；Lottie JSON 可渲染为透明 ProRes 4444 并作为新片段插入顶部视频轨。
+- **工具断言更新**：schema v8，AgentToolBridge 列表断言改为 78 个名称唯一工具。
+- **验证**：SwiftLint strict 0；TimelineCore 299、EditTools 75、RenderPipeline 206、Interchange 16、MediaTools 16、AutoEdit 224、AppUI 140；semantic 55、agent 47。未打包 App，未做真实联网 smoke。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+
 ### Added — 底层能力、能力中心与本机语义工具 (2027-01-02)
 
 - **渲染与动效底层**：新增 9 个 Metal 效果内核（库层）、`RichTextRenderer` 富文本渲染（渐变/描边/阴影/对齐/竖排/CJK+emoji fallback）、Lottie 子集解析与透明 ProRes 4444 导出、`AudioSync` 音频对齐、`AudioDenoiser` 谱减降噪与实测报告。

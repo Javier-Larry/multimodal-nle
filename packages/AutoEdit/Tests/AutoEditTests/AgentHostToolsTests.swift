@@ -352,7 +352,7 @@ struct AgentHostToolsTests {
         let root = try #require(SemanticSidecar.locateRepoRoot())
         let path = root.appendingPathComponent("docs/spec/agent-tools.yaml")
         let text = try String(contentsOf: path, encoding: .utf8)
-        #expect(text.contains("version: 7"))
+        #expect(text.contains("version: 8"))
         let body = try #require(text.range(of: "\nhost_tools:\n"))
         let tail = String(text[body.upperBound...])
         let end = tail.range(of: "\nmedia_tools:\n")?.lowerBound ?? tail.endIndex

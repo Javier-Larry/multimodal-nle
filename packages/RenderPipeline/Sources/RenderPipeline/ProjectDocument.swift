@@ -109,17 +109,25 @@ public struct ProjectDocument: Codable, Hashable, Sendable {
     public var project: Project
     public var assets: [AssetReference]
     public var modifiedAt: Date
+    /// Optional delivery dimensions chosen for this project. Older documents
+    /// omit them and keep the platform preset's resolution.
+    public var renderWidth: Int?
+    public var renderHeight: Int?
 
     public init(
         project: Project,
         assets: [AssetReference],
-        modifiedAt: Date = .now
+        modifiedAt: Date = .now,
+        renderWidth: Int? = nil,
+        renderHeight: Int? = nil
     ) {
         var seen = Set<AssetID>()
         self.formatVersion = Self.currentFormatVersion
         self.project = project
         self.assets = assets.filter { seen.insert($0.id).inserted }
         self.modifiedAt = modifiedAt
+        self.renderWidth = renderWidth
+        self.renderHeight = renderHeight
     }
 
     /// Builds references from the in-memory asset table used by preview/export.
@@ -127,7 +135,9 @@ public struct ProjectDocument: Codable, Hashable, Sendable {
         project: Project,
         assetURLs: [AssetID: URL],
         durations: [AssetID: RationalTime] = [:],
-        modifiedAt: Date = .now
+        modifiedAt: Date = .now,
+        renderWidth: Int? = nil,
+        renderHeight: Int? = nil
     ) {
         let assets = assetURLs
             .map { id, url in
@@ -139,7 +149,13 @@ public struct ProjectDocument: Codable, Hashable, Sendable {
                 }
                 return $0.id.description < $1.id.description
             }
-        self.init(project: project, assets: assets, modifiedAt: modifiedAt)
+        self.init(
+            project: project,
+            assets: assets,
+            modifiedAt: modifiedAt,
+            renderWidth: renderWidth,
+            renderHeight: renderHeight
+        )
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -147,6 +163,8 @@ public struct ProjectDocument: Codable, Hashable, Sendable {
         case project
         case assets
         case modifiedAt
+        case renderWidth
+        case renderHeight
     }
 
     public init(from decoder: Decoder) throws {
@@ -158,12 +176,20 @@ public struct ProjectDocument: Codable, Hashable, Sendable {
         let project = try container.decode(Project.self, forKey: .project)
         let assets = try container.decode([AssetReference].self, forKey: .assets)
         let modifiedAt = try container.decode(Date.self, forKey: .modifiedAt)
+        let renderWidth = try container.decodeIfPresent(Int.self, forKey: .renderWidth)
+        let renderHeight = try container.decodeIfPresent(Int.self, forKey: .renderHeight)
 
         var seen = Set<AssetID>()
         for asset in assets where !seen.insert(asset.id).inserted {
             throw ProjectDocumentError.invalidDocument
         }
-        self.init(project: project, assets: assets, modifiedAt: modifiedAt)
+        self.init(
+            project: project,
+            assets: assets,
+            modifiedAt: modifiedAt,
+            renderWidth: renderWidth,
+            renderHeight: renderHeight
+        )
     }
 }
 
