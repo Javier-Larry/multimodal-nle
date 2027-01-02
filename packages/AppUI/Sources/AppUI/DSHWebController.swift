@@ -10,6 +10,7 @@ import WebKit
 /// that renders it. The controller lives on `TimelineDemoView`, so switching
 /// editor pages hides the web view without stopping the agent or its session.
 @MainActor
+// swiftlint:disable:next type_body_length
 final class DSHWebController: NSObject, ObservableObject {
     enum State: Equatable {
         case idle
@@ -47,15 +48,49 @@ final class DSHWebController: NSObject, ObservableObject {
           style.id = 'nle-editor-surface';
           style.textContent = `
             [data-sidebar-workspace-header],
-            [data-row-key^="workspace:"] { display: none !important; }
+            [data-row-key^="workspace:"],
+            [aria-label="选择工作区"],
+            [aria-label="Choose workspace"],
+            [aria-label^="访问模式"],
+            [aria-label^="Access mode"],
+            [aria-label^="选择模型"],
+            [aria-label^="Select model"] { display: none !important; }
+            /* A fresh Harness home has no stored theme, so its caption token
+               can match the composer background. Keep the hint legible. */
+            [data-composer-placeholder] { color: #9aa1ac !important; }
+            [data-composer-input]:empty + [data-composer-placeholder] {
+              visibility: visible !important;
+            }
           `;
           (document.head || document.documentElement).appendChild(style);
-          const dismissPreview = () => {
-            const button = [...document.querySelectorAll('button')]
-              .find((candidate) => candidate.textContent.trim() === '继续');
-            if (button && button.offsetParent !== null) button.click();
+          const hide = (element) => {
+            if (!(element instanceof HTMLElement)) return;
+            element.style.setProperty('display', 'none', 'important');
           };
-          const timer = setInterval(dismissPreview, 400);
+          const sweep = () => {
+            // The Harness is a generic coding chat. In this editor its
+            // workspace, task-preset and model pickers describe a coding
+            // sandbox that the user never chooses here, so keep the chat
+            // itself and remove those controls as they re-render.
+            document.querySelectorAll(
+              '[aria-label="选择工作区"], [aria-label="Choose workspace"],'
+              + '[aria-label^="访问模式"], [aria-label^="Access mode"],'
+              + '[aria-label^="选择模型"], [aria-label^="Select model"]'
+            ).forEach(hide);
+            for (const label of ['标准模式', '探索未至之境', '预览版']) {
+              const leaf = [...document.querySelectorAll('button, span, div, h1, h2, p')]
+                .find((candidate) => candidate.children.length === 0
+                  && candidate.textContent.trim() === label);
+              if (leaf) {
+                const button = leaf.closest('button, [role="button"]');
+                hide(button || leaf);
+              }
+            }
+            const next = [...document.querySelectorAll('button')]
+              .find((candidate) => candidate.textContent.trim() === '继续');
+            if (next && next.offsetParent !== null) next.click();
+          };
+          const timer = setInterval(sweep, 400);
           setTimeout(() => clearInterval(timer), 15000);
         })();
         """
@@ -137,11 +172,31 @@ final class DSHWebController: NSObject, ObservableObject {
                     withIntermediateDirectories: true
                 )
                 support = supportDirectoryOverride
+            } else if let argumentDirectory = Self.commandLineSupportDirectory() {
+                // LaunchServices does not reliably forward `open --env` on
+                // every macOS build; a command-line flag keeps isolated
+                // screenshot/test runs on a clean Harness home.
+                try FileManager.default.createDirectory(
+                    at: argumentDirectory,
+                    withIntermediateDirectories: true
+                )
+                support = argumentDirectory
+            } else if let override = ProcessInfo.processInfo.environment["NLE_DSH_HOME"],
+                      !override.isEmpty {
+                // Lets screenshots and smoke tests run against a clean
+                // Harness home without touching the user's session list.
+                let directory = URL(fileURLWithPath: override, isDirectory: true)
+                try FileManager.default.createDirectory(
+                    at: directory,
+                    withIntermediateDirectories: true
+                )
+                support = directory
             } else {
                 support = try DSHWebRuntime.supportDirectory()
             }
             let patchURL = support.appendingPathComponent("nle-mcp.patch.yml")
             let socketPath = DSHWebRuntime.bridgeSocketPath()
+            try DSHWebRuntime.seedDefaultWorkspaceIfNeeded(support: support)
             try DSHWebRuntime.writePatch(
                 to: patchURL,
                 helperPath: runtime.mcpHelper.path,
@@ -222,6 +277,17 @@ final class DSHWebController: NSObject, ObservableObject {
         } catch {
             fail(error.localizedDescription)
         }
+    }
+
+    private static func commandLineSupportDirectory() -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "--nle-dsh-home"),
+              arguments.indices.contains(flag + 1) else {
+            return nil
+        }
+        let path = arguments[flag + 1]
+        guard !path.isEmpty, path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     private func answerBridge(_ data: Data) async -> Data {
@@ -335,6 +401,56 @@ struct DSHWebRuntime {
 
     static func bridgeSocketPath() -> String {
         "/tmp/multimodal-nle-tools-\(getuid()).sock"
+    }
+
+    /// A fresh Harness home opens with an inert composer until a workspace is
+    /// registered. The workspace chrome is hidden in this editor, so create a
+    /// private default workspace before first launch; otherwise a new user
+    /// could never type. Never touch an existing workspace registry.
+    static func seedDefaultWorkspaceIfNeeded(support: URL) throws {
+        let fileManager = FileManager.default
+        let storages = support.appendingPathComponent("storages", isDirectory: true)
+        let registry = storages.appendingPathComponent("workspace.json")
+        guard !fileManager.fileExists(atPath: registry.path) else { return }
+        let workspaceDirectory = support.appendingPathComponent("Workspace", isDirectory: true)
+        try fileManager.createDirectory(at: workspaceDirectory, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: storages, withIntermediateDirectories: true)
+        let workspaceID = UUID().uuidString.lowercased()
+        let environmentID = UUID().uuidString.lowercased()
+        let now = ISO8601DateFormatter().string(from: Date())
+        let record: [String: Any] = [
+            "unit": ["name": "workspace", "version": 3],
+            "global": [
+                "initialized": true,
+                "workspaceIds": [workspaceID],
+                "archivedSessionIds": [String](),
+                "pinnedSessionIds": [String](),
+                "defaultWorkspaceId": workspaceID
+            ],
+            "tables": [
+                "workspaces": [
+                    workspaceID: [
+                        "title": "Nucleus Workspace",
+                        "defaultEnvironmentId": environmentID,
+                        "sessionIds": [String](),
+                        "createdAt": now,
+                        "updatedAt": now
+                    ]
+                ],
+                "environments": [
+                    environmentID: [
+                        "resources": [["kind": "dir", "path": workspaceDirectory.path]],
+                        "createdAt": now,
+                        "updatedAt": now
+                    ]
+                ]
+            ]
+        ]
+        let data = try JSONSerialization.data(
+            withJSONObject: record,
+            options: [.prettyPrinted, .sortedKeys]
+        )
+        try data.write(to: registry, options: .atomic)
     }
 
     static func locate() throws -> DSHWebRuntime {

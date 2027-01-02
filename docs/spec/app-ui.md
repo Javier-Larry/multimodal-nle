@@ -295,18 +295,28 @@ effects libraries, and node graphs are intentionally absent.
   in the settings sheet still goes through the local Python agent sidecar.
 - `nle-mcp` forwards MCP JSON-RPC (`initialize`, `ping`, `tools/list`,
   `tools/call`) to `AgentToolBridgeServer`; the app answers `initialize`/`list`
-  from `NLEToolBridge`'s server instructions and `EditTools.ToolCatalog.all`
-  (29 pure timeline tools). `tools/call` executes through
-  `EditTools.ToolEngine` with `expected_timeline_version`; a successful mutating
-  call updates the live `Project`, appends one undo snapshot, advances the
-  bridge timeline version and activates the current sequence. The user sees
-  the change immediately in the editor and can undo it in one step.
+  from `NLEToolBridge`/`AppAgentToolBridge` with all 44 tools: 29 pure timeline
+  tools (`EditTools.ToolCatalog.all`), 13 `MediaTools` and 2 host tools
+  (`terminal`/`web_search`). Pure `tools/call` executes through
+  `EditTools.ToolEngine` with `expected_timeline_version`; media tools use
+  `MediaToolEngine`. A successful mutating call updates the live `Project`,
+  appends one undo snapshot, advances the bridge timeline version, activates
+  the current sequence and immediately persists the project (original `.mnle`
+  when saved, otherwise the autosave copy). The user sees the change
+  immediately in the editor and can undo it in one step. Host tools are hidden
+  unless the AI header's **允许联网工具** toggle is on; `terminal` downloads are
+  restricted to the project sandbox.
 - Subtitles and text are edited through the typed fields
   (`insert_text_clip`, `set_clip_text`, `set_clip_transform`, …); the server
   instructions tell the agent to place subtitles in the lower safe area and set
   font/size/colour/stroke/background explicitly rather than using centred white
-  text. MediaTools and host `terminal`/`web_search` tools are not yet exposed
-  through this bridge.
+  text.
+- A fresh Harness home is seeded with a default workspace and session before
+  launch (`DSHWebRuntime.seedDefaultWorkspaceIfNeeded`) so the composer is
+  immediately usable. `--nle-dsh-home <path>` or `NLE_DSH_HOME` selects an
+  isolated Harness home for screenshots and smoke tests; the default remains
+  `~/Library/Application Support/MultimodalNLE/DSH`. The composer placeholder
+  is forced legible in the fresh-home dark theme.
 - The older Swarm candidate card, deterministic gate report, apply/discard
   buttons and `AgentRunHistoryStore` code remain in the package for library
   tests but are not part of the active AI page.

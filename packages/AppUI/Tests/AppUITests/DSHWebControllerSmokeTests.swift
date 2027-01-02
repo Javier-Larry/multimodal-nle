@@ -67,6 +67,19 @@ struct DSHWebControllerSmokeTests {
         #expect(surfaceJSON["header"] as? String == "none")
         #expect(surfaceJSON["workspaceRows"] as? [String] == ["none"])
         #expect(surfaceJSON["sessionRows"] as? [String] == ["flex"])
+        let composerScript = """
+            JSON.stringify({
+              editables: [...document.querySelectorAll('[contenteditable="true"]')]
+                .map(e => ({tag: e.tagName, label: e.getAttribute('aria-label'),
+                  placeholder: e.getAttribute('data-placeholder'),
+                  text: e.innerText.slice(0, 80)})),
+              hints: [...document.querySelectorAll('[data-composer-placeholder], [data-placeholder]')]
+                .map(e => e.outerHTML.slice(0, 200))
+            })
+            """
+        let composer = try? await controller.webView.evaluateJavaScript(composerScript)
+            as? String
+        print("DSH_COMPOSER>>> \(composer ?? "nil")")
         controller.shutdown()
         #expect(controller.state == .idle)
     }

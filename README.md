@@ -1,14 +1,15 @@
-# Multimodal NLE
+# Nucleus Cut (Multimodal NLE)
 
 **A DeepSeek-native, agent-operable video editor for macOS.** Tell the agent
-what to cut: it can search the web, plan the edit, and change a real timeline
-through typed tools. Review candidates and their scores, see the diff, apply,
-and undo with one step.
+what to cut: it can plan the edit, ask a clarifying question, and change a real
+timeline through typed tools. Every edit is visible immediately and can be
+undone in one step.
 
 > **Preview.** This is a source preview (`v0.1.0-preview.0`). It requires macOS
-> 26+, Xcode 26 (Swift 6.2), internet access and a DeepSeek API key. There is no
-> signed `.app` download yet. See [Known limitations](#known-limitations) and
-> [How to run](#how-to-run).
+> 26+, Xcode 26 (Swift 6.2), internet access and a DeepSeek API key. A local
+> preview `.app` bundle and screenshots are attached to the GitHub release; it
+> is ad-hoc signed, not notarised. See [Known limitations](#known-limitations)
+> and [How to run](#how-to-run).
 
 ![Nucleus agent orb in its asking state: a hollow wireframe icosahedron glowing ice-blue on cold graphite](docs/assets/nucleus-orb-asking.webp)
 
@@ -20,11 +21,12 @@ and undo with one step.
   Cloud models are non-deterministic; the edit transaction is not.
 - **DeepSeek Harness in the app, editing the real timeline.** The AI page
   embeds the local DeepSeek Harness web workspace. It reaches the live timeline
-  through a private MCP bridge exposing 29 typed timeline tools; sorting,
-  trimming, speed, colour, LUTs, subtitles and their style all become atomic
-  edits with `expected_timeline_version`. Every change is visible immediately
-  in the editor and can be undone in one step. Switching editor pages does not
-  stop the Harness process or its conversation.
+  through a private MCP bridge exposing 44 typed tools (29 timeline, 13 media
+  and 2 restricted network tools); sorting, trimming, speed, colour, LUTs,
+  subtitles and their style all become atomic edits with
+  `expected_timeline_version`. Every change is visible immediately in the
+  editor, is persisted to the project/autosave, and can be undone in one step.
+  Switching editor pages does not stop the Harness process or its conversation.
 - **A real NLE underneath.** A native AVFoundation + Metal compositor, five
   work pages, more than 40 editing tools, colour/LUT/key/masks, keyframes,
   audio automation, subtitles, interchange and delivery checks. The AI is not a
@@ -49,30 +51,32 @@ settles; otherwise it stays strictly greyscale (R=G=B). It pauses when the
 window is inactive or Reduce Motion is enabled. Only one orb is live at a time:
 the welcome hero before the first request, then the header orb.
 
-**Questions and approvals.** When the agent needs a choice it shows a card with
-suggested options, free text and "skip". Before a network tool (`terminal`
-download of a `.cube` LUT, or `web_search`) runs, a card explains the exact
-command or query and asks for one-time approval; refusing returns a structured
-`user_denied` result to the model without executing anything. Network tools are
-hidden from the model until you turn the globe toggle on.
+**Questions and approvals.** The embedded Harness shows its own conversation,
+clarifying questions and tool approvals in the chat. Before a network tool
+(restricted `terminal` download of a `.cube` LUT, or `web_search`) is available,
+turn on **允许联网工具** in the AI header (off by default). Downloads are limited
+to `curl`/`wget` into the project folder; shell commands, pipes and internal
+networks are rejected. The agent works on the live project rather than a
+detached candidate, so results are seen on the editor page immediately.
 
-**Seeing the result.** Every completed run is a candidate: the card shows the
-agent's summary and deterministic structural findings, with **应用并查看**,
-**仅应用** and **丢弃**. Applying switches to the edit page, starts playback
-and pushes one undo snapshot. Runs you apply are stored locally (last 20) and
-reachable from the header clock or the welcome hero; stored records carry the
-full project snapshot so they can be re-applied later. Runs that were never
-applied are not added to history.
+**Persistence and switching pages.** The Harness process, its session list and
+the timeline bridge belong to the editor root view. Leaving the AI page hides
+the web view without stopping the run; returning restores the same conversation.
+Timeline changes are written to the open `.mnle` project when it has a saved
+location (otherwise to the autosave copy), with one undo snapshot per AI edit.
 
-The workspace images below are real captures at the app's minimum 1360×860
-window using demo data; DeepSeek is not connected in these captures. The orb
-images are rendered from the real `AgentOrbView` in its four states.
+The workspace images below are real captures of the current build touching an
+isolated screenshot home so no personal session list is shown. Demo data is
+used; no DeepSeek key is connected in these captures. The orb images are
+rendered from the real `AgentOrbView` in its four states.
 
-| Project browser | Edit workspace |
+| Edit workspace | Embedded DeepSeek Harness workspace |
 |---|---|
-| ![Graphite startup browser with Nucleus nameplate and contact-sheet recent projects](docs/assets/nucleus-browser.webp) | ![Edit workspace with graphite viewer, steel inspector and timeline](docs/assets/nucleus-edit.webp) |
-| Colour | Delivery |
-| ![Colour workspace with monitor glass, signal chain and real scopes](docs/assets/nucleus-color.webp) | ![Delivery page with ice-white export action and flight-log history](docs/assets/nucleus-deliver.webp) |
+| ![Edit workspace with graphite viewer, steel inspector and timeline](docs/assets/nucleus-edit.webp) | ![Embedded DeepSeek Harness chat over the Nucleus workspace](docs/assets/nucleus-ai.webp) |
+| Audio | Colour |
+| ![Audio workspace with track list, mix panel and full-width timeline](docs/assets/nucleus-audio.webp) | ![Colour workspace with monitor glass, signal chain and real scopes](docs/assets/nucleus-color.webp) |
+| Delivery | Project browser |
+| ![Delivery page with ice-white export action and flight-log history](docs/assets/nucleus-deliver.webp) | ![Graphite startup browser with Nucleus nameplate and contact-sheet recent projects](docs/assets/nucleus-browser.webp) |
 
 | Agent orb · working | Agent orb · streaming | Agent orb · asking | Agent orb · attention |
 |---|---|---|---|
@@ -90,6 +94,8 @@ images are rendered from the real `AgentOrbView` in its four states.
   with any package manager, for example `brew install xcodegen uv swiftlint`.
 - Node `^24.22.3` or `>=26.13.1` for the embedded DeepSeek Harness runtime, plus
   `@deepseek-ai/dsh@0.4.0-rc.2` installed under `tools/.cache/dsh-npm-probe`.
+  The release `.app` bundle already contains Node, Harness and the bridge helper;
+  only building from source needs the npm runtime.
   `tools/package-app.sh` prints the exact `npm install` command if it is missing.
 
 The app's cloud path is **DeepSeek only** in this preview. Other provider
@@ -99,8 +105,8 @@ unsupported.
 ## How to run
 
 ```bash
-git clone https://github.com/Javier-Larry/multimodal-nle.git
-cd multimodal-nle
+git clone https://github.com/Javier-Larry/nucleus-cut.git
+cd nucleus-cut
 
 # Optional: use the repo-local toolchain when present
 source tools/env.sh
@@ -174,12 +180,15 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
 - **AI**: the AI page embeds the local DeepSeek Harness web workspace (Node +
   `@deepseek-ai/dsh@0.4.0-rc.2`, rendered in `WKWebView`). The bundled
   `nle-mcp` helper bridges Harness to the running app over a private Unix
-  socket; the app exposes 29 typed `EditTools` timeline tools with
-  `expected_timeline_version`, atomic `ToolEngine` execution, immediate
-  visibility in the editor and one-step undo. The Harness process lives on the
+  socket; pure timeline edits use `EditTools` with `expected_timeline_version`,
+  atomic `ToolEngine` execution, immediate visibility in the editor and
+  one-step undo; 13 media tools and 2 network-gated host tools are bridged
+  alongside them. The Harness process lives on the
   editor root view, so switching pages does not cancel its session or edits.
   Subtitle styling (`SubtitleStyle`, lower-third default) and the typed
   `insert_text_clip`/`set_clip_text` fields remain available to tools. The
+  media tools (`MediaToolEngine`) and host `terminal`/`web_search` are bridged
+  as well (44 total), with network tools gated by the AI header toggle. The
   older Swarm candidate/gate/history path is retained as library code but is
   not the active AI page runtime.
 - **Templates and automation**: review / vlog / tutorial / interview / promo
@@ -208,11 +217,6 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
   Apple Silicon `.app` that bundles Node, the DeepSeek Harness runtime and the
   `nle-mcp` helper; it is not notarised. Python sidecars, `uv` and the models
   are still not bundled and are located relative to the source checkout.
-- Vision requests need a DeepSeek vision-capable model. The default text model
-  `deepseek-chat` is not sent images; the sidecar routes image-bearing requests
-  to `deepseek-flash`.
-- The agent edits an existing sequence. Creating or nesting sequences from the
-  agent needs an explicit tool-schema change.
 - **The AI agent works on an existing sequence.** Import media or open a
   project first; creating new sequences or nesting from the agent needs an
   explicit tool-schema change. The old template / free-theme / theme-reel / Only
@@ -229,10 +233,9 @@ The implementing layers are `TimelineCore`, `EditTools`, `RenderPipeline`,
 - Multi-template composition, style transfer, multi-speaker interviews and
   subtitles with word-level karaoke are not implemented yet. Tutorial steps use
   text markers with a fixed cadence fallback.
-- The app's MCP bridge currently exposes only the 29 pure timeline tools; the
-  MediaTools and host `terminal`/`web_search` tools are not bridged to Harness
-  yet. The Python agent sidecar remains for key verification and web search.
-  There is no golden-file export comparison.
+- The app's MCP bridge exposes all 44 typed tools. The Python agent sidecar
+  remains for key verification and web search. There is no golden-file export
+  comparison.
 
 ## Development
 
