@@ -11,17 +11,22 @@ Notable changes are documented here. This is a preview; the version is
   在首次进入 AI 页时启动本地 `@deepseek-ai/dsh@0.4.0-rc.2 web`，在 `WKWebView`
   中加载带一次性 token 的 loopback 页面；控制器由 `TimelineDemoView` 持有，切页
   只隐藏不中断。Keychain 中的 DeepSeek key 仅通过子进程环境变量传入。
-- **时间线工具经私有 MCP 桥接**：`AgentToolBridgeServer` + 单文件 stdio helper
-  `nle-mcp` + `NLEToolBridge` 把 29 个 `EditTools` 纯时间线工具暴露给 Harness，
-  每次调用仍走 `ToolEngine` 原子事务与 `expected_timeline_version`；成功变更立即
-  写入实时 project、压入一次 undo 快照并激活当前序列。MediaTools 与 host 工具
-  暂未桥接。
+- **44 个剪辑工具经私有 MCP 桥接**：`AgentToolBridgeServer` + 单文件 stdio helper
+  `nle-mcp` + `NLEToolBridge`/`AppAgentToolBridge` 把 29 个纯时间线工具、13 个
+  `MediaTools` 工具与 2 个 host 工具（`terminal`/`web_search`）全部暴露给 Harness；
+  纯工具走 `ToolEngine` 原子事务与 `expected_timeline_version`，媒体工具由
+  `MediaToolEngine` 执行，host 工具默认关闭、需在 AI 页头部打开「允许联网工具」，
+  `terminal` 仍受工程目录沙箱限制。成功变更立即写入实时 project、压入一次 undo
+  快照并激活当前序列，同时立即写回已另存的 `.mnle` 或写入自动保存副本。
+- **AI 页裁剪为剪辑工作区**：DSH patch 禁用插件管理、文件/终端/浏览器/文档侧栏、
+  代码查看、任务/日程/目标等非剪辑插件；不能禁用的 `ui-workspace` 只隐藏其可见
+  工作区标题与行、保留会话列表，并自动跳过预览版引导。
 - **本地打包**：`tools/package-app.sh` 内嵌兼容 Node（`^24.22.3` 或 `>=26.13.1`）、
   DSH `node_modules` 与 `nle-mcp`；重签 Node 以允许原生 `.node` 插件加载，App 只做
   ad-hoc 签名。`DSHWebControllerSmokeTests`（`NLE_TEST_DSH=1`）验证真实本地 DSH
   子进程与 MCP helper 启动。
 - 原 ADR 0026 的 Swarm 代理代码、候选/审批卡片与历史保留编译，但不再由 AI 页启用；
-  `docs/adr/0026` 状态改为被 ADR 0027 部分取代。测试：AppUI 125、AutoEdit 161；
+  `docs/adr/0026` 状态改为被 ADR 0027 部分取代。测试：AppUI 128、AutoEdit 161；
   SwiftLint strict 0；真实 DeepSeek 联网未在本环境验证。
 
 ### Changed — unified Swarm agent (2026-12-28)

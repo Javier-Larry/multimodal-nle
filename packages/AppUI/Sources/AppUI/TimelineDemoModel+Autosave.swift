@@ -10,6 +10,7 @@ extension TimelineDemoModel {
     /// Autosave runs on the UI run loop so tests that only touch the model do
     /// not write to Application Support.
     public func startAutosave(interval: TimeInterval = 5) {
+        persistBridgeEdits = true
         guard autosaveTimer == nil else { return }
         let timer = Timer.scheduledTimer(
             withTimeInterval: interval,

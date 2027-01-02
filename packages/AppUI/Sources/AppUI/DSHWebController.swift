@@ -31,14 +31,46 @@ final class DSHWebController: NSObject, ObservableObject {
     private var timeoutTask: Task<Void, Never>?
     private var terminateObserver: NSObjectProtocol?
     private weak var model: TimelineDemoModel?
+    private var apiKey = ""
     private var isStopping = false
     private var hasStarted = false
     private let supportDirectoryOverride: URL?
+
+    /// The embedded Harness keeps its chat, approvals and session list, but its
+    /// coding-IDE surfaces (workspace picker, plugin manager, file/shell docks)
+    /// are not part of a video editor. Some of those plugins also provide
+    /// services the chat depends on, so hide the visible workspace chrome
+    /// instead of disabling the plugin, and dismiss the product onboarding.
+    static let editorSurfaceScript = """
+        (() => {
+          const style = document.createElement('style');
+          style.id = 'nle-editor-surface';
+          style.textContent = `
+            [data-sidebar-workspace-header],
+            [data-row-key^="workspace:"] { display: none !important; }
+          `;
+          (document.head || document.documentElement).appendChild(style);
+          const dismissPreview = () => {
+            const button = [...document.querySelectorAll('button')]
+              .find((candidate) => candidate.textContent.trim() === '继续');
+            if (button && button.offsetParent !== null) button.click();
+          };
+          const timer = setInterval(dismissPreview, 400);
+          setTimeout(() => clearInterval(timer), 15000);
+        })();
+        """
 
     init(supportDirectory: URL? = nil) {
         self.supportDirectoryOverride = supportDirectory
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: Self.editorSurfaceScript,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            )
+        )
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
@@ -57,6 +89,7 @@ final class DSHWebController: NSObject, ObservableObject {
 
     func ensureStarted(apiKey: String, model: TimelineDemoModel) {
         self.model = model
+        self.apiKey = apiKey
         guard !hasStarted else { return }
         hasStarted = true
         launch(apiKey: apiKey)
@@ -64,6 +97,7 @@ final class DSHWebController: NSObject, ObservableObject {
 
     func restart(apiKey: String, model: TimelineDemoModel) {
         self.model = model
+        self.apiKey = apiKey
         shutdown()
         hasStarted = true
         launch(apiKey: apiKey)
@@ -194,7 +228,7 @@ final class DSHWebController: NSObject, ObservableObject {
         guard let model else {
             return Data("{\"ok\":false,\"error\":\"NLE 应用尚未就绪\"}".utf8)
         }
-        return model.handleToolBridge(data)
+        return await model.handleToolBridge(data, apiKey: apiKey)
     }
 
     private func consumeOutput(_ text: String) {
@@ -305,7 +339,9 @@ struct DSHWebRuntime {
 
     static func locate() throws -> DSHWebRuntime {
         let fileManager = FileManager.default
-        if let resources = Bundle.main.resourceURL {
+        let override = ProcessInfo.processInfo.environment["NLE_DSH_RUNTIME_ROOT"]
+            .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if let resources = override ?? Bundle.main.resourceURL {
             let root = resources.appendingPathComponent("DSH", isDirectory: true)
             let node = root.appendingPathComponent("node")
             let binJS = root.appendingPathComponent("node_modules/@deepseek-ai/dsh/lib/bin.js")
@@ -367,8 +403,29 @@ struct DSHWebRuntime {
                 startupTimeoutMs: 20000
                 failOnStartupError: false
 
+        # The AI page is an editing workspace, not a coding IDE: remove the
+        # workspace picker, plugin manager, shell/files browser and side panels
+        # that only make sense for a software project.
         """
-        try yaml.write(to: url, atomically: true, encoding: .utf8)
+        let hiddenSurfaces = [
+            "ui-plugin-manager",
+            "ui-sidebar-files",
+            "ui-sidebar-terminal",
+            "ui-sidebar-browser",
+            "ui-sidebar-documentpreview",
+            "ui-code-viewer",
+            "ui-jobs",
+            "ui-schedule",
+            "ui-goal",
+            "client-ui-plugin-recommendations",
+            "ui-agent-team",
+            "ui-trajectory"
+        ]
+        let hiddenRows = hiddenSurfaces.map { id in
+            "- id: \(id)\n  disabled: true"
+        }.joined(separator: "\n")
+        let fullYAML = yaml + "\n" + hiddenRows + "\n"
+        try fullYAML.write(to: url, atomically: true, encoding: .utf8)
     }
 
     private static func yamlQuoted(_ value: String) -> String {

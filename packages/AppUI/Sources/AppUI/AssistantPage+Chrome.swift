@@ -14,6 +14,21 @@ extension AssistantPage {
                     .foregroundStyle(InstrumentColor.signal.color(opacity: 0.78))
             }
             Spacer()
+            Button {
+                model.agentAllowNetwork.toggle()
+            } label: {
+                Label(
+                    model.agentAllowNetwork ? "联网工具已开" : "允许联网工具",
+                    systemImage: model.agentAllowNetwork ? "globe" : "globe"
+                )
+                .font(InstrumentTypography.caption)
+            }
+            .buttonStyle(InstrumentQuietButtonStyle())
+            .help(
+                model.agentAllowNetwork
+                    ? "已允许 AI 调用 web_search 与受限 curl/wget 下载；再次点击关闭"
+                    : "允许 AI 搜索或用受限 curl/wget 下载到工程目录"
+            )
             HStack(spacing: 6) {
                 InstrumentLamp(
                     color: settings.isReady

@@ -110,6 +110,9 @@ public final class TimelineDemoModel: ObservableObject {
     /// Timeline version used by the DeepSeek Harness tool bridge. It starts at
     /// 1 for a fresh project and advances once per successful mutating tool.
     var bridgeTimelineVersion = 1
+    /// Enabled by the app's autosave lifecycle; unit tests opt in explicitly
+    /// so bridge tests never touch the user's real recovery file.
+    var persistBridgeEdits = false
 
     public init() {
         let sequenceID = SequenceID()

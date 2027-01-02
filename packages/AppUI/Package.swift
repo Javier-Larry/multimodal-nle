@@ -10,7 +10,8 @@ let package = Package(
     dependencies: [
         .package(path: "../TimelineCore"),
         .package(path: "../RenderPipeline"),
-        .package(path: "../AutoEdit")
+        .package(path: "../AutoEdit"),
+        .package(path: "../MediaTools")
     ],
     targets: [
         .target(
@@ -18,7 +19,8 @@ let package = Package(
             dependencies: [
                 .product(name: "TimelineCore", package: "TimelineCore"),
                 .product(name: "RenderPipeline", package: "RenderPipeline"),
-                .product(name: "AutoEdit", package: "AutoEdit")
+                .product(name: "AutoEdit", package: "AutoEdit"),
+                .product(name: "MediaTools", package: "MediaTools")
             ],
             resources: [.process("Resources")]
         ),
