@@ -24,8 +24,10 @@ extension TimelineDemoModel {
         }
         do {
             let text: String
-            if tool.hasPrefix("inspect_") || tool == "capture_frame" || tool == "read_skill"
-                || tool == "list_effect_presets" {
+            if tool.hasPrefix("inspect_") || tool.hasPrefix("get_") || tool == "capture_frame"
+                || tool == "read_skill" || tool == "list_effect_presets" || tool == "search_media"
+                || tool == "organize_media" || tool == "export_project_package"
+                || tool == "import_project_package" {
                 text = try await agentEditingReadTool(tool, arguments: arguments)
             } else {
                 text = try await agentEditingWriteTool(tool, arguments: arguments)
@@ -52,6 +54,7 @@ extension TimelineDemoModel {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func agentEditingReadTool(
         _ tool: String,
         arguments: JSONValue
@@ -63,6 +66,11 @@ extension TimelineDemoModel {
         case "capture_frame": return try await captureFrameTool(arguments)
         case "read_skill": return try readSkillTool(arguments)
         case "list_effect_presets": return try listEffectPresetsTool(arguments)
+        case "get_multicam": return try getMulticamTool(arguments)
+        case "search_media": return try await searchMediaTool(arguments)
+        case "organize_media": return try await organizeMediaTool(arguments)
+        case "export_project_package": return try await exportProjectPackageTool(arguments)
+        case "import_project_package": return try await importProjectPackageTool(arguments)
         default: throw BottomLayerFailure.message("未知读取工具：\(tool)")
         }
     }
@@ -87,6 +95,8 @@ extension TimelineDemoModel {
         case "add_word_captions": return try await addWordCaptionsTool(arguments)
         case "apply_effect_preset": return try applyEffectPresetTool(arguments)
         case "manage_skills": return try manageSkillsTool(arguments)
+        case "manage_multicam": return try manageMulticamTool(arguments)
+        case "change_cam": return try changeCamTool(arguments)
         default: throw BottomLayerFailure.message("未知可写工具：\(tool)")
         }
     }

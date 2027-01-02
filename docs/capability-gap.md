@@ -9,7 +9,7 @@
 > - 渲染底层：9 个 Metal 效果内核已通过 `Clip.effects` 进入时间线/渲染链/检查器「特效」页与 `set_clip_effects` 工具；`RichTextRenderer` 富文本样式（渐变/垂直对齐/圆角底/阴影/行距/字距）已进入 `ClipText`、检查器文字页与 `insert_text_clip`/`set_clip_text`；Lottie 子集解析/渲染/透明 ProRes 导出、`AudioSync`、`AudioDenoiser`、HDR HEVC Main10（HLG/PQ）、FCPXML/XMEML 导出。
 > - 语义/转写：`MediaLibraryService` 索引/语义搜索（`EmbeddingIndex` 持久化，sidecar/App 重启后仍可搜）、时间线感知转写/去词/字幕生成、sidecar 说话人分离。
 > - App/代理接入：AI 页「能力中心」sheet（索引/搜索/转写/HDR/XML/Lottie/降噪/生成字幕/精确去词/降噪并插入/音频同步/说话人分析）；`AgentToolBridge` 暴露 12 个本机底层工具（其中 3 个可写，走同一版本/undo/持久化路径），Harness 工具总数 44→57，工具 schema 升到 v8。索引等同步工作已移到后台线程；无音轨素材不再让时间线转写报错。
-> - 仍未做：素材整理、项目/时间线管理、多机位、布局/片段同步/链接、生成式模型、账号/计费、技能库等见下表 P2。
+> - 仍未做：生成式模型、账号/计费、自动音频轨/节拍生成、自包含工程包压缩分发等见下表 P2；素材整理、项目/时间线管理、多机位、布局/片段同步/链接、技能库已补齐。
 >
 > **进展更新（2027-01-02，第二轮）**：代理编辑工具箱已落地：项目/序列管理、导入素材、批量 move/remove/add、swap_clip_media、copy_clip_settings、undo/redo、布局/PiP/网格、片段同步与链接、Lottie 叠加、逐词字幕 5 种动画、8 个效果预设、6 个内置剪辑技能与技能库工具；工具总数 78，详见 AGENTS §0 与 CHANGELOG。
 

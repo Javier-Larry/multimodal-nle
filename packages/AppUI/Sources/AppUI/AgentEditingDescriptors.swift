@@ -10,7 +10,9 @@ enum AppAgentEditingCatalog {
         "swap_clip_media", "copy_clip_settings", "undo_timeline", "redo_timeline",
         "apply_layout", "sync_clips", "manage_clip_links", "add_lottie_overlay",
         "add_word_captions", "list_effect_presets", "apply_effect_preset",
-        "read_skill", "manage_skills"
+        "read_skill", "manage_skills",
+        "get_multicam", "manage_multicam", "change_cam", "search_media", "organize_media",
+        "export_project_package", "import_project_package"
     ]
 
     // swiftlint:disable:next function_body_length
@@ -246,6 +248,84 @@ enum AppAgentEditingCatalog {
                     "description": text,
                     "body": text
                 ], required: ["action"])
+            ),
+            NLEToolDescriptor(
+                name: "get_multicam",
+                description: "只读：列出当前序列的多机位组（同一 link_group_id 下、位于不同视频轨的至少两个画面片段），返回每个机位的 clip_id、轨道、素材和起止时间，以及当前可见的激活机位。可传 group_id 只看一组。",
+                inputSchema: AppAgentToolBridge.schema(["group_id": text])
+            ),
+            NLEToolDescriptor(
+                name: "manage_multicam",
+                description: "管理多机位组。create 可从 angles（至少两个机位：asset_id、可选 source_in_seconds/"
+                    + "duration_seconds，配 start_seconds）新建独立机位轨道与片段，或把 clip_ids（不同视频轨、时长一致且各自独占轨道）链接成组；"
+                    + "set_active 用 clip_id 切换当前机位；unlink 解除组并恢复轨道可见。会修改时间线，需要 expected_timeline_version。",
+                inputSchema: AppAgentToolBridge.schema([
+                    "expected_timeline_version": integer,
+                    "action": ["type": "string", "enum": ["create", "set_active", "unlink"]],
+                    "group_id": text,
+                    "clip_id": text,
+                    "clip_ids": ["type": "array", "items": text],
+                    "start_seconds": number,
+                    "angles": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "asset_id": text,
+                                "source_in_seconds": number,
+                                "duration_seconds": number
+                            ],
+                            "required": ["asset_id"],
+                            "additionalProperties": false
+                        ]
+                    ]
+                ], required: ["expected_timeline_version", "action"])
+            ),
+            NLEToolDescriptor(
+                name: "change_cam",
+                description: "可写：切换多机位当前机位。传 clip_id 指向想显示的机位片段，同组其他机位轨道会被隐藏，"
+                    + "目标轨道显示；整组共享同一时间范围，属于一次可撤销编辑。需要 expected_timeline_version。"
+                    + "先用 get_multicam 查看可用 clip_id。",
+                inputSchema: AppAgentToolBridge.schema([
+                    "expected_timeline_version": integer,
+                    "clip_id": text
+                ], required: ["expected_timeline_version", "clip_id"])
+            ),
+            NLEToolDescriptor(
+                name: "search_media",
+                description: "只读：用自然语言在本机已索引的素材库中搜索画面/口播镜头，返回匹配的 asset_id、名称、"
+                    + "源素材起止秒、相似度和当前序列中引用该素材的片段位置。query 例如「海浪 礁石 航拍」，"
+                    + "可选 top_k（1–20，默认 8）。搜索前需先索引素材（index_media_library 或能力中心）。",
+                inputSchema: AppAgentToolBridge.schema([
+                    "query": text,
+                    "top_k": integer
+                ], required: ["query"])
+            ),
+            NLEToolDescriptor(
+                name: "organize_media",
+                description: "整理工程目录内的已导入素材文件：rename 用 name 重命名；move 用 folder 移动到工程目录内的相对子目录；"
+                    + "delete 删除未被任何时间线片段引用的素材。只接受当前工程目录内的文件，拒绝覆盖已有文件和路径穿越；"
+                    + "文件操作不进入时间线 undo，执行前先确认。成功后同步更新素材 URL 并保存工程。",
+                inputSchema: AppAgentToolBridge.schema([
+                    "asset_id": text,
+                    "action": ["type": "string", "enum": ["rename", "move", "delete"]],
+                    "name": text,
+                    "folder": text
+                ], required: ["asset_id", "action"])
+            ),
+            NLEToolDescriptor(
+                name: "export_project_package",
+                description: "只读：把当前工程和所有可访问的引用素材复制为自包含的 .mnlepackage 文件夹"
+                    + "（Project.mnle + Media/），放在当前工程目录内，供备份或换机打开。可选 output_name 指定包名"
+                    + "（不含路径）；不会修改当前时间线或保存路径。",
+                inputSchema: AppAgentToolBridge.schema(["output_name": text])
+            ),
+            NLEToolDescriptor(
+                name: "import_project_package",
+                description: "打开当前工程目录内的 .mnlepackage：读取 Project.mnle，并从包的 Media 目录补链失效素材，"
+                    + "替换当前打开的项目与素材表；属于打开工程操作，不递增当前时间线版本。"
+                    + "需要 package_path（绝对路径或相对工程目录）。",
+                inputSchema: AppAgentToolBridge.schema(["package_path": text], required: ["package_path"])
             )
         ]
     }
@@ -257,12 +337,16 @@ enum AppAgentEditingCatalog {
         需要判断画面时调用 inspect_color，需要留下可查看证据时调用 capture_frame。
         不要凭提示词或文件名想象画面。
         inspect_timeline / inspect_media / inspect_color / capture_frame / list_effect_presets
-        / manage_clip_links(list) / manage_project(list_sequences) / read_skill(及 manage_skills list/read) 只读，不递增版本。
+        / manage_clip_links(list) / manage_project(list_sequences) / read_skill(及 manage_skills list/read)
+        / get_multicam / search_media / export_project_package / import_project_package 只读，不递增版本。
 
         工程与片段：manage_project 建/切/复制/删除序列、导入本地素材、改 fps 与导出画幅；
         add_clips 批量加片段，move_clips 显式移动（默认同链接组一起移动），remove_clips 删除（可选 ripple），swap_clip_media 换素材，
         copy_clip_settings 复制样式，undo_timeline / redo_timeline 可撤销与重做。
         apply_layout 做分屏/PiP/网格，sync_clips 对齐多机位，manage_clip_links 管理链接组。
+        多机位组用 manage_multicam(create/set_active/unlink) 与 change_cam 管理：先 get_multicam 看机位 clip_id，
+        change_cam 切当前机位；机位轨道须各自独立，切换整组生效。search_media 按画面语义找镜头，再配合 add_clips 或 swap_clip_media 使用。
+        素材整理用 organize_media（仅工程目录内、rename/move/delete 同步更新引用，不进 undo）；交付备份用 export_project_package / import_project_package。
         所有可写工具必须带 expected_timeline_version，成功一次递增一次并立即保存。
 
         交付与动效：add_lottie_overlay 渲染 Lottie JSON 并插入顶部轨道；

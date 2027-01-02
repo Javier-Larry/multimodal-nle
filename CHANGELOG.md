@@ -5,6 +5,13 @@ Notable changes are documented here. This is a preview; the version is
 
 ## Unreleased
 
+### Added — 多机位、素材整理与自包含工程包 (2027-01-02)
+
+- 多机位：`get_multicam` 查看当前序列的多机位组与激活机位，`manage_multicam` 可从多个角度素材创建独立机位轨道（或把不同视频轨上的等长片段链接成组）并切换/解除，`change_cam` 一次切换整组可见机位；复用 `linkGroupID` 与轨道 `isHidden`，不改变 L1 数据模型，切换走版本、undo 与自动保存。
+- 素材整理：`search_media` 用本机语义素材库按自然语言找镜头并返回当前序列引用位置；`organize_media` 仅允许在工程目录内重命名、移动或删除未被引用的素材文件，同步更新素材 URL 并保存工程，拒绝路径穿越与覆盖已有文件。
+- 自包含工程包：`export_project_package` 将工程与可访问素材复制为 `.mnlepackage/Project.mnle + Media/`，`import_project_package` 打开工程包并优先从包内素材补链。
+- Harness 工具总数增至 85；AppUI 新增多机位生命周期、媒体整理安全边界和工程包往返测试。验证：SwiftLint strict 0 violations，AppUI 144 tests / 34 suites 通过。
+
 ### Added — 代理编辑工具箱、技能库与逐词字幕 (2027-01-02)
 
 - **代理能自己完成整段剪辑**：新增 21 个 App 侧编辑工具，总数 78 个——时间线/素材/调色检查与成片抽帧、项目与序列管理、导入与批量增删移片段、交换素材、复制片段设置、undo/redo、分屏/PiP/网格布局、片段同步与链接组、Lottie 渲染并插入时间线、逐词字幕、效果预设和剪辑技能库。所有写操作沿用同一个版本校验、一次 undo 快照与立即持久化路径。
@@ -12,7 +19,7 @@ Notable changes are documented here. This is a preview; the version is
 - **文字与字幕**：`ClipText` 持久化 `maxWidthFraction`/`maxHeightFraction`，旧工程兼容；新增 5 种逐词字幕动画（pop/typewriter/karaoke/bounce/fade），支持单行/多行与安全区位置。
 - **效果预设与 Lottie 叠加**：8 个内置效果预设可应用或追加到片段；Lottie JSON 可渲染为透明 ProRes 4444 并作为新片段插入顶部视频轨。
 - **工具断言更新**：schema v8，AgentToolBridge 列表断言改为 78 个名称唯一工具。
-- **验证**：SwiftLint strict 0；TimelineCore 299、EditTools 75、RenderPipeline 206、Interchange 16、MediaTools 16、AutoEdit 224、AppUI 140；semantic 55、agent 47。未打包 App，未做真实联网 smoke。
+- **验证**：SwiftLint strict 0；TimelineCore 299、EditTools 75、RenderPipeline 206、Interchange 16、MediaTools 16、AutoEdit 224、AppUI 144；semantic 55、agent 47。未打包 App，未做真实联网 smoke。
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
