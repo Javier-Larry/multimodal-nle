@@ -21,8 +21,8 @@ undone in one step.
   Cloud models are non-deterministic; the edit transaction is not.
 - **DeepSeek Harness in the app, editing the real timeline.** The AI page
   embeds the local DeepSeek Harness web workspace. It reaches the live timeline
-  through a private MCP bridge exposing 51 typed tools (29 timeline, 13 media,
-  2 restricted network tools and 7 local capability tools); sorting, trimming, speed, colour, LUTs,
+  through a private MCP bridge exposing 57 typed tools (30 timeline, 13 media,
+  2 restricted network tools and 12 local capability tools); sorting, trimming, speed, colour, LUTs,
   subtitles and their style all become atomic edits with
   `expected_timeline_version`. Every change is visible immediately in the
   editor, is persisted to the project/autosave, and can be undone in one step.
@@ -165,8 +165,9 @@ See [docs/PRIVACY.md](docs/PRIVACY.md) for exactly what is sent and when.
 5. Export from the delivery page and run the delivery check (loudness, black
    frames, freeze, geometry, frame rate, ...).
 
-The same typed tool surface is the authoritative edit API: 29 pure tools,
-13 media tools and 2 restricted host tools (44 total, schema v7).
+The same typed tool surface is the authoritative edit API: 30 pure tools,
+13 media tools, 2 restricted host tools and 12 app-local capability tools
+(57 total, schema v8).
 
 ## What works
 
@@ -183,14 +184,17 @@ The same typed tool surface is the authoritative edit API: 29 pure tools,
   socket; pure timeline edits use `EditTools` with `expected_timeline_version`,
   atomic `ToolEngine` execution, immediate visibility in the editor and
   one-step undo; 13 media tools and 2 network-gated host tools are bridged
-  alongside them. A 能力中心 sheet on the AI page exposes local indexing,
+  alongside them — including editable visual effects, rich text, transcript
+  captions/word removal, audio sync, speaker analysis and denoise-and-apply
+  (57 total). A 能力中心 sheet on the AI page exposes local indexing,
   semantic search, timeline transcripts, HDR/HEVC Main10, FCPXML/XMEML, Lottie
-  rendering and audio denoising without a cloud model. The Harness process lives on the
+  rendering, audio denoising, caption/word tools and audio/speaker analysis
+  without a cloud model. The Harness process lives on the
   editor root view, so switching pages does not cancel its session or edits.
   Subtitle styling (`SubtitleStyle`, lower-third default) and the typed
   `insert_text_clip`/`set_clip_text` fields remain available to tools. The
   media tools (`MediaToolEngine`) and host `terminal`/`web_search` are bridged
-  as well (44 total), with network tools gated by the AI header toggle. The
+  as well (57 total), with network tools gated by the AI header toggle. The
   older Swarm candidate/gate/history path is retained as library code but is
   not the active AI page runtime.
 - **Templates and automation**: review / vlog / tutorial / interview / promo

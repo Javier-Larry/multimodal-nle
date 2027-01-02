@@ -16,7 +16,12 @@ enum AppAgentToolBridge {
         "export_hdr_timeline",
         "export_timeline_xml",
         "render_lottie_file",
-        "denoise_media_audio"
+        "denoise_media_audio",
+        "add_transcript_captions",
+        "remove_transcript_words",
+        "analyze_audio_sync",
+        "diarize_timeline",
+        "denoise_and_apply_clip"
     ]
 
     static func descriptors() -> [NLEToolDescriptor] {
@@ -103,6 +108,95 @@ enum AppAgentToolBridge {
                     ],
                     required: ["output_path"]
                 )
+            ),
+            NLEToolDescriptor(
+                name: "add_transcript_captions",
+                description: "可写：用现有时间线转写生成字幕，在序列顶部新建「字幕」文字轨道并按时间插入文字片段"
+                    + "（一次 undo、递增版本、立即保存）。font_size 0.02–0.4（默认 0.055），"
+                    + "position_y -0.9–0.9（默认 -0.8 靠下），可选 max_chars_per_line 与 track_name。"
+                    + "无转写时返回中文错误且不改时间线；需先索引素材。",
+                inputSchema: schema(
+                    [
+                        "expected_timeline_version": ["type": "integer"],
+                        "font_size": ["type": "number", "minimum": 0.02, "maximum": 0.4],
+                        "position_y": ["type": "number", "minimum": -0.9, "maximum": 0.9],
+                        "max_chars_per_line": ["type": "integer", "minimum": 1],
+                        "track_name": ["type": "string"]
+                    ],
+                    required: ["expected_timeline_version"]
+                )
+            ),
+            NLEToolDescriptor(
+                name: "remove_transcript_words",
+                description: "可写：按 get_timeline_transcript 的词 id（word_ids，优先）、精确文字（texts）"
+                    + "或 destination 时间区间（ranges）从当前序列所有轨道 ripple 删除对应片段区间并闭合音画"
+                    + "（一次 undo、递增版本、立即保存）。可调 padding_seconds（默认 0.02，0–0.5）。"
+                    + "无匹配返回中文错误且不改时间线。",
+                inputSchema: schema(
+                    [
+                        "expected_timeline_version": ["type": "integer"],
+                        "word_ids": ["type": "array", "items": ["type": "string"]],
+                        "texts": ["type": "array", "items": ["type": "string"]],
+                        "ranges": [
+                            "type": "array",
+                            "items": [
+                                "type": "object",
+                                "properties": [
+                                    "start_seconds": ["type": "number"],
+                                    "end_seconds": ["type": "number"]
+                                ],
+                                "required": ["start_seconds", "end_seconds"]
+                            ]
+                        ],
+                        "padding_seconds": ["type": "number", "minimum": 0, "maximum": 0.5]
+                    ],
+                    required: ["expected_timeline_version"]
+                )
+            ),
+            NLEToolDescriptor(
+                name: "analyze_audio_sync",
+                description: "只读：用互相关分析两段已导入音频/视频素材的同步偏移，返回 offset_seconds"
+                    + "（正值表示 target 内容比 reference 晚开始，target 应左移）、confidence、"
+                    + "suggested_target_shift_seconds 与中文建议。用 reference_asset_id/target_asset_id "
+                    + "或 reference_clip_id/target_clip_id 指定，不修改时间线。",
+                inputSchema: schema(
+                    [
+                        "reference_asset_id": ["type": "string"],
+                        "reference_clip_id": ["type": "string"],
+                        "target_asset_id": ["type": "string"],
+                        "target_clip_id": ["type": "string"],
+                        "search_range_seconds": ["type": "number"],
+                        "minimum_confidence": ["type": "number", "minimum": 0, "maximum": 1]
+                    ]
+                )
+            ),
+            NLEToolDescriptor(
+                name: "diarize_timeline",
+                description: "只读：对当前时间线引用的已导入音视频素材调用本机说话人分离（sidecar diarize），"
+                    + "按素材返回 speakers（人数）与 turns[start_seconds/end_seconds/speaker]、失败原因；"
+                    + "max_speakers 1–8（默认 4），可选 num_speakers。模型/接口不可用时返回中文错误，不修改时间线。",
+                inputSchema: schema(
+                    [
+                        "max_speakers": ["type": "integer", "minimum": 1, "maximum": 8],
+                        "num_speakers": ["type": "integer", "minimum": 1, "maximum": 8]
+                    ]
+                )
+            ),
+            NLEToolDescriptor(
+                name: "denoise_and_apply_clip",
+                description: "可写：对 clip_id（默认当前选中片段）的源素材谱减降噪，WAV 写入工程目录内 output_path"
+                    + "（默认 降噪音频-<片段ID前8位>.wav），再作为新音频片段插入新建「降噪音频」轨，"
+                    + "从原片段 destination 起点开始并对齐到不超过原片段时长；原视频/音频片段保留。"
+                    + "需要 expected_timeline_version，成功递增版本并立即保存；strength 0–1（默认 0.8）。",
+                inputSchema: schema(
+                    [
+                        "expected_timeline_version": ["type": "integer"],
+                        "clip_id": ["type": "string"],
+                        "output_path": ["type": "string"],
+                        "strength": ["type": "number", "minimum": 0, "maximum": 1]
+                    ],
+                    required: ["expected_timeline_version"]
+                )
             )
         ]
     }
@@ -136,8 +230,17 @@ enum AppAgentToolBridge {
 
         本机能力工具：index_media_library / search_media_library / get_timeline_transcript（本机语义索引、\
         搜索与时间线转写）；export_hdr_timeline / export_timeline_xml / render_lottie_file / denoise_media_audio\
-        （HDR 与 XML 交付、Lottie 渲染、音频降噪）。它们不经过云端模型，也不修改时间线；\
-        输出只能写入当前工程目录。用户说“导出 HDR / 给 Premiere / 搜素材 / 看时间线文字”时优先调用这些工具。
+        （HDR 与 XML 交付、Lottie 渲染、音频降噪）；analyze_audio_sync / diarize_timeline（只读音画同步偏移与\
+        说话人分离）。这些不经过云端模型，也不修改时间线；输出只能写入当前工程目录。
+
+        可写能力工具：add_transcript_captions（时间线转写 → 顶部「字幕」文字轨）、remove_transcript_words\
+        （按词 id/文字/时间区间 ripple 删除并闭合音画）、denoise_and_apply_clip（降噪并插入新「降噪音频」轨，\
+        保留原片段）。三者必须携带 expected_timeline_version 且等于当前版本；先索引素材、再用\
+        get_timeline_transcript 查看词 id 与时间，删除口播口误/停顿或生成字幕时调用。无转写/无匹配/版本冲突时\
+        工具会返回中文错误且不修改时间线，应把错误如实告知用户，不要声称成功。\
+        用户说“生成字幕/加字幕”调用 add_transcript_captions；“删掉某个词/这句话/这段口播”调用\
+        remove_transcript_words；“给这段音频降噪并放进时间线”调用 denoise_and_apply_clip；\
+        “对齐两段音频/谁说话/区分说话人”分别调用 analyze_audio_sync / diarize_timeline。
         """
     }
 }

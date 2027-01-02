@@ -55,6 +55,9 @@ Look and sound (per clip):
 - `set_clip_masks` — replace polygon masks; `[]` clears them.
 - `set_clip_mask_keyframes` — animate a mask polygon over clip-local time.
 - `set_clip_secondary_grade` — HSL qualifier secondaries (hue/sat/luma range).
+- `set_clip_effects` — ordered visual effect chain (blur, sharpen, glow,
+  vignette, grain, pixelate, halftone, edge_detect, chromatic_aberration);
+  pass `append: true` to extend and `effects: []` to clear.
 - `insert_still_clip` — insert an imported image as a still clip (3s default).
 - `insert_text_clip` — insert editable text with style.
 - `set_clip_text` — edit a text clip's content/style.

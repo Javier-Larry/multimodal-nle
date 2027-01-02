@@ -64,7 +64,7 @@ held only for the request; `ollama` accepts an empty key.
 
 `turn` is the edit-agent call: the Swift side owns the system prompt, the
 29-tool pure catalog plus 13 media tools and the enabled host tools
-(`terminal`, `web_search`; schema v7, 44 total), and the transcript. The sidecar translates the provider wire
+(`terminal`, `web_search`; schema v7+), 12 App-local capability tools (57 total), and the transcript. The sidecar translates the provider wire
 format and returns the assistant message (text plus zero or more tool calls)
 with token usage. Tools are passed as JSON Schema, not executed here.
 
@@ -163,8 +163,8 @@ pacing fit and a technical gate only; beat alignment requires a beat grid.
 ## Instruction agent
 
 `nle-agent --instruction` and the App's 剪辑指令 mode edit an existing sequence
-through the same 29 pure tools plus the media-tool layer and the restricted
-host tools (44 tools total; schema v7). The loop lives in Swift (`AutoEdit.EditAgent`):
+through the same 30 pure tools plus the media-tool layer, the restricted
+host tools and the 12 App-local capability tools (57 tools total; schema v8). The loop lives in Swift (`AutoEdit.EditAgent`):
 
 1. Build a prompt from the sequence digest, per-asset perception (duration,
    speech lines, pauses, scene boundaries, words-per-minute, technical flags),
@@ -260,7 +260,7 @@ pass/fail).
   reorder or delete clips. The model sees the fresh sheet each turn.
 - `include_images` is all-or-nothing in planner mode; critique frames are
   selected deterministically by shot midpoint.
-- Tool schema is v7 (29 pure + 13 media + 2 host = 44): the agent edits
+- Tool schema is v8 (30 pure + 13 media + 2 host + 12 App-local = 57): the agent edits
   existing sequences but cannot create sequences or place nested clips. Those
   tools need explicit approval. `analyze_music_structure` is read-only;
   `terminal` only parses curl/wget downloads into the project sandbox and

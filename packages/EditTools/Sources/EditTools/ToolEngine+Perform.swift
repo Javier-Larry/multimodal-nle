@@ -17,7 +17,8 @@ extension ToolEngine {
         case .setClipTransform, .setClipBlendMode, .setClipTransition,
             .setClipSpeed, .setClipAnimation, .setClipAudio, .setClipColor,
             .setClipLUT, .setClipChromaKey, .setClipMasks,
-            .setClipColorCurves, .setClipMaskKeyframes, .setClipSecondaryGrade:
+            .setClipColorCurves, .setClipMaskKeyframes, .setClipSecondaryGrade,
+            .setClipEffects:
             return try performEffect(invocation, on: project)
         case .insertStillClip, .insertTextClip, .setClipText:
             return try performStill(invocation, on: project)

@@ -1,3 +1,4 @@
+// swiftlint:disable file_length type_body_length
 @preconcurrency import AVFoundation
 import CoreMedia
 import CoreVideo
@@ -18,6 +19,7 @@ struct MetalRenderLayer: Sendable {
     let lutStrength: Float
     let chromaKey: ClipChromaKey?
     let secondary: ClipSecondaryGrade?
+    let effects: [ClipEffect]
     let mask: MaskCoverage?
 
     func evaluatedTransform(at compositionTime: CMTime) -> ClipTransform {
@@ -48,6 +50,8 @@ struct MetalTransitionLayer: Sendable {
     let toChromaKey: ClipChromaKey?
     let fromSecondary: ClipSecondaryGrade?
     let toSecondary: ClipSecondaryGrade?
+    let fromEffects: [ClipEffect]
+    let toEffects: [ClipEffect]
     let fromMask: MaskCoverage?
     let toMask: MaskCoverage?
     let kind: TransitionKind
@@ -74,9 +78,11 @@ enum MetalInstructionLayer: Sendable {
 final class MetalVideoCompositor: NSObject, AVVideoCompositing {
     private let queue = DispatchQueue(label: "com.multimodal.nle.metal-compositor")
     nonisolated(unsafe) private let renderer: MetalFrameRenderer?
+    private let effectRenderer: MetalEffectRenderer?
 
     override init() {
         renderer = try? MetalFrameRenderer()
+        effectRenderer = try? MetalEffectRenderer()
         super.init()
     }
 
@@ -151,12 +157,34 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         }
     }
 
+    // swiftlint:disable:next function_body_length
     private func videoDraw(
         _ layer: MetalRenderLayer,
         request: AVAsynchronousVideoCompositionRequest
     ) -> MetalDraw? {
         let transform = layer.evaluatedTransform(at: request.compositionTime)
         if let image = layer.stillImage {
+            if !layer.effects.isEmpty,
+                let buffer = Self.bgPixelBuffer(from: image),
+                let rendered = effectRenderer.flatMap({ renderer in
+                    try? renderer.apply(Self.frameEffects(layer.effects), to: buffer)
+                }) {
+                return .video(
+                    MetalFrameLayer(
+                        pixelBuffer: rendered,
+                        transform: transform,
+                        preferredTransform: layer.preferredTransform,
+                        opacity: Float(transform.opacity),
+                        blendMode: layer.blendMode,
+                        color: layer.color,
+                        lut: layer.lut,
+                        lutStrength: layer.lutStrength,
+                        chromaKey: layer.chromaKey,
+                        secondary: layer.secondary,
+                        mask: layer.mask
+                    )
+                )
+            }
             return .video(
                 MetalFrameLayer(
                     stillImage: image,
@@ -180,9 +208,18 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         else {
             return nil
         }
+        let effected: CVPixelBuffer
+        if !layer.effects.isEmpty,
+            let rendered = effectRenderer.flatMap({ renderer in
+                try? renderer.apply(Self.frameEffects(layer.effects), to: buffer)
+            }) {
+            effected = rendered
+        } else {
+            effected = buffer
+        }
         return .video(
             MetalFrameLayer(
-                pixelBuffer: buffer,
+                pixelBuffer: effected,
                 transform: transform,
                 preferredTransform: layer.preferredTransform,
                 opacity: Float(transform.opacity),
@@ -197,15 +234,97 @@ final class MetalVideoCompositor: NSObject, AVVideoCompositing {
         )
     }
 
+    static func frameEffects(_ effects: [ClipEffect]) -> [FrameEffect] {
+        effects.map { effect in
+            switch effect.kind {
+            case .blur:
+                .blur(radius: effect.amount)
+            case .sharpen:
+                .sharpen(amount: effect.amount)
+            case .glow:
+                .glow(radius: effect.amount, intensity: effect.intensity)
+            case .vignette:
+                .vignette(strength: effect.amount)
+            case .grain:
+                .grain(
+                    intensity: effect.amount,
+                    seed: UInt32(clamping: effect.seed)
+                )
+            case .pixelate:
+                .pixelate(blockSize: Int(effect.amount.rounded()))
+            case .halftone:
+                .halftone(cellSize: effect.amount, angle: effect.angle)
+            case .edgeDetect:
+                .edgeDetect(strength: effect.amount)
+            case .chromaticAberration:
+                .chromaticAberration(offset: effect.amount)
+            }
+        }
+    }
+
+    /// Rasterises a still/text layer to a 32BGRA buffer so the same effect
+    /// kernels apply to photos and titles as to video.
+    private static func bgPixelBuffer(from image: CGImage) -> CVPixelBuffer? {
+        let width = image.width
+        let height = image.height
+        guard width > 0, height > 0 else { return nil }
+        var buffer: CVPixelBuffer?
+        let attributes: [CFString: Any] = [
+            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferCGImageCompatibilityKey: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey: true
+        ]
+        guard
+            CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                width,
+                height,
+                kCVPixelFormatType_32BGRA,
+                attributes as CFDictionary,
+                &buffer
+            ) == kCVReturnSuccess,
+            let buffer
+        else {
+            return nil
+        }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard
+            let context = CGContext(
+                data: CVPixelBufferGetBaseAddress(buffer),
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                    | CGBitmapInfo.byteOrder32Little.rawValue
+            )
+        else {
+            return nil
+        }
+        context.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return buffer
+    }
+
     private func transitionDraw(
         _ layer: MetalTransitionLayer,
         request: AVAsynchronousVideoCompositionRequest
     ) -> MetalDraw? {
-        let fromBuffer = layer.fromTrackID.flatMap {
+        let rawFrom = layer.fromTrackID.flatMap {
             request.sourceFrame(byTrackID: $0)
         }
-        let toBuffer = layer.toTrackID.flatMap {
+        let rawTo = layer.toTrackID.flatMap {
             request.sourceFrame(byTrackID: $0)
+        }
+        let fromBuffer = rawFrom.flatMap { raw -> CVPixelBuffer? in
+            guard !layer.fromEffects.isEmpty, let effectRenderer else { return raw }
+            return (try? effectRenderer.apply(Self.frameEffects(layer.fromEffects), to: raw)) ?? raw
+        }
+        let toBuffer = rawTo.flatMap { raw -> CVPixelBuffer? in
+            guard !layer.toEffects.isEmpty, let effectRenderer else { return raw }
+            return (try? effectRenderer.apply(Self.frameEffects(layer.toEffects), to: raw)) ?? raw
         }
         guard
             fromBuffer != nil || layer.fromStillImage != nil,
@@ -294,3 +413,4 @@ final class MetalCompositionInstruction: NSObject, AVVideoCompositionInstruction
         super.init()
     }
 }
+// swiftlint:enable file_length type_body_length

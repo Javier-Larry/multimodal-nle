@@ -9,9 +9,9 @@ public enum RichTextVerticalAlignment: String, Hashable, Sendable, Codable, Case
     case bottom
 }
 
-/// Extended typography options used by `RichTextRenderer`. It is intentionally
-/// separate from `ClipText` (the persisted L1 model) so richer text can be
-/// rendered without changing the project schema.
+/// Extended typography options used by `RichTextRenderer`. `ClipText` carries
+/// the same persisted fields; this type adds render-time layout controls such
+/// as safe-area width and height fractions.
 public struct RichTextStyle: Equatable, Sendable {
     public var fontName: String?
     /// Fraction of the render height (0.02…0.4).
@@ -50,6 +50,19 @@ public struct RichTextStyle: Equatable, Sendable {
         strokeColor = text.strokeColor
         backgroundColor = text.backgroundColor
         backgroundOpacity = text.backgroundOpacity
+        gradientEndColor = text.gradientEndColor
+        verticalAlignment = RichTextVerticalAlignment(
+            rawValue: text.verticalAlignment.rawValue
+        ) ?? .center
+        backgroundCornerRadius = text.backgroundCornerRadius
+        backgroundPadding = text.backgroundPadding
+        shadowColor = text.shadowColor
+        shadowOpacity = text.shadowOpacity
+        shadowBlur = text.shadowBlur
+        shadowOffsetX = text.shadowOffsetX
+        shadowOffsetY = text.shadowOffsetY
+        lineSpacing = text.lineSpacing
+        kerning = text.kerning
     }
 }
 

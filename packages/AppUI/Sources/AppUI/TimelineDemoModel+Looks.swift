@@ -71,6 +71,14 @@ extension TimelineDemoModel {
         }
     }
 
+    public func setSelectedClipEffects(_ effects: [ClipEffect]) {
+        applyClipEdit(
+            message: effects.isEmpty ? "已清除特效。" : "已更新特效。"
+        ) { project, clipID in
+            try project.settingClipEffects(clipID, effects: effects)
+        }
+    }
+
     public func setSelectedClipTransition(_ transition: Transition?) {
         applyClipEdit(message: transition == nil ? "已清除转场。" : "已设置转场。") { project, clipID in
             try project.settingClipTransition(clipID, transition: transition)

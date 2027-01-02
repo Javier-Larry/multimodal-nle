@@ -40,7 +40,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: try clip.masks.map { try $0.mappingTimes(mapTime) }
+                masks: try clip.masks.map { try $0.mappingTimes(mapTime) },
+                effects: clip.effects
             )
         }
     }
@@ -69,7 +70,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -98,7 +100,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -127,7 +130,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -156,7 +160,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -185,7 +190,8 @@ extension Project {
                 lut: lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -214,7 +220,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -245,7 +252,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -274,7 +282,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: masks
+                masks: masks,
+                effects: clip.effects
             )
         }
     }
@@ -303,7 +312,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -332,7 +342,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -361,7 +372,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -390,7 +402,8 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: clip.masks
+                masks: clip.masks,
+                effects: clip.effects
             )
         }
     }
@@ -435,7 +448,38 @@ extension Project {
                 lut: clip.lut,
                 chromaKey: clip.chromaKey,
                 secondaryGrade: clip.secondaryGrade,
-                masks: masks
+                masks: masks,
+                effects: clip.effects
+            )
+        }
+    }
+
+    public func settingClipEffects(
+        _ clipID: ClipID,
+        effects: [ClipEffect]
+    ) throws(TimelineEditError) -> Project {
+        try replacingClip(clipID) { clip in
+            try Clip(
+                id: clip.id,
+                assetID: clip.assetID,
+                sourceKind: clip.sourceKind,
+                text: clip.text,
+                nestedSequenceID: clip.nestedSequenceID,
+                sourceRange: clip.sourceRange,
+                destRange: clip.destRange,
+                audioMode: clip.audioMode,
+                speed: clip.speed,
+                transform: clip.transform,
+                blendMode: clip.blendMode,
+                transitionOut: clip.transitionOut,
+                animation: clip.animation,
+                audio: clip.audio,
+                color: clip.color,
+                lut: clip.lut,
+                chromaKey: clip.chromaKey,
+                secondaryGrade: clip.secondaryGrade,
+                masks: clip.masks,
+                effects: effects
             )
         }
     }

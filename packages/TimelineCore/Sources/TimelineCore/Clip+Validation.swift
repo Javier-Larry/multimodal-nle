@@ -62,6 +62,7 @@ extension Clip {
         let chromaKey: ClipChromaKey?
         let secondaryGrade: ClipSecondaryGrade?
         let masks: [ClipMask]
+        let effects: [ClipEffect]
 
         var isRenderableByPlacement: Bool {
             speed.isNormal
@@ -75,6 +76,7 @@ extension Clip {
                 && chromaKey == nil
                 && secondaryGrade == nil
                 && masks.isEmpty
+                && effects.isEmpty
         }
     }
 
@@ -102,11 +104,13 @@ extension Clip {
         }
     }
 
+    // swiftlint:disable:next function_parameter_count
     static func validateEffects(
         transform: ClipTransform,
         animation: ClipAnimation?,
         audio: ClipAudioSettings,
         masks: [ClipMask],
+        effects: [ClipEffect],
         duration: RationalTime
     ) throws(TimelineModelError) {
         guard transform.isValid else {
@@ -123,6 +127,12 @@ extension Clip {
             Set(masks.map(\.id)).count == masks.count
         else {
             throw .invalidMask
+        }
+        guard
+            effects.count <= 16,
+            effects.allSatisfy(\.isValid)
+        else {
+            throw .invalidEffect
         }
     }
 }

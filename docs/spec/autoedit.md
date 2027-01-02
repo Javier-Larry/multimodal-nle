@@ -12,7 +12,7 @@ protocol live in `docs/spec/agent-sidecar.md`. Template compilation lives in
 `docs/spec/templates.md`.
 
 This document is the contract for `packages/AutoEdit` and the evaluation types
-in `packages/EditTools`. The tool schema is v7: 29 pure tools, 13 media tools
+in `packages/EditTools`. The tool schema is v8: 30 pure tools, 13 media tools
 in `packages/MediaTools`, and 2 AutoEdit host tools (44 total, including the
 read-only `analyze_music_structure` and the restricted `terminal` /
 `web_search`). `EditTools` stays pure and owns the schema, score,
@@ -33,10 +33,11 @@ two layers for one restricted creative mode (beat montage):
 The planner never emits tool calls and never touches pixels. It picks media,
 in-points, and durations; `EditPlanCompiler` turns the plan into a fresh,
 validated project. The instruction agent edits an **existing** sequence with
-the same 29 pure tools plus the separate MediaTools layer and one atomic plan per turn; it still does not create
-sequences. The tool schema stays v7 and adds only the read-only media tool
-`analyze_music_structure` and the two restricted host tools; nested-sequence
-tools were not approved.
+the same 30 pure tools plus the separate MediaTools layer and one atomic plan per turn; it still does not create
+sequences. The tool schema is v8: v7 added the read-only media tool
+`analyze_music_structure` and the two restricted host tools, and v8 adds
+`set_clip_effects` plus rich-text fields on `insert_text_clip`/`set_clip_text`;
+nested-sequence tools were not approved.
 
 ## Creative brief
 
@@ -216,7 +217,7 @@ sequence. It is not a planner: the timeline engine remains the only writer.
 | `CueSheet` | Stable names for this run: assets `a1…`, tracks `v1…`/`au1…`, clips `c1…`, shots `s1…` in sort order, plus `seq`. |
 | `CueResolver` | Expands `{"cue":"s2"}` and asset aliases into canonical tool arguments **before** `ToolPlan` decoding. Unknown cue → `invalid_argument`; never guessed. |
 | `MediaUnderstanding` | Per-asset speech lines, pauses, scene boundaries, WPM, CJK/Latin reading units, technical flags, and a token-budgeted prompt digest. All media facts are untrusted data. |
-| `docs/spec/agent-tools.yaml` v7 | `EditAgentPrompt` | System prompt lists the 29 pure tools, 13 media tools, and enabled host tools (`terminal`, `web_search`), invariants, and "plan first, one atomic plan per turn"; it adds `PLAN MODE` or `ONLY CUT MODE` sections when those modes are selected. `TimelineDigest` describes the sequence; optional blueprint findings are included in self-review; host tools run in their own turn and never bump `timeline_version`. |
+| `docs/spec/agent-tools.yaml` v8 | `EditAgentPrompt` | System prompt lists the 30 pure tools, 13 media tools, and enabled host tools (`terminal`, `web_search`), invariants, and "plan first, one atomic plan per turn"; it adds `PLAN MODE` or `ONLY CUT MODE` sections when those modes are selected. `TimelineDigest` describes the sequence; optional blueprint findings are included in self-review; host tools run in their own turn and never bump `timeline_version`. |
 | `EditAgentSession` | One atomic `ToolPlan` per turn with `expected_timeline_version`; rollback on failure; at most two repair turns; bounded multi-turn transcript. |
 | Self-review | Deterministic review of the result (technical pass, findings, hook, jump cuts, text layout) can append at most one corrective turn in `.cut` (`maxReviewRounds`, default 1); skipped in `.plan` and `.onlyCut`. |
 | Candidates | `--candidates 1...3` re-runs the same request from the base project; results sort by `rank`. |
@@ -497,7 +498,7 @@ classified `error` (fails delivery) or `warning` (reported only). Legacy
 `nil` when the sidecar is unavailable or no matches exist, so semantic scoring
 never blocks an edit.
 
-## Host tools: sandboxed terminal download and web search (schema v7)
+## Host tools: sandboxed terminal download and web search (introduced in schema v7)
 
 Two host-side tools live in AutoEdit's edit-agent harness, outside the
 timeline `ToolEngine`. They never mutate the timeline, never bump

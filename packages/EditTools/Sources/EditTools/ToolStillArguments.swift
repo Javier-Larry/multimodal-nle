@@ -11,6 +11,17 @@ public struct TextPatch: Codable, Sendable {
     public let strokeColor: ColorRGBPatch?
     public let backgroundColor: ColorRGBPatch?
     public let backgroundOpacity: Double?
+    public let gradientEndColor: ColorRGBPatch?
+    public let verticalAlignment: ClipTextVerticalAlignment?
+    public let backgroundCornerRadius: Double?
+    public let backgroundPadding: Double?
+    public let shadowColor: ColorRGBPatch?
+    public let shadowOpacity: Double?
+    public let shadowBlur: Double?
+    public let shadowOffsetX: Double?
+    public let shadowOffsetY: Double?
+    public let lineSpacing: Double?
+    public let kerning: Double?
 
     public init(
         content: String,
@@ -21,7 +32,18 @@ public struct TextPatch: Codable, Sendable {
         strokeWidth: Double? = nil,
         strokeColor: ColorRGBPatch? = nil,
         backgroundColor: ColorRGBPatch? = nil,
-        backgroundOpacity: Double? = nil
+        backgroundOpacity: Double? = nil,
+        gradientEndColor: ColorRGBPatch? = nil,
+        verticalAlignment: ClipTextVerticalAlignment? = nil,
+        backgroundCornerRadius: Double? = nil,
+        backgroundPadding: Double? = nil,
+        shadowColor: ColorRGBPatch? = nil,
+        shadowOpacity: Double? = nil,
+        shadowBlur: Double? = nil,
+        shadowOffsetX: Double? = nil,
+        shadowOffsetY: Double? = nil,
+        lineSpacing: Double? = nil,
+        kerning: Double? = nil
     ) {
         self.content = content
         self.fontName = fontName
@@ -32,6 +54,17 @@ public struct TextPatch: Codable, Sendable {
         self.strokeColor = strokeColor
         self.backgroundColor = backgroundColor
         self.backgroundOpacity = backgroundOpacity
+        self.gradientEndColor = gradientEndColor
+        self.verticalAlignment = verticalAlignment
+        self.backgroundCornerRadius = backgroundCornerRadius
+        self.backgroundPadding = backgroundPadding
+        self.shadowColor = shadowColor
+        self.shadowOpacity = shadowOpacity
+        self.shadowBlur = shadowBlur
+        self.shadowOffsetX = shadowOffsetX
+        self.shadowOffsetY = shadowOffsetY
+        self.lineSpacing = lineSpacing
+        self.kerning = kerning
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -44,6 +77,17 @@ public struct TextPatch: Codable, Sendable {
         case strokeColor = "stroke_color"
         case backgroundColor = "background_color"
         case backgroundOpacity = "background_opacity"
+        case gradientEndColor = "gradient_end_color"
+        case verticalAlignment = "vertical_alignment"
+        case backgroundCornerRadius = "background_corner_radius"
+        case backgroundPadding = "background_padding"
+        case shadowColor = "shadow_color"
+        case shadowOpacity = "shadow_opacity"
+        case shadowBlur = "shadow_blur"
+        case shadowOffsetX = "shadow_offset_x"
+        case shadowOffsetY = "shadow_offset_y"
+        case lineSpacing = "line_spacing"
+        case kerning
     }
 
     public func model() throws -> ClipText {
@@ -56,7 +100,18 @@ public struct TextPatch: Codable, Sendable {
             strokeWidth: strokeWidth ?? 0,
             strokeColor: try strokeColor?.model() ?? .black,
             backgroundColor: try backgroundColor?.model(),
-            backgroundOpacity: backgroundOpacity ?? 0.6
+            backgroundOpacity: backgroundOpacity ?? 0.6,
+            gradientEndColor: try gradientEndColor?.model(),
+            verticalAlignment: verticalAlignment ?? .center,
+            backgroundCornerRadius: backgroundCornerRadius ?? 0.25,
+            backgroundPadding: backgroundPadding ?? 0.3,
+            shadowColor: try shadowColor?.model() ?? .black,
+            shadowOpacity: shadowOpacity ?? 0,
+            shadowBlur: shadowBlur ?? 0.08,
+            shadowOffsetX: shadowOffsetX ?? 0,
+            shadowOffsetY: shadowOffsetY ?? -0.04,
+            lineSpacing: lineSpacing ?? 0.06,
+            kerning: kerning ?? 0
         )
     }
 }

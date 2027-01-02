@@ -251,7 +251,8 @@ struct NestedPlanBuilder {
             lut: clip.lut,
             chromaKey: clip.chromaKey,
             secondaryGrade: clip.secondaryGrade,
-            masks: masks
+            masks: masks,
+            effects: clip.effects
         )
     }
 }

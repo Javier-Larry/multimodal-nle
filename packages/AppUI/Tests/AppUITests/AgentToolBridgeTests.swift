@@ -14,14 +14,14 @@ struct AgentToolBridgeTests {
         try JSONDecoder().decode(NLEToolBridgeResponse.self, from: data)
     }
 
-    @Test("list returns all 51 timeline, media, host and bottom-layer tools")
+    @Test("list returns all 57 timeline, media, host and bottom-layer tools")
     func listTools() async throws {
         let model = TimelineDemoModel()
         let response = try decode(
             await model.handleToolBridge(try requestData(["op": "list"]))
         )
         #expect(response.succeeded)
-        #expect(response.tools?.count == 51)
+        #expect(response.tools?.count == 57)
         #expect(response.tools?.contains { $0.name == "insert_text_clip" } == true)
         #expect(response.tools?.contains { $0.name == "measure_loudness" } == true)
         #expect(response.tools?.contains { $0.name == "apply_3d_text" } == true)
@@ -34,7 +34,12 @@ struct AgentToolBridgeTests {
         #expect(response.tools?.contains { $0.name == "index_media_library" } == true)
         #expect(response.tools?.contains { $0.name == "search_media_library" } == true)
         #expect(response.tools?.contains { $0.name == "get_timeline_transcript" } == true)
-        #expect(Set(response.tools?.map(\.name) ?? []).count == 51)
+        #expect(Set(response.tools?.map(\.name) ?? []).count == 57)
+        #expect(response.tools?.contains { $0.name == "add_transcript_captions" } == true)
+        #expect(response.tools?.contains { $0.name == "remove_transcript_words" } == true)
+        #expect(response.tools?.contains { $0.name == "analyze_audio_sync" } == true)
+        #expect(response.tools?.contains { $0.name == "diarize_timeline" } == true)
+        #expect(response.tools?.contains { $0.name == "denoise_and_apply_clip" } == true)
         #expect(response.text?.contains("get_timeline") == true)
         #expect(response.text?.contains("允许联网工具") == true)
         #expect(model.canUndo == false)

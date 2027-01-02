@@ -241,4 +241,31 @@ extension TimelineDemoModel {
             fail("AI 已更新时间线，但保存失败：\(error.localizedDescription)")
         }
     }
+
+    /// Commits a native capability-center edit through the same atomic path
+    /// used by mutating bridge tools: one undo snapshot, version bump,
+    /// current sequence activation and immediate persistence. Native callers
+    /// must re-check `bridgeTimelineVersion` right before calling this.
+    @discardableResult
+    func commitBottomLayerEdit(
+        project newProject: Project,
+        assets newAssets: [AssetID: URL]? = nil
+    ) -> Int {
+        let snapshot = Snapshot(project: project, selectedClipID: selectedClipID)
+        undoStack.append(snapshot)
+        redoStack.removeAll()
+        project = newProject
+        if let newAssets {
+            assetURLs = newAssets
+            refreshBridgeAssetDurations()
+        }
+        bridgeTimelineVersion += 1
+        syncHistoryAvailability()
+        if let target = project.sequences.first(where: { $0.id == sequenceID })
+            ?? project.sequences.first {
+            activate(target)
+        }
+        persistBridgeEdit()
+        return bridgeTimelineVersion
+    }
 }

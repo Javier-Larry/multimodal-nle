@@ -1,3 +1,4 @@
+import AutoEdit
 import RenderPipeline
 import SwiftUI
 
@@ -16,7 +17,7 @@ struct BottomLayerSheet: View {
                     Text("能力中心")
                         .font(InstrumentTypography.title)
                         .foregroundStyle(InstrumentColor.bone.color)
-                    Text("HDR / 剪辑交换 · Lottie · 音频降噪 · 本机语义素材库")
+                    Text("HDR / 剪辑交换 · Lottie · 字幕与去词 · 降噪 · 同步/说话人 · 本机语义素材库")
                         .font(InstrumentTypography.caption)
                         .foregroundStyle(InstrumentColor.linen.color)
                 }
@@ -54,6 +55,15 @@ struct BottomLayerSheet: View {
                 Button("时间线转写文字") { controller.loadTranscript(model) }
                     .buttonStyle(InstrumentSecondaryButtonStyle())
                 Spacer()
+            }
+            HStack(spacing: 8) {
+                Button("生成字幕到时间线") { controller.addCaptionsToTimeline(model) }
+                    .buttonStyle(InstrumentPrimaryButtonStyle())
+                TextField("要删除的转写文字（精确匹配）", text: $controller.removalText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { controller.removeTranscriptWordsFromTimeline(model) }
+                Button("删除转写文字") { controller.removeTranscriptWordsFromTimeline(model) }
+                    .buttonStyle(InstrumentSecondaryButtonStyle())
             }
             HStack(spacing: 8) {
                 TextField("语义搜索，例如：城市夜景", text: $controller.searchQuery)
@@ -111,13 +121,42 @@ struct BottomLayerSheet: View {
         }
     }
 
+    private var audioAssetOptions: [MediaAsset] {
+        model.bottomLayerAssets().filter { $0.kind != .image }
+    }
+
     private var mediaSection: some View {
-        card("音频与动效", "降噪输出 WAV；Lottie 渲染为透明 ProRes 4444 .mov。") {
+        card("音频与动效", "降噪可只导出 WAV，或插入新「降噪音频」轨（保留原片段）；Lottie 渲染为透明 ProRes 4444 .mov。") {
             HStack(spacing: 8) {
                 Button("降噪选中片段的音频") { controller.denoiseCurrentAudio(from: model) }
                     .buttonStyle(InstrumentSecondaryButtonStyle())
+                Button("降噪并插入新音轨") { controller.denoiseAndInsertTrack(model) }
+                    .buttonStyle(InstrumentSecondaryButtonStyle())
                 Button("渲染 Lottie JSON 为 .mov") { controller.renderLottie() }
                     .buttonStyle(InstrumentSecondaryButtonStyle())
+            }
+            HStack(spacing: 8) {
+                Picker("参考音频", selection: $controller.syncReferenceAsset) {
+                    ForEach(audioAssetOptions, id: \.id) { asset in
+                        Text(asset.url.lastPathComponent).tag(asset.id.description)
+                    }
+                }
+                .frame(maxWidth: 220)
+                Picker("目标音频", selection: $controller.syncTargetAsset) {
+                    ForEach(audioAssetOptions, id: \.id) { asset in
+                        Text(asset.url.lastPathComponent).tag(asset.id.description)
+                    }
+                }
+                .frame(maxWidth: 220)
+                Button("分析音画同步") { controller.analyzeAudioSync(model) }
+                    .buttonStyle(InstrumentSecondaryButtonStyle())
+                Button("分析说话人") { controller.diarizeTimeline(model) }
+                    .buttonStyle(InstrumentSecondaryButtonStyle())
+            }
+            if audioAssetOptions.count < 2 {
+                Text("导入至少两个音视频素材后可分析音画同步；说话人分析只处理当前时间线引用的素材。")
+                    .font(InstrumentTypography.caption)
+                    .foregroundStyle(InstrumentColor.linen.color)
             }
         }
     }

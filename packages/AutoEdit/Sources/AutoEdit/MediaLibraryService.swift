@@ -20,6 +20,19 @@ public protocol MediaLibrarySemanticClient: AnyObject {
 
 extension SemanticClient: MediaLibrarySemanticClient {}
 
+/// Optional speaker-diarization surface. Kept separate from the base client
+/// protocol so existing injected transcript clients keep compiling.
+public protocol MediaLibraryDiarizationClient: AnyObject {
+    func diarize(
+        assetID: AssetID?,
+        path: URL,
+        maxSpeakers: Int,
+        numSpeakers: Int?
+    ) throws -> SpeakerDiarization
+}
+
+extension SemanticClient: MediaLibraryDiarizationClient {}
+
 /// High-level local semantic library: starts or reuses the Python sidecar,
 /// analyzes assets (whisper-small + Chinese-CLIP embeddings), searches the
 /// visual index and maps hits back to timeline assets. The server serves one
@@ -256,6 +269,47 @@ public final class MediaLibraryService: @unchecked Sendable { // swiftlint:disab
             )
         } catch {
             throw .transcriptFailed(error.message)
+        }
+    }
+
+    // MARK: - Speaker diarization
+
+    /// Runs the sidecar's local speaker diarization baseline for one asset.
+    /// The audio file is read directly by the local sidecar; nothing leaves
+    /// this machine and the timeline is never modified.
+    public func diarize(
+        asset: MediaAsset,
+        maxSpeakers: Int = 4,
+        numSpeakers: Int? = nil
+    ) throws(MediaLibraryError) -> SpeakerDiarization {
+        guard (1...8).contains(maxSpeakers) else {
+            throw .invalidArgument("maxSpeakers must be between 1 and 8.")
+        }
+        if let numSpeakers {
+            guard (1...8).contains(numSpeakers), numSpeakers <= maxSpeakers else {
+                throw .invalidArgument("numSpeakers must be within 1...maxSpeakers.")
+            }
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        registry.register(assets: [asset])
+        return try withClient { client throws(MediaLibraryError) -> SpeakerDiarization in
+            guard let diarizer = client as? any MediaLibraryDiarizationClient else {
+                throw .modelFailure(
+                    code: "diarize_unavailable",
+                    message: "当前语义客户端不支持说话人分离。"
+                )
+            }
+            do {
+                return try diarizer.diarize(
+                    assetID: asset.id,
+                    path: asset.url,
+                    maxSpeakers: maxSpeakers,
+                    numSpeakers: numSpeakers
+                )
+            } catch {
+                throw Self.map(error, operation: .analyze(assetID: asset.id.description))
+            }
         }
     }
 

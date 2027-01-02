@@ -36,6 +36,7 @@ public struct CompositionSegment: Hashable, Sendable {
     public let chromaKey: ClipChromaKey?
     public let secondaryGrade: ClipSecondaryGrade?
     public let masks: [ClipMask]
+    public let effects: [ClipEffect]
 
     public init(
         assetID: AssetID,
@@ -53,7 +54,8 @@ public struct CompositionSegment: Hashable, Sendable {
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
         secondaryGrade: ClipSecondaryGrade? = nil,
-        masks: [ClipMask] = []
+        masks: [ClipMask] = [],
+        effects: [ClipEffect] = []
     ) {
         self.assetID = assetID
         self.sourceKind = sourceKind
@@ -71,6 +73,7 @@ public struct CompositionSegment: Hashable, Sendable {
         self.chromaKey = chromaKey
         self.secondaryGrade = secondaryGrade
         self.masks = masks
+        self.effects = effects
     }
 }
 
@@ -240,7 +243,8 @@ public struct CompositionPlan: Hashable, Sendable {
             lut: segment.lut,
             chromaKey: segment.chromaKey,
             secondaryGrade: segment.secondaryGrade,
-            masks: segment.masks
+            masks: segment.masks,
+            effects: segment.effects
         )
     }
 
@@ -269,6 +273,7 @@ public struct CompositionPlan: Hashable, Sendable {
             && last.chromaKey == segment.chromaKey
             && last.secondaryGrade == segment.secondaryGrade
             && last.masks == segment.masks
+            && last.effects == segment.effects
         guard isContiguous else {
             segments.append(segment)
             return
@@ -291,7 +296,8 @@ public struct CompositionPlan: Hashable, Sendable {
             lut: last.lut,
             chromaKey: last.chromaKey,
             secondaryGrade: last.secondaryGrade,
-            masks: last.masks
+            masks: last.masks,
+            effects: last.effects
         )
     }
 
@@ -312,7 +318,8 @@ public struct CompositionPlan: Hashable, Sendable {
             lut: clip.lut,
             chromaKey: clip.chromaKey,
             secondaryGrade: clip.secondaryGrade,
-            masks: clip.masks
+            masks: clip.masks,
+            effects: clip.effects
         )
     }
 }

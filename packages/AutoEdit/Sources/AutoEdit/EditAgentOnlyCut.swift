@@ -68,6 +68,8 @@ enum OnlyCutScope {
             args.clipID
         case let .setClipSecondaryGrade(args):
             args.clipID
+        case let .setClipEffects(args):
+            args.clipID
         }
     }
 

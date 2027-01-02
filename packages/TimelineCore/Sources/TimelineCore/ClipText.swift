@@ -15,6 +15,12 @@ public enum ClipTextAlignment: String, Hashable, Sendable, Codable, CaseIterable
     case right
 }
 
+public enum ClipTextVerticalAlignment: String, Hashable, Sendable, Codable, CaseIterable {
+    case top
+    case center
+    case bottom
+}
+
 /// Editable text content. Style values are normalized so the same object works
 /// at preview and export resolution.
 public struct ClipText: Hashable, Sendable, Codable {
@@ -28,6 +34,19 @@ public struct ClipText: Hashable, Sendable, Codable {
     public let strokeColor: ClipColorRGB
     public let backgroundColor: ClipColorRGB?
     public let backgroundOpacity: Double
+    /// Optional second color; when set, glyphs are filled with a vertical gradient.
+    public let gradientEndColor: ClipColorRGB?
+    public let verticalAlignment: ClipTextVerticalAlignment
+    /// Corner radius and padding are fractions of the resolved font size.
+    public let backgroundCornerRadius: Double
+    public let backgroundPadding: Double
+    public let shadowColor: ClipColorRGB
+    public let shadowOpacity: Double
+    public let shadowBlur: Double
+    public let shadowOffsetX: Double
+    public let shadowOffsetY: Double
+    public let lineSpacing: Double
+    public let kerning: Double
 
     public init(
         content: String,
@@ -38,7 +57,18 @@ public struct ClipText: Hashable, Sendable, Codable {
         strokeWidth: Double = 0,
         strokeColor: ClipColorRGB = .black,
         backgroundColor: ClipColorRGB? = nil,
-        backgroundOpacity: Double = 0.6
+        backgroundOpacity: Double = 0.6,
+        gradientEndColor: ClipColorRGB? = nil,
+        verticalAlignment: ClipTextVerticalAlignment = .center,
+        backgroundCornerRadius: Double = 0.25,
+        backgroundPadding: Double = 0.3,
+        shadowColor: ClipColorRGB = .black,
+        shadowOpacity: Double = 0,
+        shadowBlur: Double = 0.08,
+        shadowOffsetX: Double = 0,
+        shadowOffsetY: Double = -0.04,
+        lineSpacing: Double = 0.06,
+        kerning: Double = 0
     ) throws(TimelineModelError) {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
@@ -48,7 +78,17 @@ public struct ClipText: Hashable, Sendable, Codable {
             fontSize.isFinite, (0.02...0.4).contains(fontSize),
             strokeWidth.isFinite, (0...0.1).contains(strokeWidth),
             backgroundOpacity.isFinite,
-            (0...1).contains(backgroundOpacity)
+            (0...1).contains(backgroundOpacity),
+            backgroundCornerRadius.isFinite,
+            (0...2).contains(backgroundCornerRadius),
+            backgroundPadding.isFinite,
+            (0...2).contains(backgroundPadding),
+            shadowOpacity.isFinite, (0...1).contains(shadowOpacity),
+            shadowBlur.isFinite, (0...1).contains(shadowBlur),
+            shadowOffsetX.isFinite, (-0.5...0.5).contains(shadowOffsetX),
+            shadowOffsetY.isFinite, (-0.5...0.5).contains(shadowOffsetY),
+            lineSpacing.isFinite, (0...1).contains(lineSpacing),
+            kerning.isFinite, (-0.2...1).contains(kerning)
         else {
             throw .invalidText
         }
@@ -61,6 +101,17 @@ public struct ClipText: Hashable, Sendable, Codable {
         self.strokeColor = strokeColor
         self.backgroundColor = backgroundColor
         self.backgroundOpacity = backgroundOpacity
+        self.gradientEndColor = gradientEndColor
+        self.verticalAlignment = verticalAlignment
+        self.backgroundCornerRadius = backgroundCornerRadius
+        self.backgroundPadding = backgroundPadding
+        self.shadowColor = shadowColor
+        self.shadowOpacity = shadowOpacity
+        self.shadowBlur = shadowBlur
+        self.shadowOffsetX = shadowOffsetX
+        self.shadowOffsetY = shadowOffsetY
+        self.lineSpacing = lineSpacing
+        self.kerning = kerning
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -73,8 +124,20 @@ public struct ClipText: Hashable, Sendable, Codable {
         case strokeColor
         case backgroundColor
         case backgroundOpacity
+        case gradientEndColor
+        case verticalAlignment
+        case backgroundCornerRadius
+        case backgroundPadding
+        case shadowColor
+        case shadowOpacity
+        case shadowBlur
+        case shadowOffsetX
+        case shadowOffsetY
+        case lineSpacing
+        case kerning
     }
 
+    // swiftlint:disable:next function_body_length
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         do {
@@ -111,7 +174,51 @@ public struct ClipText: Hashable, Sendable, Codable {
                 backgroundOpacity: container.decodeIfPresent(
                     Double.self,
                     forKey: .backgroundOpacity
-                ) ?? 0.6
+                ) ?? 0.6,
+                gradientEndColor: container.decodeIfPresent(
+                    ClipColorRGB.self,
+                    forKey: .gradientEndColor
+                ),
+                verticalAlignment: container.decodeIfPresent(
+                    ClipTextVerticalAlignment.self,
+                    forKey: .verticalAlignment
+                ) ?? .center,
+                backgroundCornerRadius: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .backgroundCornerRadius
+                ) ?? 0.25,
+                backgroundPadding: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .backgroundPadding
+                ) ?? 0.3,
+                shadowColor: container.decodeIfPresent(
+                    ClipColorRGB.self,
+                    forKey: .shadowColor
+                ) ?? .black,
+                shadowOpacity: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .shadowOpacity
+                ) ?? 0,
+                shadowBlur: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .shadowBlur
+                ) ?? 0.08,
+                shadowOffsetX: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .shadowOffsetX
+                ) ?? 0,
+                shadowOffsetY: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .shadowOffsetY
+                ) ?? -0.04,
+                lineSpacing: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .lineSpacing
+                ) ?? 0.06,
+                kerning: container.decodeIfPresent(
+                    Double.self,
+                    forKey: .kerning
+                ) ?? 0
             )
         } catch {
             throw DecodingError.dataCorruptedError(

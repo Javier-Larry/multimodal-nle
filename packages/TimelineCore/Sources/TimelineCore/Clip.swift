@@ -35,7 +35,9 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
     public let chromaKey: ClipChromaKey?
     public let secondaryGrade: ClipSecondaryGrade?
     public let masks: [ClipMask]
+    public let effects: [ClipEffect]
 
+    // swiftlint:disable:next function_body_length
     public init(
         id: ClipID = ClipID(),
         assetID: AssetID,
@@ -55,7 +57,8 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         lut: ClipLUT? = nil,
         chromaKey: ClipChromaKey? = nil,
         secondaryGrade: ClipSecondaryGrade? = nil,
-        masks: [ClipMask] = []
+        masks: [ClipMask] = [],
+        effects: [ClipEffect] = []
     ) throws(TimelineModelError) {
         // Explicit validation keeps every model error typed and local.
         try Self.validateTiming(
@@ -78,7 +81,8 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
                 lut: lut,
                 chromaKey: chromaKey,
                 secondaryGrade: secondaryGrade,
-                masks: masks
+                masks: masks,
+                effects: effects
             )
         )
         try Self.validateEffects(
@@ -86,6 +90,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
             animation: animation,
             audio: audio,
             masks: masks,
+            effects: effects,
             duration: destRange.duration
         )
 
@@ -108,6 +113,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         self.chromaKey = chromaKey
         self.secondaryGrade = secondaryGrade
         self.masks = masks
+        self.effects = effects
     }
 
     /// Evaluates the keyframed transform at a clip-local destination time.
@@ -138,6 +144,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         case chromaKey
         case secondaryGrade
         case masks
+        case effects
     }
 
     // swiftlint:disable:next function_body_length
@@ -198,7 +205,8 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
                 lut: effects.lut,
                 chromaKey: effects.chromaKey,
                 secondaryGrade: effects.secondaryGrade,
-                masks: effects.masks
+                masks: effects.masks,
+                effects: effects.effects
             )
         } catch {
             throw DecodingError.dataCorruptedError(
@@ -216,6 +224,7 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         let chromaKey: ClipChromaKey?
         let secondaryGrade: ClipSecondaryGrade?
         let masks: [ClipMask]
+        let effects: [ClipEffect]
     }
 
     private static func decodeEffects(
@@ -239,6 +248,9 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
             ),
             masks: try container.decode(
                 [ClipMask].self, forKey: .masks, default: []
+            ),
+            effects: try container.decode(
+                [ClipEffect].self, forKey: .effects, default: []
             )
         )
     }
@@ -284,6 +296,9 @@ public struct Clip: Hashable, Sendable, Codable { // swiftlint:disable:this type
         try container.encodeIfPresent(secondaryGrade, forKey: .secondaryGrade)
         if !masks.isEmpty {
             try container.encode(masks, forKey: .masks)
+        }
+        if !effects.isEmpty {
+            try container.encode(effects, forKey: .effects)
         }
     }
 }

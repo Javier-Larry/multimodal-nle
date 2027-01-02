@@ -33,6 +33,7 @@ extension ToolEngine {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func performGrade(
         _ invocation: ToolInvocation,
         on project: Project
@@ -56,6 +57,8 @@ extension ToolEngine {
             return try setMaskKeyframes(args, in: project)
         case let .setClipSecondaryGrade(args):
             return try setSecondaryGrade(args, in: project)
+        case let .setClipEffects(args):
+            return try setEffects(args, in: project)
         default:
             throw ToolError(.internalError, "Grade invocation routed incorrectly.")
         }
@@ -259,6 +262,17 @@ extension ToolEngine {
             args.clipID,
             secondaryGrade: secondary
         )
+        return (updated, clipPayload([args.clipID]))
+    }
+
+    private func setEffects(
+        _ args: SetClipEffectsArgs,
+        in project: Project
+    ) throws -> (Project, JSONValue) {
+        let clip = try existingClip(args.clipID, in: project)
+        let patches = try args.effects.map { try $0.model() }
+        let effects = (args.append ?? false) ? clip.effects + patches : patches
+        let updated = try project.settingClipEffects(args.clipID, effects: effects)
         return (updated, clipPayload([args.clipID]))
     }
 }

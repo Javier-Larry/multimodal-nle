@@ -28,6 +28,139 @@ struct ClipTextTests {
         }
     }
 
+    @Test("legacy JSON without rich fields decodes to defaults")
+    func legacyDecode() throws {
+        let legacy = """
+        {
+          "content": "旧标题",
+          "fontName": "PingFang SC",
+          "fontSize": 0.08,
+          "color": {"red": 1, "green": 1, "blue": 1},
+          "alignment": "left",
+          "strokeWidth": 0.02,
+          "strokeColor": {"red": 0, "green": 0, "blue": 0},
+          "backgroundColor": {"red": 0, "green": 0, "blue": 0},
+          "backgroundOpacity": 0.4
+        }
+        """
+        let text = try JSONDecoder().decode(ClipText.self, from: Data(legacy.utf8))
+        #expect(text.content == "旧标题")
+        #expect(text.gradientEndColor == nil)
+        #expect(text.verticalAlignment == .center)
+        #expect(text.backgroundCornerRadius == 0.25)
+        #expect(text.backgroundPadding == 0.3)
+        #expect(text.shadowColor == .black)
+        #expect(text.shadowOpacity == 0)
+        #expect(text.shadowBlur == 0.08)
+        #expect(text.shadowOffsetX == 0)
+        #expect(text.shadowOffsetY == -0.04)
+        #expect(text.lineSpacing == 0.06)
+        #expect(text.kerning == 0)
+
+        let minimal = try JSONDecoder().decode(
+            ClipText.self, from: Data(#"{"content":"仅内容"}"#.utf8)
+        )
+        #expect(minimal.fontSize == 0.1)
+        #expect(minimal.alignment == .center)
+        #expect(minimal.backgroundOpacity == 0.6)
+        #expect(minimal.kerning == 0)
+    }
+
+    @Test("rich text style fields round-trip through JSON")
+    func richTextRoundTrip() throws {
+        let text = try ClipText(
+            content: "富文本",
+            fontName: "PingFang SC",
+            fontSize: 0.12,
+            color: try ClipColorRGB(red: 1, green: 0.9, blue: 0.2),
+            alignment: .right,
+            strokeWidth: 0.03,
+            strokeColor: try ClipColorRGB(red: 0.1, green: 0.1, blue: 0.1),
+            backgroundColor: try ClipColorRGB(red: 0.2, green: 0.2, blue: 0.2),
+            backgroundOpacity: 0.5,
+            gradientEndColor: try ClipColorRGB(red: 1, green: 0.2, blue: 0.1),
+            verticalAlignment: .top,
+            backgroundCornerRadius: 1.1,
+            backgroundPadding: 0.9,
+            shadowColor: try ClipColorRGB(red: 0, green: 0.4, blue: 0.8),
+            shadowOpacity: 0.7,
+            shadowBlur: 0.3,
+            shadowOffsetX: 0.12,
+            shadowOffsetY: 0.2,
+            lineSpacing: 0.25,
+            kerning: 0.4
+        )
+        let data = try JSONEncoder().encode(text)
+        let decoded = try JSONDecoder().decode(ClipText.self, from: data)
+        #expect(decoded == text)
+        #expect(decoded.gradientEndColor == (try ClipColorRGB(red: 1, green: 0.2, blue: 0.1)))
+        #expect(decoded.verticalAlignment == .top)
+        #expect(decoded.backgroundCornerRadius == 1.1)
+        #expect(decoded.backgroundPadding == 0.9)
+        #expect(decoded.shadowOpacity == 0.7)
+        #expect(decoded.shadowBlur == 0.3)
+        #expect(decoded.shadowOffsetX == 0.12)
+        #expect(decoded.shadowOffsetY == 0.2)
+        #expect(decoded.lineSpacing == 0.25)
+        #expect(decoded.kerning == 0.4)
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(json.contains("\"gradientEndColor\""))
+        #expect(json.contains("\"verticalAlignment\":\"top\""))
+        #expect(json.contains("\"kerning\""))
+    }
+
+    @Test("rich text style fields reject out-of-range and non-finite values")
+    func validatesRichTextBounds() {
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", backgroundCornerRadius: 2.1)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", backgroundCornerRadius: -0.1)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", backgroundCornerRadius: .nan)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", backgroundPadding: 2.1)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", backgroundPadding: .infinity)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOpacity: 1.1)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOpacity: -.infinity)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowBlur: -0.01)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowBlur: .nan)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOffsetX: 0.6)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOffsetX: -0.6)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOffsetY: 0.6)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", shadowOffsetY: .infinity)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", lineSpacing: 1.01)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", kerning: -0.21)
+        }
+        #expect(throws: TimelineModelError.invalidText) {
+            _ = try ClipText(content: "x", kerning: 1.01)
+        }
+    }
+
     @Test("text clips require the text source kind and allow speed")
     func sourceKindRules() throws {
         let text = try sampleText()

@@ -145,6 +145,21 @@ ClipText
   strokeColor: ClipColorRGB
   backgroundColor: ClipColorRGB?
   backgroundOpacity: Double     // 0...1
+  gradientEndColor: ClipColorRGB? // optional linear gradient end
+  verticalAlignment: top | center | bottom
+  backgroundCornerRadius: Double // 0...1, fraction of text height
+  backgroundPadding: Double      // 0...1
+  shadowColor: ClipColorRGB      // default black
+  shadowOpacity: Double          // 0...1
+  shadowBlur: Double             // >= 0
+  shadowOffsetX: Double          // normalized
+  shadowOffsetY: Double          // normalized
+  lineSpacing: Double            // >= 0
+  kerning: Double                // letter spacing
+
+ClipEffects (optional, default [])
+  effects: [ClipEffect]          // ordered chain, at most 16
+  ClipEffect: kind (blur | sharpen | glow | vignette | grain | pixelate | halftone | edge | chromaticAberration) + bounded numeric parameters
 
 ClipColorGrade
   exposure: Double = 0          // -4...4 stops
@@ -486,7 +501,7 @@ They never mutate the original project.
 
 ## Tool-facing rules (implemented in `packages/EditTools`)
 
-- The authoritative schema is `docs/spec/agent-tools.yaml` (v7, 44 tools: 29
+- The authoritative schema is `docs/spec/agent-tools.yaml` (v8, 57 tools including app-local capabilities; 30
   pure in `EditTools` + 13 media in `MediaTools` + 2 host in `AutoEdit`). One call is
   `{ tool, arguments, expected_timeline_version }`; a multi-call transaction
   uses a separate plan envelope with a `plan_id`.
@@ -509,7 +524,8 @@ They never mutate the original project.
   `transitionOut`, `color`, `lut`, `chromaKey`, `masks`) are exposed through
   `set_clip_*`, `insert_still_clip`, `insert_text_clip`, and `set_clip_text` in schema v4+. A new tool still requires the spec,
   implementation, tests, and agent-prompt update required by `AGENTS.md` §4.
-- Schema v7 adds the restricted host tools `terminal` and `web_search`
+- Schema v8 adds the optional `Clip.effects` chain (exposed by `set_clip_effects`)
+  and additive rich-text fields on `ClipText` (exposed by text tools); schema v7 adds the restricted host tools `terminal` and `web_search`
   executed by AutoEdit (never by the pure engine); schema v6 added the
   read-only media tool `analyze_music_structure`; schema v5 added
   `set_clip_color_curves`, `set_clip_mask_keyframes`, and

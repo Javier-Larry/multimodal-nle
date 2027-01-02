@@ -175,6 +175,75 @@ struct ToolEngineProToolsTests {
         #expect(engine.apply(clearCall).isOK)
         #expect(try firstVideoClip(in: engine.project).secondaryGrade == nil)
     }
+
+    @Test("set_clip_effects replaces, appends and clears the effect chain")
+    func clipEffects() throws {
+        var engine = ToolEngine(project: try makeProject())
+        let clipID = try #require(try videoClipIDs(in: engine.project).first)
+        let replaceCall = try decodeCall("""
+        {
+          "tool": "set_clip_effects",
+          "expected_timeline_version": 0,
+          "arguments": {
+            "clip_id": "\(clipID.description)",
+            "effects": [
+              {"kind": "blur", "amount": 8},
+              {"kind": "vignette", "amount": 0.4}
+            ]
+          }
+        }
+        """)
+        let replaced = engine.apply(replaceCall)
+        #expect(replaced.isOK, "\(String(describing: replaced.error))")
+        var clip = try firstVideoClip(in: engine.project)
+        #expect(clip.effects.map(\.kind) == [.blur, .vignette])
+        #expect(clip.effects.first?.amount == 8)
+
+        let appendCall = try decodeCall("""
+        {
+          "tool": "set_clip_effects",
+          "expected_timeline_version": 1,
+          "arguments": {
+            "clip_id": "\(clipID.description)",
+            "append": true,
+            "effects": [{"kind": "glow", "amount": 10, "intensity": 1.5}]
+          }
+        }
+        """)
+        let appended = engine.apply(appendCall)
+        #expect(appended.isOK, "\(String(describing: appended.error))")
+        clip = try firstVideoClip(in: engine.project)
+        #expect(clip.effects.map(\.kind) == [.blur, .vignette, .glow])
+        #expect(clip.effects.last?.intensity == 1.5)
+
+        let invalidCall = try decodeCall("""
+        {
+          "tool": "set_clip_effects",
+          "expected_timeline_version": 2,
+          "arguments": {
+            "clip_id": "\(clipID.description)",
+            "effects": [{"kind": "vignette", "amount": 2}]
+          }
+        }
+        """)
+        let invalid = engine.apply(invalidCall)
+        #expect(invalid.isOK == false)
+        #expect(invalid.error?.code == .invalidArgument)
+        #expect(try firstVideoClip(in: engine.project).effects.count == 3)
+
+        let clearCall = try decodeCall("""
+        {
+          "tool": "set_clip_effects",
+          "expected_timeline_version": 2,
+          "arguments": {
+            "clip_id": "\(clipID.description)",
+            "effects": []
+          }
+        }
+        """)
+        #expect(engine.apply(clearCall).isOK)
+        #expect(try firstVideoClip(in: engine.project).effects.isEmpty)
+    }
 }
 
 // swiftlint:enable function_body_length line_length

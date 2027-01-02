@@ -7,6 +7,7 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
     case key
     case mask
     case motion
+    case effects
     case audio
     case text
 
@@ -24,6 +25,8 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
             "遮罩"
         case .motion:
             "动画"
+        case .effects:
+            "特效"
         case .audio:
             "音频"
         case .text:
@@ -43,6 +46,8 @@ public enum InspectorTab: String, CaseIterable, Identifiable, Sendable {
             "hexagon"
         case .motion:
             "point.3.connected.trianglepath.dotted"
+        case .effects:
+            "sparkles"
         case .audio:
             "waveform"
         case .text:
@@ -101,14 +106,16 @@ struct ClipInspectorView: View {
     }
 
     private var picker: some View {
-        HStack(spacing: 5) {
-            ForEach(InspectorTab.allCases) { tab in
-                EditorToolTile(
-                    icon: tab.icon,
-                    title: tab.title,
-                    isActive: model.inspectorTab == tab
-                ) {
-                    model.inspectorTab = tab
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                ForEach(InspectorTab.allCases) { tab in
+                    EditorToolTile(
+                        icon: tab.icon,
+                        title: tab.title,
+                        isActive: model.inspectorTab == tab
+                    ) {
+                        model.inspectorTab = tab
+                    }
                 }
             }
         }
@@ -132,6 +139,8 @@ struct ClipInspectorView: View {
                 MaskClipTab(model: model, clip: clip)
             case .motion:
                 MotionClipTab(model: model, clip: clip)
+            case .effects:
+                EffectsClipTab(model: model, clip: clip)
             case .audio:
                 AudioClipTab(model: model, clip: clip)
             case .text:

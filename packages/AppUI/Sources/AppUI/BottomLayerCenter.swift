@@ -17,6 +17,9 @@ final class BottomLayerController: ObservableObject {
     @Published var searchQuery = ""
     @Published var searchResults: [String] = []
     @Published var transcriptText = ""
+    @Published var removalText = ""
+    @Published var syncReferenceAsset = ""
+    @Published var syncTargetAsset = ""
     @Published var hdrTransfer = HDRTransferFunction.hlg
     @Published var hdrWidth = 1920
     @Published var hdrHeight = 1080
@@ -218,25 +221,34 @@ final class BottomLayerController: ObservableObject {
 
     // MARK: Shared runner
 
-    private func run(_ title: String, work: @escaping () async throws -> String) {
+    func run(
+        _ title: String,
+        onSuccess: (() -> Void)? = nil,
+        work: @escaping () async throws -> String
+    ) {
         guard !isBusy else { return }
         isBusy = true
         message = title
         Task {
+            let succeeded: Bool
             do {
                 let result = try await work()
                 self.message = result
+                succeeded = true
             } catch let failure as BottomLayerFailure {
                 self.message = failure.text
+                succeeded = false
             } catch {
                 self.message = "失败：\(error.localizedDescription)"
+                succeeded = false
             }
             self.isBusy = false
+            if succeeded { onSuccess?() }
         }
     }
 }
 
-enum BottomLayerFailure: Error {
+enum BottomLayerFailure: Error, Sendable {
     case message(String)
     var text: String {
         switch self {

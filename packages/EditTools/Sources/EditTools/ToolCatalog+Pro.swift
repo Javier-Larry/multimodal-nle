@@ -116,6 +116,50 @@ extension ToolCatalog {
                     ])
                 ])
             ])
+        ),
+        Entry(
+            name: "set_clip_effects",
+            summary: "Set, append or clear a clip's visual effect chain.",
+            description: "Effects apply in order to video, photo and text clips: blur(amount 0-64), sharpen(0-4), glow(amount 0-32, intensity 0-4), vignette(0-1), grain(0-1, seed), pixelate(block 1-64), halftone(cell 2-64, angle), edge_detect(0-1), chromatic_aberration(offset 0-32). effects [] clears; append true extends; max 16.",
+            parameters: .object([
+                "type": .string("object"),
+                "additionalProperties": .bool(false),
+                "required": .array([.string("clip_id"), .string("effects")]),
+                "properties": .object([
+                    "clip_id": .object(["type": .string("string")]),
+                    "effects": .object([
+                        "type": .string("array"),
+                        "maxItems": .number(16),
+                        "items": .object([
+                            "type": .string("object"),
+                            "additionalProperties": .bool(false),
+                            "required": .array([.string("kind"), .string("amount")]),
+                            "properties": .object([
+                                "id": .object(["type": .string("string")]),
+                                "kind": .object([
+                                    "type": .string("string"),
+                                    "enum": .array([
+                                        .string("blur"),
+                                        .string("sharpen"),
+                                        .string("glow"),
+                                        .string("vignette"),
+                                        .string("grain"),
+                                        .string("pixelate"),
+                                        .string("halftone"),
+                                        .string("edge_detect"),
+                                        .string("chromatic_aberration")
+                                    ])
+                                ]),
+                                "amount": .object(["type": .string("number")]),
+                                "intensity": .object(["type": .string("number")]),
+                                "angle": .object(["type": .string("number")]),
+                                "seed": .object(["type": .string("integer")])
+                            ])
+                        ])
+                    ]),
+                    "append": .object(["type": .string("boolean")])
+                ])
+            ])
         )
     ]
 

@@ -302,9 +302,9 @@ effects libraries, and node graphs are intentionally absent.
   in the settings sheet still goes through the local Python agent sidecar.
 - `nle-mcp` forwards MCP JSON-RPC (`initialize`, `ping`, `tools/list`,
   `tools/call`) to `AgentToolBridgeServer`; the app answers `initialize`/`list`
-  from `NLEToolBridge`/`AppAgentToolBridge` with all 44 tools: 29 pure timeline
-  tools (`EditTools.ToolCatalog.all`), 13 `MediaTools` and 2 host tools
-  (`terminal`/`web_search`). Pure `tools/call` executes through
+  from `NLEToolBridge`/`AppAgentToolBridge` with all 57 tools: 30 pure timeline
+  tools (`EditTools.ToolCatalog.all`), 13 `MediaTools`, 2 host tools
+  (`terminal`/`web_search`) and 12 app-local capability tools. Pure `tools/call` executes through
   `EditTools.ToolEngine` with `expected_timeline_version`; media tools use
   `MediaToolEngine`. A successful mutating call updates the live `Project`,
   appends one undo snapshot, advances the bridge timeline version, activates
@@ -317,7 +317,11 @@ effects libraries, and node graphs are intentionally absent.
   (`insert_text_clip`, `set_clip_text`, `set_clip_transform`, …); the server
   instructions tell the agent to place subtitles in the lower safe area and set
   font/size/colour/stroke/background explicitly rather than using centred white
-  text.
+  text. The inspector exposes a 「特效」 tab for the ordered `Clip.effects`
+  chain (add, reorder, remove, parameter sliders) and the text editor exposes
+  gradient, vertical alignment, rounded background, shadow, line spacing and
+  kerning. The capability center also offers transcript captions, precise word
+  removal, denoise-and-insert, audio sync analysis and speaker diarization.
 - A fresh Harness home is seeded with a default workspace and session before
   launch (`DSHWebRuntime.seedDefaultWorkspaceIfNeeded`) so the composer is
   immediately usable. `--nle-dsh-home <path>` or `NLE_DSH_HOME` selects an

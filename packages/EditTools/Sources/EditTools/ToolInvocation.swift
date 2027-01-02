@@ -1,3 +1,4 @@
+// swiftlint:disable type_body_length
 import Foundation
 import TimelineCore
 
@@ -32,6 +33,7 @@ public enum ToolInvocation: Sendable {
     case setClipColorCurves(SetClipColorCurvesArgs)
     case setClipMaskKeyframes(SetClipMaskKeyframesArgs)
     case setClipSecondaryGrade(SetClipSecondaryGradeArgs)
+    case setClipEffects(SetClipEffectsArgs)
 
     /// Names accepted by `make(tool:arguments:)`. Kept next to the dispatch so a
     /// new case cannot be forgotten in the LLM-facing catalog.
@@ -65,6 +67,7 @@ public enum ToolInvocation: Sendable {
         "set_clip_color_curves",
         "set_clip_mask_keyframes",
         "set_clip_secondary_grade"
+        , "set_clip_effects"
     ]
 
     public static func make(tool: String, arguments: JSONValue) throws -> ToolInvocation {
@@ -154,6 +157,7 @@ public enum ToolInvocation: Sendable {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private static func gradeTool(
         _ tool: String,
         _ arguments: JSONValue
@@ -194,6 +198,10 @@ public enum ToolInvocation: Sendable {
         case "set_clip_secondary_grade":
             return .setClipSecondaryGrade(
                 try decode(SetClipSecondaryGradeArgs.self, from: arguments)
+            )
+        case "set_clip_effects":
+            return .setClipEffects(
+                try decode(SetClipEffectsArgs.self, from: arguments)
             )
         default:
             return nil
@@ -342,3 +350,4 @@ extension ToolPlan: Decodable {
         }
     }
 }
+// swiftlint:enable type_body_length

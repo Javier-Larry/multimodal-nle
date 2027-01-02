@@ -11,8 +11,12 @@ Notable changes are documented here. This is a preview; the version is
 - **交付与交换**：`HDRSequenceExporter` 导出 HEVC Main10 + BT.2020（HLG/PQ）HDR `.mov`；新增 `FCPXMLExporter`/`XMEMLExporter`，`nle-interchange` CLI 同步支持。
 - **本机语义素材库**：新增 `MediaLibraryService`、时间线感知转写/去词/字幕生成与 Python sidecar 说话人分离；`EmbeddingIndex` 持久化到缓存目录，sidecar 重启后仍可搜索。
 - **能力中心**：AI 页头新增「能力中心」sheet，可本机索引全部素材、语义搜索、生成时间线转写文字、导出 HDR/FCPXML/XMEML、降噪音频、渲染 Lottie JSON。索引/搜索/转写在后台线程执行，不阻塞 UI；`MediaLibraryError` 显示中文真实错误，无音轨素材不再打断时间线转写。
-- **AI 工具扩到 51 个**：新增 7 个 App 侧本机底层工具（`index_media_library`、`search_media_library`、`get_timeline_transcript`、`export_hdr_timeline`、`export_timeline_xml`、`render_lottie_file`、`denoise_media_audio`），路径限工程目录，不调用云端模型。
-- **验证**：SwiftLint strict 0；AppUI 130、AutoEdit 202、RenderPipeline 202、Interchange 16、TimelineCore 280、EditTools 67、MediaTools 16；semantic 55（ruff/mypy strict）、agent 47；Xcode 工程测试通过。computer use 实测能力中心导出 HDR（1920×1080 HLG、1497 帧）、FCPXML/XMEML、Lottie `.mov`、语义索引/搜索（重启后仍命中 8 个镜头）与时间线转写空素材容错。剩余缺口见 `docs/capability-gap.md`。
+- **9 个效果内核接入时间线**：`Clip.effects` 线性效果链、渲染管线/嵌套/转场/导出、检查器「特效」页与 `set_clip_effects`（替换/追加/清空，最多 16 个，旧工程默认无效果）。
+- **富文本进入时间线**：`ClipText` 增加渐变、垂直对齐、圆角背景、阴影、行距、字距，检查器文字页、`RichTextRenderer` 与 `insert_text_clip`/`set_clip_text` 全部接通；旧 JSON 用默认值解码。
+- **工具 schema 升到 v8、扩到 57 个**：30 纯时间线 + 13 媒体 + 2 host + 12 App 侧本机底层工具（新增 `add_transcript_captions`、`remove_transcript_words`、`denoise_and_apply_clip`、`analyze_audio_sync`、`diarize_timeline`，其中前三个为可写工具，走同一版本/undo/持久化路径；其余 7 个为只读/导出），路径限工程目录，不调用云端模型。
+- **能力中心扩展**：生成字幕到时间线、精确删除转写文字、降噪并插入新音轨、参考/目标音频同步分析、说话人分析。
+- **ADR 0028** 记录 `Clip.effects` 与 `ClipText` 的 additive 模型/工具变更。
+- **验证**：SwiftLint strict 0 / 532 files；AppUI 136、AutoEdit 202、RenderPipeline 205、Interchange 16、TimelineCore 287、EditTools 71、MediaTools 16；semantic 55（ruff/mypy strict）、agent 47（ruff/mypy strict + pytest）。剩余缺口见 `docs/capability-gap.md`。
 
 ### Changed — embedded DeepSeek Harness (2027-01-02)
 
@@ -20,9 +24,9 @@ Notable changes are documented here. This is a preview; the version is
   在首次进入 AI 页时启动本地 `@deepseek-ai/dsh@0.4.0-rc.2 web`，在 `WKWebView`
   中加载带一次性 token 的 loopback 页面；控制器由 `TimelineDemoView` 持有，切页
   只隐藏不中断。Keychain 中的 DeepSeek key 仅通过子进程环境变量传入。
-- **44 个剪辑工具经私有 MCP 桥接**：`AgentToolBridgeServer` + 单文件 stdio helper
-  `nle-mcp` + `NLEToolBridge`/`AppAgentToolBridge` 把 29 个纯时间线工具、13 个
-  `MediaTools` 工具与 2 个 host 工具（`terminal`/`web_search`）全部暴露给 Harness；
+- **57 个剪辑工具经私有 MCP 桥接**：`AgentToolBridgeServer` + 单文件 stdio helper
+  `nle-mcp` + `NLEToolBridge`/`AppAgentToolBridge` 把 30 个纯时间线工具、13 个
+  `MediaTools` 工具、2 个 host 工具（`terminal`/`web_search`）与 12 个 App 侧本机底层工具全部暴露给 Harness；
   纯工具走 `ToolEngine` 原子事务与 `expected_timeline_version`，媒体工具由
   `MediaToolEngine` 执行，host 工具默认关闭、需在 AI 页头部打开「允许联网工具」，
   `terminal` 仍受工程目录沙箱限制。成功变更立即写入实时 project、压入一次 undo

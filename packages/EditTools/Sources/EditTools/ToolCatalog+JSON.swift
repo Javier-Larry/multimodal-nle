@@ -203,7 +203,18 @@ extension ToolCatalog {
             "stroke_width": {"type": "number", "minimum": 0, "maximum": 0.1},
             "stroke_color": {"$ref": "color_rgb"},
             "background_color": {"$ref": "color_rgb"},
-            "background_opacity": {"type": "number", "minimum": 0, "maximum": 1}
+            "background_opacity": {"type": "number", "minimum": 0, "maximum": 1},
+            "gradient_end_color": {"$ref": "color_rgb"},
+            "vertical_alignment": {"type": "string", "enum": ["top", "center", "bottom"]},
+            "background_corner_radius": {"type": "number", "minimum": 0, "maximum": 2},
+            "background_padding": {"type": "number", "minimum": 0, "maximum": 2},
+            "shadow_color": {"$ref": "color_rgb"},
+            "shadow_opacity": {"type": "number", "minimum": 0, "maximum": 1},
+            "shadow_blur": {"type": "number", "minimum": 0, "maximum": 1},
+            "shadow_offset_x": {"type": "number", "minimum": -0.5, "maximum": 0.5},
+            "shadow_offset_y": {"type": "number", "minimum": -0.5, "maximum": 0.5},
+            "line_spacing": {"type": "number", "minimum": 0, "maximum": 1},
+            "kerning": {"type": "number", "minimum": -0.2, "maximum": 1}
           }
         }
       },

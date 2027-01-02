@@ -11,6 +11,9 @@ import TimelineCore
 /// arbitrary paths through this surface.
 extension TimelineDemoModel {
     func callBottomLayerTool(_ tool: String, arguments: JSONValue) async -> Data {
+        if let handled = await callBottomLayerEditTool(tool, arguments: arguments) {
+            return handled
+        }
         do {
             let text = try await bottomLayerToolText(tool, arguments: arguments)
             return NLEToolBridge.responseData(
@@ -167,13 +170,13 @@ extension TimelineDemoModel {
 
     // MARK: Arguments and sandbox
 
-    private func stringArgument(_ name: String, _ arguments: JSONValue) -> String? {
+    func stringArgument(_ name: String, _ arguments: JSONValue) -> String? {
         guard case let .object(fields) = arguments,
               case let .string(value)? = fields[name] else { return nil }
         return value
     }
 
-    private func intArgument(_ name: String, _ arguments: JSONValue) -> Int? {
+    func intArgument(_ name: String, _ arguments: JSONValue) -> Int? {
         guard case let .object(fields) = arguments else { return nil }
         switch fields[name] {
         case let .integer(value)?: return Int(exactly: value)
@@ -182,7 +185,7 @@ extension TimelineDemoModel {
         }
     }
 
-    private func doubleArgument(_ name: String, _ arguments: JSONValue) -> Double? {
+    func doubleArgument(_ name: String, _ arguments: JSONValue) -> Double? {
         guard case let .object(fields) = arguments else { return nil }
         switch fields[name] {
         case let .number(value)?: return value
@@ -191,12 +194,12 @@ extension TimelineDemoModel {
         }
     }
 
-    private func jsonString(_ value: Any) throws -> String {
+    func jsonString(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         return String(bytes: data, encoding: .utf8) ?? ""
     }
 
-    private func bottomLayerRoot() -> URL {
+    func bottomLayerRoot() -> URL {
         if let projectURL {
             return projectURL.deletingLastPathComponent()
         }
@@ -206,7 +209,7 @@ extension TimelineDemoModel {
         return directory
     }
 
-    private func outputURL(required name: String, arguments: JSONValue) throws -> URL {
+    func outputURL(required name: String, arguments: JSONValue) throws -> URL {
         guard let path = stringArgument(name, arguments), !path.isEmpty else {
             throw BottomLayerFailure.message("缺少参数 \(name)。")
         }
@@ -221,7 +224,7 @@ extension TimelineDemoModel {
         return candidate
     }
 
-    private func inputURL(required name: String, arguments: JSONValue) throws -> URL {
+    func inputURL(required name: String, arguments: JSONValue) throws -> URL {
         guard let path = stringArgument(name, arguments), !path.isEmpty else {
             throw BottomLayerFailure.message("缺少参数 \(name)。")
         }

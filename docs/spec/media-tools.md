@@ -6,16 +6,17 @@ on TimelineCore, EditTools, RenderPipeline, and AutoEdit; it shares the
 `expected_timeline_version`, `ToolResult`, and structured-error contract with
 `EditTools`, which remains free of AVFoundation/Vision imports. It exposes 13
 media tools (one read-only analysis tool added in schema v6); together with the
-29 pure tools in `EditTools` and the 2 AutoEdit host tools (`terminal`,
-`web_search`) the agent tool surface is 44 tools (schema v7).
+30 pure tools in `EditTools`, the 2 AutoEdit host tools (`terminal`,
+`web_search`) and the 12 App-local capability tools the agent tool surface is 57 tools (schema v8).
 
 Read-only tools (`analyze_music_structure`, `measure_loudness`,
 `measure_audio_levels`, `track_targets`, `generate_supplemental_clip`,
 `plan_creative_edit`, `generate_3d_text`) do not check or increment the
 timeline version. Mutating tools are atomic: on any error the project and
 version stay unchanged; on success the version increments once. The 13 media
-tools plus the 29 pure `EditTools` tools and the 2 AutoEdit host tools
-(`terminal`, `web_search`, schema v7) make 44 agent tools total.
+tools plus the 30 pure `EditTools` tools, the 2 AutoEdit host tools
+(`terminal`, `web_search`, schema v7+) and the 12 App-local capability tools
+make 57 agent tools total.
 
 ## Tools
 

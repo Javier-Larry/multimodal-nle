@@ -36,6 +36,8 @@ extension TimelineModelError: LocalizedError {
             "遮罩参数无效。"
         case .invalidText:
             "文字参数无效。"
+        case .invalidEffect:
+            "特效参数无效（类型错误或数值越界）。"
         case .invalidNestedSequence:
             "嵌套序列参数无效。"
         case .nestedClipOnAudioTrack:

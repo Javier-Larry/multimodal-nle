@@ -13,6 +13,19 @@ struct TextStyleDraft {
     var hasBackground = false
     var backgroundColor = Color.black
     var backgroundOpacity = 0.6
+    var hasGradient = false
+    var gradientEndColor = Color(red: 1, green: 0.55, blue: 0.2)
+    var verticalAlignment: ClipTextVerticalAlignment = .center
+    var backgroundCornerRadius = 0.25
+    var backgroundPadding = 0.3
+    var hasShadow = false
+    var shadowColor = Color.black
+    var shadowOpacity = 0.6
+    var shadowBlur = 0.08
+    var shadowOffsetX = 0.0
+    var shadowOffsetY = -0.04
+    var lineSpacing = 0.06
+    var kerning = 0.0
 
     init(text: ClipText? = nil) {
         guard let text else { return }
@@ -28,6 +41,21 @@ struct TextStyleDraft {
             backgroundColor = background.swiftUIColor
         }
         backgroundOpacity = text.backgroundOpacity
+        hasGradient = text.gradientEndColor != nil
+        if let gradient = text.gradientEndColor {
+            gradientEndColor = gradient.swiftUIColor
+        }
+        verticalAlignment = text.verticalAlignment
+        backgroundCornerRadius = text.backgroundCornerRadius
+        backgroundPadding = text.backgroundPadding
+        hasShadow = text.shadowOpacity > 0
+        shadowColor = text.shadowColor.swiftUIColor
+        shadowOpacity = text.shadowOpacity > 0 ? text.shadowOpacity : 0.6
+        shadowBlur = text.shadowBlur
+        shadowOffsetX = text.shadowOffsetX
+        shadowOffsetY = text.shadowOffsetY
+        lineSpacing = text.lineSpacing
+        kerning = text.kerning
     }
 
     func makeText() throws -> ClipText {
@@ -42,7 +70,18 @@ struct TextStyleDraft {
             strokeWidth: strokeWidth,
             strokeColor: strokeColor.clipRGB,
             backgroundColor: hasBackground ? backgroundColor.clipRGB : nil,
-            backgroundOpacity: backgroundOpacity
+            backgroundOpacity: backgroundOpacity,
+            gradientEndColor: hasGradient ? gradientEndColor.clipRGB : nil,
+            verticalAlignment: verticalAlignment,
+            backgroundCornerRadius: backgroundCornerRadius,
+            backgroundPadding: backgroundPadding,
+            shadowColor: shadowColor.clipRGB,
+            shadowOpacity: hasShadow ? shadowOpacity : 0,
+            shadowBlur: shadowBlur,
+            shadowOffsetX: shadowOffsetX,
+            shadowOffsetY: shadowOffsetY,
+            lineSpacing: lineSpacing,
+            kerning: kerning
         )
     }
 }
@@ -82,6 +121,19 @@ struct TextStyleEditor: View {
                 Text("右").tag(ClipTextAlignment.right)
             }
             .pickerStyle(.segmented)
+            Picker("垂直对齐", selection: $draft.verticalAlignment) {
+                Text("上").tag(ClipTextVerticalAlignment.top)
+                Text("中").tag(ClipTextVerticalAlignment.center)
+                Text("下").tag(ClipTextVerticalAlignment.bottom)
+            }
+            .pickerStyle(.segmented)
+            Toggle("渐变填充", isOn: $draft.hasGradient)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            if draft.hasGradient {
+                ColorPicker("渐变终点色", selection: $draft.gradientEndColor)
+                    .font(.system(size: 10))
+            }
             HStack {
                 InspectorSlider(
                     "描边",
@@ -104,7 +156,54 @@ struct TextStyleEditor: View {
                         value: draft.backgroundOpacity
                     ) { draft.backgroundOpacity = $0 }
                 }
+                InspectorSlider(
+                    "背景圆角（字号比例）",
+                    range: 0...2,
+                    value: draft.backgroundCornerRadius
+                ) { draft.backgroundCornerRadius = $0 }
+                InspectorSlider(
+                    "背景内边距（字号比例）",
+                    range: 0...2,
+                    value: draft.backgroundPadding
+                ) { draft.backgroundPadding = $0 }
             }
+            Toggle("阴影", isOn: $draft.hasShadow)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            if draft.hasShadow {
+                ColorPicker("阴影色", selection: $draft.shadowColor)
+                    .font(.system(size: 10))
+                InspectorSlider(
+                    "阴影不透明度",
+                    range: 0...1,
+                    value: draft.shadowOpacity
+                ) { draft.shadowOpacity = $0 }
+                InspectorSlider(
+                    "阴影模糊（字号比例）",
+                    range: 0...1,
+                    value: draft.shadowBlur
+                ) { draft.shadowBlur = $0 }
+                InspectorSlider(
+                    "阴影水平偏移（字号比例）",
+                    range: -0.5...0.5,
+                    value: draft.shadowOffsetX
+                ) { draft.shadowOffsetX = $0 }
+                InspectorSlider(
+                    "阴影垂直偏移（字号比例）",
+                    range: -0.5...0.5,
+                    value: draft.shadowOffsetY
+                ) { draft.shadowOffsetY = $0 }
+            }
+            InspectorSlider(
+                "行距（字号比例）",
+                range: 0...1,
+                value: draft.lineSpacing
+            ) { draft.lineSpacing = $0 }
+            InspectorSlider(
+                "字距（字号比例）",
+                range: -0.2...1,
+                value: draft.kerning
+            ) { draft.kerning = $0 }
         }
     }
 }

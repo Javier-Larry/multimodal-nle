@@ -182,6 +182,7 @@ enum RenderPlanBuilder {
             lutStrength: Float(segment.lut?.strength ?? 1),
             chromaKey: segment.chromaKey,
             secondary: segment.secondaryGrade,
+            effects: segment.effects,
             mask: MaskRasterizer.coverage(
                 masks: segment.masks,
                 at: localTime,
@@ -263,6 +264,8 @@ enum RenderPlanBuilder {
             toChromaKey: transition.toSegment.chromaKey,
             fromSecondary: transition.fromSegment.secondaryGrade,
             toSecondary: transition.toSegment.secondaryGrade,
+            fromEffects: transition.fromSegment.effects,
+            toEffects: transition.toSegment.effects,
             fromMask: MaskRasterizer.coverage(
                 masks: transition.fromSegment.masks,
                 at: (try? time - transition.fromSegment.destRange.start) ?? .zero,

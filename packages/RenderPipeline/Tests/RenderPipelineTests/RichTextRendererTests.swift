@@ -86,16 +86,23 @@ private struct TextPixels {
 }
 
 @Suite("Rich text renderer")
-struct RichTextRendererTests {
+struct RichTextRendererTests { // swiftlint:disable:this type_body_length
     private let canvas = CGSize(width: 480, height: 270)
 
     @Test("ClipText style mapping preserves the base fields")
     func styleMapping() throws {
+        let gradient = try ClipColorRGB(red: 1, green: 0.2, blue: 0.1)
+        let shadow = try ClipColorRGB(red: 0, green: 0.4, blue: 0.8)
         let text = try ClipText(
             content: "字幕", fontName: "PingFang SC", fontSize: 0.08,
             color: try ClipColorRGB(red: 1, green: 0.9, blue: 0.2),
             alignment: .left, strokeWidth: 0.03, strokeColor: .black,
-            backgroundColor: .black, backgroundOpacity: 0.4
+            backgroundColor: .black, backgroundOpacity: 0.4,
+            gradientEndColor: gradient, verticalAlignment: .top,
+            backgroundCornerRadius: 1.1, backgroundPadding: 0.9,
+            shadowColor: shadow, shadowOpacity: 0.7, shadowBlur: 0.3,
+            shadowOffsetX: 0.12, shadowOffsetY: 0.2,
+            lineSpacing: 0.25, kerning: 0.4
         )
         let style = RichTextStyle(text)
         #expect(style.fontName == "PingFang SC")
@@ -103,7 +110,49 @@ struct RichTextRendererTests {
         #expect(style.alignment == .left)
         #expect(style.strokeWidth == 0.03)
         #expect(style.backgroundOpacity == 0.4)
-        #expect(style.verticalAlignment == .center)
+        #expect(style.gradientEndColor == gradient)
+        #expect(style.verticalAlignment == .top)
+        #expect(style.backgroundCornerRadius == 1.1)
+        #expect(style.backgroundPadding == 0.9)
+        #expect(style.shadowColor == shadow)
+        #expect(style.shadowOpacity == 0.7)
+        #expect(style.shadowBlur == 0.3)
+        #expect(style.shadowOffsetX == 0.12)
+        #expect(style.shadowOffsetY == 0.2)
+        #expect(style.lineSpacing == 0.25)
+        #expect(style.kerning == 0.4)
+    }
+
+    @Test("rasterizer renders ClipText with gradient, shadow and top anchor")
+    func rasterizerUsesRichText() throws {
+        let text = try ClipText(
+            content: "霓虹\n标题",
+            fontSize: 0.2,
+            color: try ClipColorRGB(red: 0, green: 0.8, blue: 1),
+            backgroundColor: .black,
+            backgroundOpacity: 0.5,
+            gradientEndColor: try ClipColorRGB(red: 1, green: 0, blue: 0.6),
+            verticalAlignment: .top,
+            backgroundCornerRadius: 0.8,
+            backgroundPadding: 0.5,
+            shadowColor: .black,
+            shadowOpacity: 0.8,
+            shadowBlur: 0.2,
+            shadowOffsetX: 0.1,
+            shadowOffsetY: -0.1,
+            lineSpacing: 0.2,
+            kerning: 0.1
+        )
+        let image = try #require(
+            TextRasterizer.image(text: text, size: CGSize(width: 640, height: 360))
+        )
+        #expect(image.width == 640)
+        #expect(image.height == 360)
+        let pixels = TextPixels(image)
+        #expect(pixels.alphaCount > 2000)
+        let bounds = try #require(pixels.alphaBounds)
+        // CoreGraphics emits bottom-up rows, so top anchoring sits in high rows.
+        #expect(bounds.maxY > image.height * 2 / 3)
     }
 
     @Test("Chinese glyphs render through fallback with a Latin font name")

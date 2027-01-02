@@ -5,7 +5,7 @@ description: >-
   Machine-readable tool contract. This file is authoritative; Markdown docs are
   generated from it. Every mutation checks expected_timeline_version, is atomic,
   and returns a structured error instead of silently correcting input.
-version: 7
+version: 8
 
 $defs:
   rational:
@@ -743,6 +743,55 @@ $defs:
           - type: "null"
         description: "null clears the secondary grade."
 
+  set_clip_effects_args:
+    type: object
+    additionalProperties: false
+    required: [clip_id, effects]
+    properties:
+      clip_id:
+        type: string
+      effects:
+        type: array
+        maxItems: 16
+        items:
+          $ref: "#/$defs/clip_effect"
+        description: "New effect chain in display order; [] clears all effects."
+      append:
+        type: boolean
+        default: false
+        description: "true appends effects to the existing chain instead of replacing it."
+
+  clip_effect:
+    type: object
+    additionalProperties: false
+    required: [kind, amount]
+    properties:
+      id:
+        type: string
+        description: "Optional existing effect UUID to preserve identity."
+      kind:
+        type: string
+        enum: [blur, sharpen, glow, vignette, grain, pixelate, halftone, edge_detect, chromatic_aberration]
+      amount:
+        type: number
+        description: "Primary strength: blur radius (0-64), sharpen (0-4), glow radius (0-32), vignette (0-1), grain (0-1), pixelate block (1-64), halftone cell (2-64), edge_detect (0-1), chromatic_aberration offset (0-32)."
+      intensity:
+        type: number
+        minimum: 0
+        maximum: 4
+        default: 1
+      angle:
+        type: number
+        minimum: 0
+        maximum: 360
+        default: 45
+      seed:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 1
+        description: "Grain random seed."
+
   secondary_grade:
     type: object
     additionalProperties: false
@@ -814,6 +863,45 @@ $defs:
       background_opacity:
         type: number
         minimum: 0
+        maximum: 1
+      gradient_end_color:
+        $ref: "#/$defs/color_rgb"
+      vertical_alignment:
+        type: string
+        enum: [top, center, bottom]
+      background_corner_radius:
+        type: number
+        minimum: 0
+        maximum: 2
+      background_padding:
+        type: number
+        minimum: 0
+        maximum: 2
+      shadow_color:
+        $ref: "#/$defs/color_rgb"
+      shadow_opacity:
+        type: number
+        minimum: 0
+        maximum: 1
+      shadow_blur:
+        type: number
+        minimum: 0
+        maximum: 1
+      shadow_offset_x:
+        type: number
+        minimum: -0.5
+        maximum: 0.5
+      shadow_offset_y:
+        type: number
+        minimum: -0.5
+        maximum: 0.5
+      line_spacing:
+        type: number
+        minimum: 0
+        maximum: 1
+      kerning:
+        type: number
+        minimum: -0.2
         maximum: 1
 
   insert_still_clip_args:
@@ -1288,6 +1376,22 @@ tools:
               const: set_clip_secondary_grade
             arguments:
               $ref: "#/$defs/set_clip_secondary_grade_args"
+    output:
+      $ref: "#/$defs/tool_result"
+
+  set_clip_effects:
+    description: >-
+      Set, append or clear a clip's visual effect chain. Effects apply in order
+      to video, photo and text clips; amount ranges depend on kind. An empty
+      effects array clears the chain. Maximum 16 effects per clip.
+    input:
+      allOf:
+        - $ref: "#/$defs/call_base"
+        - properties:
+            tool:
+              const: set_clip_effects
+            arguments:
+              $ref: "#/$defs/set_clip_effects_args"
     output:
       $ref: "#/$defs/tool_result"
 
